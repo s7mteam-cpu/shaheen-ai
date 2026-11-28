@@ -28,10 +28,11 @@ export function MobileNav({ isAdmin, ready, libHidden, support, email }: { isAdm
     return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
   }, [open]);
 
-  const home = path === "/app";
-  const tools = path.startsWith("/app/tools");
-  const works = path.startsWith("/app/works");
-  const more = !home && !tools && !works;
+  // while the «المزيد» sheet is open only that tab is lit
+  const home = !open && path === "/app";
+  const tools = !open && path.startsWith("/app/tools");
+  const works = !open && path.startsWith("/app/works");
+  const more = open || (path !== "/app" && !path.startsWith("/app/tools") && !path.startsWith("/app/works"));
 
   const tab = (active: boolean) =>
     `flex min-w-0 flex-1 flex-col items-center gap-0.5 pt-1.5 text-[11px] ${active ? "font-bold text-navy-900" : "font-semibold text-subtle"}`;
