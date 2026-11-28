@@ -61,24 +61,24 @@ export default async function Home() {
         <Circuit className="pointer-events-none absolute -left-10 top-5 hidden w-[520px] opacity-35 md:block" />
         <div className="relative mx-auto flex max-w-6xl flex-wrap items-center gap-14 px-6 pb-10 pt-12 md:pb-16 md:pt-20">
           <div className="flex min-h-[calc(100svh-62px-4.25rem)] min-w-0 flex-[1_1_460px] flex-col items-center gap-6 text-center md:min-h-0 md:items-start md:gap-6 md:text-start">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#D3DDEA] bg-tint px-3.5 py-2 text-sm font-semibold text-navy-700">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#D3DDEA] bg-tint px-3.5 py-2 text-[13px] font-semibold text-navy-700 md:text-sm">
               <span className="h-2 w-2 rounded-full bg-gold-500" />{c.hero.badge}
             </span>
-            <h1 className="relative isolate text-[42px] font-extrabold leading-[1.3] text-navy-900 md:text-[60px]">
+            <h1 className="relative isolate text-[32px] font-extrabold leading-[1.35] text-navy-900 md:text-[60px]">
               {c.hero.title}{" "}
               <span className="relative whitespace-nowrap text-navy-700">
                 {c.hero.highlight}
                 <span aria-hidden className="absolute inset-x-0 bottom-1 -z-10 h-3 rounded-md bg-gold-500/35" />
               </span>
             </h1>
-            <p className="max-w-xl text-[19px] font-medium leading-8 text-ink/80 md:text-xl md:leading-9">{c.hero.subtitle}</p>
+            <p className="max-w-xl text-[16px] font-medium leading-7 text-ink/80 md:text-xl md:leading-9">{c.hero.subtitle}</p>
             <div className="mt-5 flex w-full max-w-sm flex-col gap-3 lg:max-w-none lg:flex-row lg:flex-wrap lg:justify-center md:mt-0 md:justify-start">
               {/* phones & iPads (the bar has no buttons there): subscribe, then sign in, then explore */}
               <div className="flex flex-col gap-3 lg:hidden">
-                <a href="#pricing" className="btn btn-gold px-7 py-4 text-[17px]">{c.hero.cta_primary}<Icon name="arrow" size={18} /></a>
+                <a href="#pricing" className="btn btn-gold px-7 py-3.5 text-[16px] md:py-4 md:text-[17px]">{c.hero.cta_primary}<Icon name="arrow" size={18} /></a>
                 {signedIn
-                  ? <Link href="/app" className="btn btn-primary px-7 py-4 text-[17px]">{T("لوحة التحكم", "Dashboard")}</Link>
-                  : <Link href="/login" className="btn btn-primary px-7 py-4 text-[17px]">{T("تسجيل الدخول", "Sign in")}</Link>}
+                  ? <Link href="/app" className="btn btn-primary px-7 py-3.5 text-[16px] md:py-4 md:text-[17px]">{T("لوحة التحكم", "Dashboard")}</Link>
+                  : <Link href="/login" className="btn btn-primary px-7 py-3.5 text-[16px] md:py-4 md:text-[17px]">{T("تسجيل الدخول", "Sign in")}</Link>}
               </div>
               {/* laptops & computers */}
               <div className="hidden lg:flex">
@@ -86,10 +86,10 @@ export default async function Home() {
               </div>
               {/* one button: scrolls to «أعمال صُنعت بشاهين» (a card per tool) */}
               <div className="flex">
-                <Link href={(gallery.length > 0 || templates.length > 0) ? "#showcase" : signedIn ? "/app/showcase" : "/signup"} className="btn btn-outline w-full justify-center px-6 py-3.5 text-center text-[16px] font-semibold leading-6 lg:w-auto lg:py-4 lg:text-[17px]">{c.gallery.button || T("أعمال صُنعت بشاهين", "Made with Shaheen")} ✨</Link>
+                <Link href={(gallery.length > 0 || templates.length > 0) ? "#showcase" : signedIn ? "/app/showcase" : "/signup"} className="btn btn-outline w-full justify-center px-6 py-3 text-center text-[15px] font-semibold leading-6 lg:w-auto lg:py-4 lg:text-[17px]">{c.gallery.button || T("أعمال صُنعت بشاهين", "Made with Shaheen")} ✨</Link>
               </div>
             </div>
-            <ul className="mt-2 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-muted md:mt-0 md:justify-start md:pb-0">
+            <ul className="mt-2 flex flex-wrap justify-center gap-x-5 gap-y-2 text-[13px] text-muted md:text-sm md:mt-0 md:justify-start md:pb-0">
               {c.hero.points.map((p) => (
                 <li key={p} className="inline-flex items-center gap-1.5"><Icon name="check" size={16} className="text-navy-700" strokeWidth={2.2} />{p}</li>
               ))}
