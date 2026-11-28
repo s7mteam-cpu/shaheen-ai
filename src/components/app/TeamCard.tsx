@@ -1,5 +1,4 @@
 "use client";
-import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AGENTS, type Agent } from "@/lib/agents";
 import { AgentFigure } from "@/components/AgentFigure";
@@ -25,7 +24,7 @@ export function TeamCard() {
       if (!phone.matches) { el.style.height = ""; document.documentElement.style.overflow = ""; return; }
       const bar = document.querySelector<HTMLElement>("[data-mobile-nav]")?.offsetHeight ?? 70;
       const top = el.getBoundingClientRect().top + window.scrollY;
-      el.style.height = `${Math.max(300, window.innerHeight - top - bar - 12)}px`;
+      el.style.height = `${Math.max(220, window.innerHeight - top - bar - 12)}px`;
       document.documentElement.style.overflow = "hidden";
     };
     fit();
@@ -46,14 +45,13 @@ export function TeamCard() {
       className="relative overflow-hidden rounded-3xl border border-gold-500/40 bg-[#030B16] text-white shadow-[0_14px_30px_-18px_rgba(10,30,54,0.7)] lg:hidden">
       <div className="shc-bg" aria-hidden="true"><span className="shc-grid" /><span className="shc-beam" /></div>
       <div className="relative flex h-full flex-col">
-        <h2 className="flex items-center gap-2 px-4 pt-3 text-[16px] font-bold text-gold-500"><Image src="/brand/eagle.png" alt="" width={22} height={22} />{T("فريق شاهين", "Team Shaheen")}</h2>
+        <div className="flex justify-center px-3 pt-3">
+          <button type="button" onClick={() => open(boss.key)} className="shc-bosspill home-boss min-w-0" style={{ ["--ac" as string]: boss.color }}>
+            <span className="shc-ava"><AgentFigure id={`home-${boss.key}`} look={boss.look} color={boss.color} small /></span>
+            <span className="shc-bosst"><b><span className="shc-dot" />{en ? `Talk to ${boss.nameEn}, the ${boss.roleEn.toLowerCase()}` : `كلّم ${boss.role} ${boss.name}`}</b></span>
+          </button>
+        </div>
         <div className="shc-office home-office">
-          <div className="shc-headrow">
-            <button type="button" onClick={() => open(boss.key)} className="shc-bosspill" style={{ ["--ac" as string]: boss.color }}>
-              <span className="shc-ava"><AgentFigure id={`home-${boss.key}`} look={boss.look} color={boss.color} small /></span>
-              <span className="shc-bosst"><b><span className="shc-dot" />{en ? `Talk to ${boss.nameEn}, the ${boss.roleEn.toLowerCase()}` : `كلّم ${boss.role} ${boss.name}`}</b><i>{en ? boss.lineEn : boss.line}</i></span>
-            </button>
-          </div>
           <div className="shc-pods">
             {pods.map((pair, pi) => (
               <div key={pi} className="shc-pod">
