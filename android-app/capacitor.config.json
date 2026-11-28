@@ -2,6 +2,7 @@
   "appId": "kw.shaheen.app",
   "appName": "شاهين",
   "webDir": "www",
+  "backgroundColor": "#0A1E36",
   "server": {
     "url": "https://www.shaheen-kw.com/welcome",
     "cleartext": false,
