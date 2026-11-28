@@ -43,9 +43,9 @@ export function HomeShortcuts() {
     <ul className="grid grid-cols-2 gap-3 lg:hidden">
       {items.map(([icon, href, label, desc]) => (
         <li key={href} className="flex">
-          <Link href={href} className="card flex w-full flex-col gap-2.5 rounded-2xl p-3.5 active:scale-[0.99]">
-            <span className="block h-10 w-10 shrink-0">{ICONS[icon]}</span>
-            <span className="min-w-0"><b className="block text-[15px] leading-snug text-navy-900">{label}</b><span className="mt-0.5 block text-[12px] leading-snug text-subtle">{desc}</span></span>
+          <Link href={href} className="card flex min-h-[138px] w-full flex-col items-center justify-center gap-3 rounded-2xl p-3 text-center active:scale-[0.99]">
+            <span className="block h-[18px] w-[18px] shrink-0">{ICONS[icon]}</span>
+            <span className="min-w-0"><b className="block text-[16px] leading-snug text-navy-900">{label}</b><span className="mt-0.5 block text-[12px] leading-snug text-subtle">{desc}</span></span>
           </Link>
         </li>
       ))}
