@@ -6,7 +6,7 @@ import { useT } from "@/components/LangProvider";
 
 /** The five bar pages are the roots; on every other page (a tool, my account, brand kit…) a phone shows «السابق» at the top, on the start side
  *  (top right in Arabic). It goes back one step inside the platform; if the page was opened directly (nothing before it) it goes to the home page. */
-const ROOTS = new Set(["/app", "/app/tools", "/app/works", "/app/brand/mine"]);
+const ROOTS = new Set(["/app", "/app/tools", "/app/works"]);
 
 export function BackBar() {
   const path = usePathname().replace(/\/$/, "") || "/";

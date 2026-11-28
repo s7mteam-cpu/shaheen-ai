@@ -63,7 +63,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
-      <h1 className="text-[24px] font-bold text-navy-900 sm:text-[28px]">{tab === "spend" ? T("مصاريف الريش", "Credit usage") : tab === "access" ? T("صلاحية الدعم", "Support access") : T("الحساب والاشتراك", "Account & plan")}</h1>
+      <h1 className="text-[24px] font-bold text-navy-900 sm:text-[28px]">{tab === "spend" ? T("مصاريف الريش", "Credit usage") : tab === "access" ? T("صلاحية الدعم", "Support access") : tab === "me" ? <><span className="max-lg:hidden">{T("الحساب والاشتراك", "Account & plan")}</span><span className="lg:hidden">{T("الإعدادات", "Settings")}</span></> : T("الحساب والاشتراك", "Account & plan")}</h1>
       {imp && (tab === "sub" || tab === "inv" || tab === "me") && (
         <p className="rounded-xl bg-navy-800 px-4 py-3 text-sm text-white">{T("🔒 أنت داخل كفريق دعم: بيانات الدفع والبطاقات والفواتير وكلمة المرور وحذف الحساب محمية ومخفية عنك.", "🔒 You are in support mode: payment details, cards, invoices, password and account deletion are protected and hidden.")}</p>
       )}
@@ -75,8 +75,8 @@ export default async function Account({ searchParams }: { searchParams: Promise<
       {ok === "renew_on" && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">{T("✓ رجّعنا التجديد الشهري.", "✓ Monthly renewal is back on.")}</p>}
       {error === "soon" && <PayGateNotice message={gate.message} whatsapp={waNum} label={T("تواصل معنا على الواتساب", "Chat with us on WhatsApp")} />}
       {error === "plan" && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{T("هذه الباقة غير جاهزة للدفع بعد. تواصل مع الدعم.", "This plan isn't available for payment yet. Please contact support.")}</p>}
-      {tab !== "spend" && tab !== "access" && <div role="tablist" aria-label={T("أقسام الحساب", "Account sections")} className="card flex w-full gap-1 overflow-x-auto rounded-2xl p-1 sm:w-auto sm:self-start">
-        {tabs.map(([id, l]) => <Link key={id} role="tab" aria-selected={tab === id} href={`/app/account?tab=${id}`} className={`flex-1 whitespace-nowrap rounded-xl px-3 py-2.5 text-center text-[15px] font-semibold sm:flex-none sm:px-5 ${tab === id ? "bg-navy-800 text-white" : "text-muted"}`}>{l}</Link>)}
+      {tab !== "spend" && tab !== "access" && <div role="tablist" aria-label={T("أقسام الحساب", "Account sections")} className={`${tab === "me" ? "max-lg:hidden " : ""}card flex w-full gap-1 overflow-x-auto rounded-2xl p-1 sm:w-auto sm:self-start`}>
+        {tabs.map(([id, l]) => <Link key={id} role="tab" aria-selected={tab === id} href={`/app/account?tab=${id}`} className={`${id === "me" ? "max-lg:hidden " : ""}flex-1 whitespace-nowrap rounded-xl px-3 py-2.5 text-center text-[15px] font-semibold sm:flex-none sm:px-5 ${tab === id ? "bg-navy-800 text-white" : "text-muted"}`}>{l}</Link>)}
       </div>}
 
       {tab === "sub" && !imp && (

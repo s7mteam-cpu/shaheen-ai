@@ -31,8 +31,7 @@ export function MobileNav({ isAdmin, ready, libHidden, support, email }: { isAdm
   const home = path === "/app";
   const tools = path.startsWith("/app/tools");
   const works = path.startsWith("/app/works");
-  const plan = path.startsWith("/app/brand/mine");
-  const more = !home && !tools && !works && !plan;
+  const more = !home && !tools && !works;
 
   const tab = (active: boolean) =>
     `flex min-w-0 flex-1 flex-col items-center gap-0.5 pt-1.5 text-[11px] ${active ? "font-bold text-navy-900" : "font-semibold text-subtle"}`;
@@ -43,6 +42,7 @@ export function MobileNav({ isAdmin, ready, libHidden, support, email }: { isAdm
   const mine: [string, string, string, string][] = [
     ...(ready ? [["check", "/app/ready", T("منشوراتك جاهزة للنشر", "Ready to post"), T("منشورات الأسبوع جاهزة لك", "This week's posts, ready for you")] as [string, string, string, string]] : []),
     ...(libHidden ? [] : [["film", "/app/templates", T("مكتبة القوالب", "Template library"), T("قوالب جاهزة بستايلات مختلفة", "Ready-made templates in different styles")] as [string, string, string, string]]),
+    ["card", "/app/account", T("الحساب والاشتراك", "Account & plan"), T("باقتك وفواتيرك", "Your plan and invoices")],
     ["settings", "/app/account?tab=me", T("الإعدادات", "Settings"), T("بياناتك وكلمة المرور", "Your details and password")],
   ];
   // the bottom of the menu is the site footer, in the same groups: «المنصة» and «قانوني»
@@ -65,7 +65,7 @@ export function MobileNav({ isAdmin, ready, libHidden, support, email }: { isAdm
         <Link href="/app" onClick={() => setOpen(false)} aria-current={home ? "page" : undefined} className={tab(home)}><span className={pill(home)}><Icon name="home" size={20} /></span>{T("الرئيسية", "Home")}</Link>
         <Link href="/app/tools#tools-top" onClick={() => setOpen(false)} aria-current={tools ? "page" : undefined} className={tab(tools)}><span className={pill(tools)}><Icon name="grid" size={20} /></span>{T("الأدوات", "Tools")}</Link>
         <Link href="/app/works" onClick={() => setOpen(false)} aria-current={works ? "page" : undefined} className={tab(works)}><span className={pill(works)}><Icon name="folder" size={20} /></span>{T("أعمالي", "My works")}</Link>
-        <Link href="/app/brand/mine" onClick={() => setOpen(false)} aria-current={plan ? "page" : undefined} className={tab(plan)}><span className={pill(plan)}><Icon name="feather" size={20} /></span>{T("تعليماتي", "My instructions")}</Link>
+
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="dialog" className={tab(more)}><span className={pill(more)}><Icon name="menu" size={20} /></span>{T("المزيد", "More")}</button>
       </nav>
 

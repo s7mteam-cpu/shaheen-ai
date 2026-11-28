@@ -16,10 +16,10 @@ const ICONS: Record<string, ReactNode> = {
     <rect x="13" y="4" width="4" height="10" rx="2" fill="#475569" /><rect x="31" y="4" width="4" height="10" rx="2" fill="#475569" />
     <circle cx="14" cy="28" r="2.600" fill="#60A5FA" /><circle cx="24" cy="28" r="2.600" fill="#34D399" /><circle cx="34" cy="28" r="2.600" fill="#FBBF24" /><circle cx="14" cy="36" r="2.600" fill="#C084FC" /><circle cx="24" cy="36" r="2.600" fill="#F87171" />
   </>),
-  notes: S(<>
-    <rect x="6" y="5" width="28" height="37" rx="5" fill="#EAF4FF" stroke="#8CC4FF" strokeWidth="1.500" />
-    <rect x="11" y="13" width="18" height="3" rx="1.500" fill="#8CC4FF" /><rect x="11" y="20" width="18" height="3" rx="1.500" fill="#B7DAFF" /><rect x="11" y="27" width="11" height="3" rx="1.500" fill="#B7DAFF" />
-    <g transform="rotate(38 35 28)"><rect x="31.500" y="11" width="7" height="6" rx="1.800" fill="#F87171" /><rect x="31.500" y="17" width="7" height="19" fill="#F59E0B" /><polygon points="31.500,36 38.500,36 35,43" fill="#FDE3B0" /><polygon points="33.800,41 36.200,41 35,43" fill="#374151" /></g>
+  brain: S(<>
+    <path d="M24 6c-2-2.500-6.500-2.500-8.500.300C12 6.500 9 9 9 12.500 6 13.500 5 17 6.500 19.500 4.500 22 5 26 8 27.500 7.500 31.500 11 34.500 15 33.500c1.200 3.500 5.500 5.500 9 3.500 3.500 2 7.800 0 9-3.500 4 1 7.500-2 7-6 3-1.500 3.500-5.500 1.500-8 1.500-2.500.500-6-2.500-7C39 9 36 6.500 32.500 6.300 30.500 3.500 26 3.500 24 6z" transform="translate(0 2)" fill="#F9A8D4" stroke="#EC4899" strokeWidth="1.500" strokeLinejoin="round" />
+    <path d="M24 8v28" stroke="#EC4899" strokeWidth="1.500" strokeLinecap="round" />
+    <path d="M24 17c-3 0-5-1.500-6-3.500M24 25c-3.500 0-6-1.500-7.500-4M24 32c-3 0-5-1-6.500-3M24 17c3 0 5-1.500 6-3.500M24 25c3.500 0 6-1.500 7.500-4M24 32c3 0 5-1 6.500-3" fill="none" stroke="#EC4899" strokeWidth="1.500" strokeLinecap="round" />
   </>),
   showcase: S(<>
     <rect x="4" y="9" width="35" height="30" rx="5" fill="#F3E8FF" stroke="#C79BFF" strokeWidth="1.500" />
@@ -43,7 +43,7 @@ export function HomeShortcuts() {
     ["brand", "/app/brand", T("هويتي", "Brand kit"), T("شعارك وألوانك", "Your logo and colors")],
     ["plan", "/app/brand/plan", T("خطة المحتوى", "Content plan"), T("منشورات أسبوعك", "Your weekly posts")],
     ["showcase", "/app/showcase", T("أعمال صُنعت بشاهين", "Made with Shaheen"), T("نماذج من المنصة", "Samples from the platform")],
-    ["account", "/app/account", T("الحساب والاشتراك", "Account & plan"), T("باقتك وفواتيرك", "Your plan and invoices")],
+    ["brain", "/app/brand/mine", T("تعليماتي", "My instructions"), T("تفضيلاتك بلهجتك", "Your preferences")],
   ];
   return (
     <ul className="grid grid-cols-2 gap-3 lg:hidden">
