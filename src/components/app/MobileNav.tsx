@@ -31,7 +31,7 @@ export function MobileNav({ isAdmin, ready, libHidden, support, email }: { isAdm
   const home = path === "/app";
   const tools = path.startsWith("/app/tools");
   const works = path.startsWith("/app/works");
-  const plan = path.startsWith("/app/brand/plan");
+  const plan = path.startsWith("/app/brand/mine");
   const more = !home && !tools && !works && !plan;
 
   const tab = (active: boolean) =>
@@ -65,7 +65,7 @@ export function MobileNav({ isAdmin, ready, libHidden, support, email }: { isAdm
         <Link href="/app" onClick={() => setOpen(false)} aria-current={home ? "page" : undefined} className={tab(home)}><span className={pill(home)}><Icon name="home" size={20} /></span>{T("الرئيسية", "Home")}</Link>
         <Link href="/app/tools#tools-top" onClick={() => setOpen(false)} aria-current={tools ? "page" : undefined} className={tab(tools)}><span className={pill(tools)}><Icon name="grid" size={20} /></span>{T("الأدوات", "Tools")}</Link>
         <Link href="/app/works" onClick={() => setOpen(false)} aria-current={works ? "page" : undefined} className={tab(works)}><span className={pill(works)}><Icon name="folder" size={20} /></span>{T("أعمالي", "My works")}</Link>
-        <Link href="/app/brand/plan" onClick={() => setOpen(false)} aria-current={plan ? "page" : undefined} className={tab(plan)}><span className={pill(plan)}><Icon name="calendar" size={20} /></span>{T("خطة المحتوى", "Content plan")}</Link>
+        <Link href="/app/brand/mine" onClick={() => setOpen(false)} aria-current={plan ? "page" : undefined} className={tab(plan)}><span className={pill(plan)}><Icon name="feather" size={20} /></span>{T("تعليماتي", "My instructions")}</Link>
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="dialog" className={tab(more)}><span className={pill(more)}><Icon name="menu" size={20} /></span>{T("المزيد", "More")}</button>
       </nav>
 

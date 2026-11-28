@@ -1,5 +1,4 @@
 "use client";
-// v14: forces a fresh deploy
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useT } from "@/components/LangProvider";
@@ -10,6 +9,12 @@ const ICONS: Record<string, ReactNode> = {
   brand: S(<>
     <path d="M24 5C13 5 5 13.5 5 24c0 10.5 8 19 19 19 3.600 0 4.800-2.400 3.600-4.800-1.200-2.400 0-4.800 3.600-4.800h5.400c4.800 0 8.400-3.600 8.400-8.400C45 12.500 35.500 5 24 5z" fill="#F6C77A" stroke="#D9A441" strokeWidth="1.500" />
     <circle cx="15" cy="21" r="3.800" fill="#EF4444" /><circle cx="24" cy="13.500" r="3.800" fill="#3B82F6" /><circle cx="34" cy="18" r="3.800" fill="#22C55E" /><circle cx="13.500" cy="31" r="3.800" fill="#FFFFFF" /><circle cx="33" cy="33.500" r="3" fill="#FFFFFF" opacity=".9" />
+  </>),
+  plan: S(<>
+    <rect x="5" y="9" width="38" height="33" rx="6" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.500" />
+    <path d="M5 15a6 6 0 0 1 6-6h26a6 6 0 0 1 6 6v5H5z" fill="#F87171" />
+    <rect x="13" y="4" width="4" height="10" rx="2" fill="#475569" /><rect x="31" y="4" width="4" height="10" rx="2" fill="#475569" />
+    <circle cx="14" cy="28" r="2.600" fill="#60A5FA" /><circle cx="24" cy="28" r="2.600" fill="#34D399" /><circle cx="34" cy="28" r="2.600" fill="#FBBF24" /><circle cx="14" cy="36" r="2.600" fill="#C084FC" /><circle cx="24" cy="36" r="2.600" fill="#F87171" />
   </>),
   notes: S(<>
     <rect x="6" y="5" width="28" height="37" rx="5" fill="#EAF4FF" stroke="#8CC4FF" strokeWidth="1.500" />
@@ -35,8 +40,8 @@ const ICONS: Record<string, ReactNode> = {
 export function HomeShortcuts() {
   const T = useT();
   const items: [string, string, string, string][] = [
-    ["brand", "/app/brand", T("هويتي التجارية", "Brand kit"), T("شعارك وألوانك", "Your logo and colors")],
-    ["notes", "/app/brand/mine", T("تعليماتي", "My instructions"), T("تفضيلاتك بلهجتك", "Your preferences")],
+    ["brand", "/app/brand", T("هويتي", "Brand kit"), T("شعارك وألوانك", "Your logo and colors")],
+    ["plan", "/app/brand/plan", T("خطة المحتوى", "Content plan"), T("منشورات أسبوعك", "Your weekly posts")],
     ["showcase", "/app/showcase", T("أعمال صُنعت بشاهين", "Made with Shaheen"), T("نماذج من المنصة", "Samples from the platform")],
     ["account", "/app/account", T("الحساب والاشتراك", "Account & plan"), T("باقتك وفواتيرك", "Your plan and invoices")],
   ];
@@ -44,7 +49,7 @@ export function HomeShortcuts() {
     <ul className="grid grid-cols-2 gap-3 lg:hidden">
       {items.map(([icon, href, label, desc]) => (
         <li key={href} className="flex">
-          <Link href={href} className="card flex min-h-[138px] w-full flex-col items-center justify-center gap-3 rounded-2xl p-3 text-center active:scale-[0.99]">
+          <Link href={href} className="card flex min-h-[156px] w-full flex-col items-center justify-center gap-3 rounded-2xl p-3 text-center active:scale-[0.99]">
             <span className="block h-[18px] w-[18px] shrink-0">{ICONS[icon]}</span>
             <span className="min-w-0"><b className="block text-[16px] leading-snug text-navy-900">{label}</b><span className="mt-0.5 block text-[12px] leading-snug text-subtle">{desc}</span></span>
           </Link>
