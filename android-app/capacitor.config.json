@@ -3,9 +3,18 @@
   "appName": "شاهين",
   "webDir": "www",
   "server": {
-    "url": "https://www.shaheen-kw.com",
+    "url": "https://www.shaheen-kw.com/app",
     "cleartext": false,
-    "allowNavigation": ["www.shaheen-kw.com", "*.supabase.co", "checkout.stripe.com", "*.tap.company", "*.knet.com.kw"]
+    "allowNavigation": [
+      "www.shaheen-kw.com",
+      "*.supabase.co",
+      "checkout.stripe.com",
+      "*.tap.company",
+      "*.knet.com.kw"
+    ]
   },
-  "android": { "allowMixedContent": false }
+  "android": {
+    "allowMixedContent": false,
+    "adjustMarginsForEdgeToEdge": "force"
+  }
 }
