@@ -17,9 +17,9 @@ const ICONS: Record<string, ReactNode> = {
     <circle cx="14" cy="28" r="2.600" fill="#60A5FA" /><circle cx="24" cy="28" r="2.600" fill="#34D399" /><circle cx="34" cy="28" r="2.600" fill="#FBBF24" /><circle cx="14" cy="36" r="2.600" fill="#C084FC" /><circle cx="24" cy="36" r="2.600" fill="#F87171" />
   </>),
   brain: S(<>
-    <path d="M24 6c-2-2.500-6.500-2.500-8.500.300C12 6.500 9 9 9 12.500 6 13.500 5 17 6.500 19.500 4.500 22 5 26 8 27.500 7.500 31.500 11 34.500 15 33.500c1.200 3.500 5.500 5.500 9 3.500 3.500 2 7.800 0 9-3.500 4 1 7.500-2 7-6 3-1.500 3.500-5.500 1.500-8 1.500-2.500.500-6-2.500-7C39 9 36 6.500 32.500 6.300 30.500 3.500 26 3.500 24 6z" transform="translate(0 2)" fill="#F9A8D4" stroke="#EC4899" strokeWidth="1.500" strokeLinejoin="round" />
-    <path d="M24 8v28" stroke="#EC4899" strokeWidth="1.500" strokeLinecap="round" />
-    <path d="M24 17c-3 0-5-1.500-6-3.500M24 25c-3.500 0-6-1.500-7.500-4M24 32c-3 0-5-1-6.500-3M24 17c3 0 5-1.500 6-3.500M24 25c3.500 0 6-1.500 7.500-4M24 32c3 0 5-1 6.500-3" fill="none" stroke="#EC4899" strokeWidth="1.500" strokeLinecap="round" />
+    <path d="M24.500 33l1.500 8.500h5.500l-.500-9z" fill="#EC4899" />
+    <path d="M9 27C4.500 23 6.500 14.500 14 14 16 8 24 6.500 27.500 10.500 33.500 8 41 11.500 40 18.500 45.500 21.500 44 29.500 38 31.500 36 36.500 30 37 26.500 34.500 22 38.500 14 37.500 13 32 8.500 32.500 7 29 9 27z" fill="#F9A8D4" stroke="#EC4899" strokeWidth="1.500" strokeLinejoin="round" />
+    <path d="M12 25c3.500-3 6.500 1 10-2s6 1 9-2 5.500 0 7.500-2M16 16.500c2.500 1.500 5-1 7-4M29 12.500c0 3 3 3.500 5 1.500M18 31c3.500-2.500 7 1.500 11-1.500M36 26c-1.500 1.500-1 3.500 0 4.500" fill="none" stroke="#FFFFFF" strokeWidth="1.800" strokeLinecap="round" strokeLinejoin="round" />
   </>),
   showcase: S(<>
     <rect x="4" y="9" width="35" height="30" rx="5" fill="#F3E8FF" stroke="#C79BFF" strokeWidth="1.500" />
