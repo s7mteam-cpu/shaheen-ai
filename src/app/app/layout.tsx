@@ -130,7 +130,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="max-lg:hidden lg:w-[250px] lg:shrink-0">{sideNav}</div>
         <main className="min-w-0 flex-1"><BackBar />{children}</main>
       </div>
-      <MobileNav isAdmin={profile.role === "admin" || profile.role === "staff"} ready={autoWeekly} libHidden={tplHidden} support={wa} />
+      <MobileNav isAdmin={profile.role === "admin" || profile.role === "staff"} ready={autoWeekly} libHidden={tplHidden} support={wa} email={content.footer.email || "s7m.team@gmail.com"} />
       {needContact ? <CompleteProfile name={profile.full_name ?? ""} /> : gate && ts && <WelcomeGate offer={trial.state === "offer"} credits={ts.credits} hours={ts.hours} name={profile.full_name?.split(" ")[0]} />}
       <ShaheenChat name={profile.full_name?.split(" ")[0]} voice lang={lang} />
     </div>

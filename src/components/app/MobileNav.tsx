@@ -8,7 +8,7 @@ import { useT } from "@/components/LangProvider";
 
 /** Phone-only bottom bar (hidden from `lg` up, where the side menu is). The 4 main tabs are on the bar;
  *  the 5th («المزيد») opens a sheet with everything else: my pages, account, support, settings, info/legal links, sign out. */
-export function MobileNav({ isAdmin, ready, libHidden, support }: { isAdmin: boolean; ready?: boolean; libHidden?: boolean; support?: string }) {
+export function MobileNav({ isAdmin, ready, libHidden, support, email }: { isAdmin: boolean; ready?: boolean; libHidden?: boolean; support?: string; email?: string }) {
   const path = usePathname();
   const router = useRouter();
   const T = useT();
@@ -49,14 +49,18 @@ export function MobileNav({ isAdmin, ready, libHidden, support }: { isAdmin: boo
     ["card", "/app/account", T("الحساب والاشتراك", "Account & plan"), T("باقتك وفواتيرك وطريقة الدفع", "Your plan, invoices and payment")],
     ["settings", "/app/account?tab=me", T("الإعدادات", "Settings"), T("بياناتك وكلمة المرور", "Your details and password")],
   ];
-  const info: [string, string][] = [
+  // the bottom of the menu is the site footer, in the same groups: «المنصة» and «قانوني»
+  const platform: [string, string][] = [
     ["/?home=1#pricing", T("الأسعار", "Pricing")],
     ["/?home=1#faq", T("الأسئلة الشائعة", "FAQ")],
+  ];
+  const legal: [string, string][] = [
     ["/terms", T("شروط الاستخدام", "Terms of Service")],
     ["/privacy", T("سياسة الخصوصية", "Privacy Policy")],
     ["/refund", T("سياسة الاسترجاع", "Refund Policy")],
     ["/content-policy", T("سياسة المحتوى", "Content Policy")],
   ];
+  const complaint = email ? `mailto:${email}?subject=${encodeURIComponent(T("شكوى / ملاحظة", "Complaint / feedback"))}` : "";
 
   return (
     <>
@@ -72,9 +76,12 @@ export function MobileNav({ isAdmin, ready, libHidden, support }: { isAdmin: boo
       {open && (
         <div className="fixed inset-0 z-[35] lg:hidden" role="dialog" aria-modal="true" aria-label={T("قائمة المنصة", "App menu")}>
           <button type="button" aria-label={T("إغلاق", "Close")} onClick={() => setOpen(false)} className="absolute inset-0 bg-navy-950/60" />
-          <div className="absolute inset-x-2 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] max-h-[calc(100vh-7rem)] overflow-y-auto overscroll-contain rounded-3xl border-2 border-gold-500 bg-canvas p-3 [animation:sheetUp_.22s_ease-out_both]">
-            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-field" aria-hidden />
-            <div className="flex flex-col gap-3">
+          <div className="absolute inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] top-16 flex flex-col overflow-hidden rounded-t-3xl border-t-2 border-gold-500 bg-canvas [animation:sheetUp_.22s_ease-out_both]">
+            <div className="flex items-center justify-between px-5 pb-2 pt-4">
+              <h2 className="text-[20px] font-bold text-navy-900">{T("المزيد", "More")}</h2>
+              <button type="button" aria-label={T("إغلاق", "Close")} onClick={() => setOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white text-[18px] text-navy-900">×</button>
+            </div>
+            <div className="flex-1 overflow-y-auto overscroll-contain px-3 pb-5">
               <div className="flex flex-col gap-2">
                 {mine.map(([icon, href, label, desc]) => (
                   <Link key={href} href={href} onClick={() => setOpen(false)} className={item}>
@@ -96,13 +103,22 @@ export function MobileNav({ isAdmin, ready, libHidden, support }: { isAdmin: boo
                     <span className="min-w-0 flex-1"><b className="block text-[15px] text-navy-900">{T("لوحة الإدارة", "Admin panel")}</b></span>
                   </Link>
                 )}
+                <button type="button" onClick={logout} className="card flex items-center gap-3 rounded-2xl p-3 text-start text-[15px] font-semibold text-red-700">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700"><Icon name="logout" size={20} /></span>{T("تسجيل الخروج", "Sign out")}
+                </button>
               </div>
-              <div className="card flex flex-col p-2">
-                {info.map(([href, label]) => (
-                  <Link key={href} href={href} onClick={() => setOpen(false)} className="rounded-xl px-3.5 py-2.5 text-[14px] text-muted hover:bg-tint">{label}</Link>
-                ))}
-              </div>
-              <button type="button" onClick={logout} className="card flex items-center gap-3 rounded-2xl px-3.5 py-3.5 text-start text-[15px] font-semibold text-red-700"><Icon name="logout" size={18} />{T("تسجيل الخروج", "Sign out")}</button>
+              {/* the footer of the menu: far enough down that the customer scrolls to it, small and quiet */}
+              <nav aria-label={T("روابط الفوتر", "Footer links")} className="mt-10 grid grid-cols-2 gap-x-4 gap-y-6 rounded-2xl bg-navy-800 p-5 text-[13px] text-white/70">
+                <div className="flex flex-col gap-2.5">
+                  <span className="font-semibold text-white">{T("المنصة", "Platform")}</span>
+                  {platform.map(([href, label]) => <Link key={href} href={href} onClick={() => setOpen(false)}>{label}</Link>)}
+                </div>
+                <div className="flex flex-col gap-2.5">
+                  <span className="font-semibold text-white">{T("قانوني", "Legal")}</span>
+                  {legal.map(([href, label]) => <Link key={href} href={href} onClick={() => setOpen(false)}>{label}</Link>)}
+                  {complaint && <a href={complaint}>{T("الشكاوى والملاحظات", "Complaints & feedback")}</a>}
+                </div>
+              </nav>
             </div>
           </div>
         </div>
