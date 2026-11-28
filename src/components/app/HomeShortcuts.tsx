@@ -7,33 +7,26 @@ import { useT } from "@/components/LangProvider";
 const S = (c: ReactNode) => <svg viewBox="0 0 48 48" className="h-full w-full" aria-hidden="true">{c}</svg>;
 const ICONS: Record<string, ReactNode> = {
   brand: S(<>
-    <defs><linearGradient id="hs1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#FFE9BF" /><stop offset="1" stopColor="#FFC873" /></linearGradient></defs>
-    <rect width="48" height="48" rx="13" fill="url(#hs1)" />
-    <path d="M24 8C14 8 7 15 7 24c0 9 7 16 17 16 3 0 4-2 3-4-1-2 0-4 3-4h5c4 0 7-3 7-7C42 14 34 8 24 8z" fill="#fff" stroke="#E5B25D" strokeWidth="1.2" />
-    <circle cx="16" cy="21" r="3.2" fill="#EF4444" /><circle cx="24" cy="14.5" r="3.2" fill="#3B82F6" /><circle cx="32.5" cy="18" r="3.2" fill="#22C55E" /><circle cx="14.5" cy="30" r="3.2" fill="#F59E0B" />
+    <path d="M24 5C13 5 5 13.5 5 24c0 10.5 8 19 19 19 3.600 0 4.800-2.400 3.600-4.800-1.200-2.400 0-4.800 3.600-4.800h5.400c4.800 0 8.400-3.600 8.400-8.400C45 12.500 35.500 5 24 5z" fill="#F6C77A" stroke="#D9A441" strokeWidth="1.500" />
+    <circle cx="15" cy="21" r="3.800" fill="#EF4444" /><circle cx="24" cy="13.500" r="3.800" fill="#3B82F6" /><circle cx="34" cy="18" r="3.800" fill="#22C55E" /><circle cx="13.500" cy="31" r="3.800" fill="#FFFFFF" /><circle cx="33" cy="33.500" r="3" fill="#FFFFFF" opacity=".9" />
   </>),
   notes: S(<>
-    <defs><linearGradient id="hs2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#D6ECFF" /><stop offset="1" stopColor="#8CC4FF" /></linearGradient></defs>
-    <rect width="48" height="48" rx="13" fill="url(#hs2)" />
-    <rect x="10" y="9" width="23" height="30" rx="4" fill="#fff" />
-    <rect x="14" y="16" width="14" height="2.6" rx="1.3" fill="#8CC4FF" /><rect x="14" y="22" width="14" height="2.6" rx="1.3" fill="#B7DAFF" /><rect x="14" y="28" width="9" height="2.6" rx="1.3" fill="#B7DAFF" />
-    <g transform="rotate(38 34 28)"><rect x="31" y="14" width="6" height="5" rx="1.5" fill="#F87171" /><rect x="31" y="19" width="6" height="16" fill="#F59E0B" /><polygon points="31,35 37,35 34,41" fill="#FDE3B0" /><polygon points="33,39 35,39 34,41" fill="#374151" /></g>
+    <rect x="6" y="5" width="28" height="37" rx="5" fill="#EAF4FF" stroke="#8CC4FF" strokeWidth="1.500" />
+    <rect x="11" y="13" width="18" height="3" rx="1.500" fill="#8CC4FF" /><rect x="11" y="20" width="18" height="3" rx="1.500" fill="#B7DAFF" /><rect x="11" y="27" width="11" height="3" rx="1.500" fill="#B7DAFF" />
+    <g transform="rotate(38 35 28)"><rect x="31.500" y="11" width="7" height="6" rx="1.800" fill="#F87171" /><rect x="31.500" y="17" width="7" height="19" fill="#F59E0B" /><polygon points="31.500,36 38.500,36 35,43" fill="#FDE3B0" /><polygon points="33.800,41 36.200,41 35,43" fill="#374151" /></g>
   </>),
   showcase: S(<>
-    <defs><linearGradient id="hs3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#EEDDFF" /><stop offset="1" stopColor="#C79BFF" /></linearGradient></defs>
-    <rect width="48" height="48" rx="13" fill="url(#hs3)" />
-    <rect x="8" y="12" width="30" height="25" rx="4" fill="#fff" />
-    <circle cx="17" cy="20" r="3" fill="#FBBF24" />
-    <path d="M8 33l11-11 8 9 5-5 6 6v1a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4z" fill="#34D399" />
-    <path d="M38 5l1.9 4.5L44.5 11l-4.6 1.9L38 17.5l-1.9-4.6L31.5 11l4.6-1.5z" fill="#FBBF24" />
+    <rect x="4" y="9" width="35" height="30" rx="5" fill="#F3E8FF" stroke="#C79BFF" strokeWidth="1.500" />
+    <circle cx="14.500" cy="19" r="3.600" fill="#FBBF24" />
+    <path d="M5.500 34l12-12 9 10 6-6 5.500 5.500V35a3.500 3.500 0 0 1-3.500 3.500H9A3.500 3.500 0 0 1 5.500 35z" fill="#34D399" />
+    <path d="M38 3l2.300 5.300L45.600 10.600 40.300 12.900 38 18.200 35.700 12.900 30.400 10.600 35.700 8.300z" fill="#FBBF24" />
   </>),
   account: S(<>
-    <defs><linearGradient id="hs4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#D7F7E1" /><stop offset="1" stopColor="#7BE0A0" /></linearGradient><linearGradient id="hs5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#1E3A8A" /><stop offset="1" stopColor="#3B82F6" /></linearGradient></defs>
-    <rect width="48" height="48" rx="13" fill="url(#hs4)" />
-    <rect x="7" y="12" width="34" height="24" rx="4.5" fill="url(#hs5)" />
-    <rect x="7" y="17.5" width="34" height="5" fill="#0A1E36" opacity=".55" />
-    <rect x="12" y="27" width="8" height="6" rx="1.6" fill="#FBBF24" />
-    <circle cx="32" cy="30" r="3.2" fill="#F87171" /><circle cx="36" cy="30" r="3.2" fill="#FBBF24" opacity=".9" />
+    <defs><linearGradient id="hs5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#1E3A8A" /><stop offset="1" stopColor="#3B82F6" /></linearGradient></defs>
+    <rect x="3" y="9" width="42" height="30" rx="6" fill="url(#hs5)" />
+    <rect x="3" y="16" width="42" height="6" fill="#0A1E36" opacity=".55" />
+    <rect x="9" y="28" width="10" height="7.500" rx="2" fill="#FBBF24" />
+    <circle cx="35" cy="31.500" r="4" fill="#F87171" /><circle cx="40" cy="31.500" r="4" fill="#FBBF24" opacity=".9" />
   </>),
 };
 
@@ -50,8 +43,8 @@ export function HomeShortcuts() {
     <ul className="grid grid-cols-2 gap-3 lg:hidden">
       {items.map(([icon, href, label, desc]) => (
         <li key={href} className="flex">
-          <Link href={href} className="card flex w-full flex-col gap-3 rounded-2xl p-4 active:scale-[0.99]">
-            <span className="block h-12 w-12 shrink-0 overflow-hidden rounded-[13px] shadow-sm">{ICONS[icon]}</span>
+          <Link href={href} className="card flex w-full flex-col gap-2.5 rounded-2xl p-3.5 active:scale-[0.99]">
+            <span className="block h-10 w-10 shrink-0">{ICONS[icon]}</span>
             <span className="min-w-0"><b className="block text-[15px] leading-snug text-navy-900">{label}</b><span className="mt-0.5 block text-[12px] leading-snug text-subtle">{desc}</span></span>
           </Link>
         </li>
