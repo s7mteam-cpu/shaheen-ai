@@ -20,6 +20,7 @@ import { stopImpersonating } from "@/app/admin/customers/actions";
 import { latestAccess } from "@/lib/server/supportAccess";
 import { NotificationBell, type Note } from "@/components/app/NotificationBell";
 import { ThemeToggle, ThemeSwitch } from "@/components/ThemeToggle";
+import { SessionKeeper } from "@/components/app/SessionKeeper";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { CompleteProfile } from "@/components/app/CompleteProfile";
@@ -87,6 +88,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-screen bg-canvas">
+      {!imp && <SessionKeeper mode="save" />}
       {!imp && <CountrySync code={profile.country ?? "KW"} />}
       {!imp && <DialectSync id={dialectPref} />}
       {imp && profile.role === "user" && (

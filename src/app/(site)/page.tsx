@@ -64,7 +64,7 @@ export default async function Home() {
             <span className="inline-flex items-center gap-2 rounded-full border border-[#D3DDEA] bg-tint px-3.5 py-2 text-[13px] font-semibold text-navy-700 md:text-sm">
               <span className="h-2 w-2 rounded-full bg-gold-500" />{c.hero.badge}
             </span>
-            <h1 className="relative isolate text-[32px] font-extrabold leading-[1.35] text-navy-900 md:text-[60px]">
+            <h1 className="relative isolate text-[32px] font-extrabold leading-[1.35] text-navy-900 md:text-[60px] [text-wrap:balance] md:[text-wrap:wrap]">
               {c.hero.title}{" "}
               <span className="relative whitespace-nowrap text-navy-700">
                 {c.hero.highlight}

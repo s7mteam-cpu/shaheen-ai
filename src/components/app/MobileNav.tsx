@@ -14,6 +14,7 @@ export function MobileNav({ isAdmin, ready, libHidden, support, email }: { isAdm
   const T = useT();
   const [open, setOpen] = useState(false);
   async function logout() {
+    try { localStorage.removeItem("shaheen_session_backup"); } catch { /* storage blocked */ }
     await createClient().auth.signOut();
     router.replace("/"); router.refresh();
   }

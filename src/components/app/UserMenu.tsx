@@ -11,6 +11,7 @@ export function UserMenu({ name }: { name: string }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   async function logout() {
+    try { localStorage.removeItem("shaheen_session_backup"); } catch { /* storage blocked */ }
     await createClient().auth.signOut();
     router.replace("/"); router.refresh();
   }
