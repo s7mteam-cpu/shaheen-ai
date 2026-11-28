@@ -239,7 +239,7 @@ export function ShaheenChat({ name, voice = false, lang = "ar" }: { name?: strin
     <>
       <style>{CSS}</style>
       {!open && (
-        <button type="button" onClick={() => setOpen(true)} aria-label={T("كلّم شاهين", "Ask Shaheen")} className={`shc-launch${path === "/app" ? " shc-launch-home" : ""}`}>
+        <button type="button" onClick={() => setOpen(true)} aria-label={T("كلّم شاهين", "Ask Shaheen")} className="shc-launch">
           <span className="shc-launch-i"><Image src="/brand/eagle.png" alt="" width={26} height={26} /></span>
           <span className="shc-launch-t">{T("كلّم شاهين", "Ask Shaheen")}</span>
         </button>

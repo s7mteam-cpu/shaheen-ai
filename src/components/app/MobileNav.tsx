@@ -41,12 +41,8 @@ export function MobileNav({ isAdmin, ready, libHidden, support, email }: { isAdm
 
   const item = "card flex items-center gap-3 rounded-2xl p-3 active:scale-[0.99]";
   const mine: [string, string, string, string][] = [
-    ["palette", "/app/brand", T("هويتي التجارية", "Brand kit"), T("شعارك وألوانك، وشاهين يستخدمها بكل تصميم", "Your logo and colors, used in every design")],
-    ["feather", "/app/brand/mine", T("تعليماتي", "My instructions"), T("تفضيلاتك بلهجتك، وشاهين يطبّقها على كل شي", "Your preferences, applied to everything Shaheen makes")],
     ...(ready ? [["check", "/app/ready", T("منشوراتك جاهزة للنشر", "Ready to post"), T("منشورات الأسبوع جاهزة لك", "This week's posts, ready for you")] as [string, string, string, string]] : []),
     ...(libHidden ? [] : [["film", "/app/templates", T("مكتبة القوالب", "Template library"), T("قوالب جاهزة بستايلات مختلفة", "Ready-made templates in different styles")] as [string, string, string, string]]),
-    ["sparkles", "/app/showcase", T("أعمال صُنعت بشاهين", "Made with Shaheen"), T("بوستات وكاروسيل وريلز سوّيناها بالمنصة", "Posts, carousels and reels made on the platform")],
-    ["card", "/app/account", T("الحساب والاشتراك", "Account & plan"), T("باقتك وفواتيرك وطريقة الدفع", "Your plan, invoices and payment")],
     ["settings", "/app/account?tab=me", T("الإعدادات", "Settings"), T("بياناتك وكلمة المرور", "Your details and password")],
   ];
   // the bottom of the menu is the site footer, in the same groups: «المنصة» and «قانوني»
