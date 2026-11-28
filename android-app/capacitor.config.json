@@ -3,7 +3,7 @@
   "appName": "شاهين",
   "webDir": "www",
   "server": {
-    "url": "https://www.shaheen-kw.com/app",
+    "url": "https://www.shaheen-kw.com/welcome",
     "cleartext": false,
     "allowNavigation": [
       "www.shaheen-kw.com",
