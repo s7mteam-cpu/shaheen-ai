@@ -39,7 +39,7 @@ export function HomeShortcuts() {
   const T = useT();
   const items: [string, string, string, string][] = [
     ["brand", "/app/brand", T("هويتي", "Brand kit"), T("شعارك وألوانك", "Your logo and colors")],
-    ["plan", "/app/brand/plan", T("خطة المحتوى", "Content plan"), T("منشورات أسبوعك", "Your weekly posts")],
+    ["plan", "/app/brand/plan", T("خطة المحتوى", "Content plan"), T("منشوراتك الشهرية", "Your monthly posts")],
     ["showcase", "/app/showcase", T("أعمال صُنعت بشاهين", "Made with Shaheen"), T("نماذج من المنصة", "Samples from the platform")],
     ["brain", "/app/brand/mine", T("تعليماتي", "My instructions"), T("تفضيلاتك بلهجتك", "Your preferences")],
   ];

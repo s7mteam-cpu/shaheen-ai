@@ -69,7 +69,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
   // signed-in visitors skip the landing page and go straight into the app
-  if (user && ((path === "/" && !request.nextUrl.searchParams.has("home")) || path === "/login" || path === "/signup")) {
+  if (user && ((path === "/" && !request.nextUrl.searchParams.has("home")) || path === "/login" || path === "/signup" || path === "/welcome")) {
     const url = request.nextUrl.clone();
     url.pathname = "/app";
     url.search = "";
