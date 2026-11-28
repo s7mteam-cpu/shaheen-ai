@@ -52,6 +52,7 @@ html.dark body { background: var(--d-bg); color: var(--d-text); }
 /* surfaces */
 html.dark .bg-white, html.dark .card, html.dark .btn-outline, html.dark .chip { background-color: var(--d-surface); }
 html.dark .bg-white\/90 { background-color: rgb(18 28 45 / .9); }
+html.dark [data-mobile-nav] { background-color: rgb(18 28 45 / .96); }
 html.dark .bg-canvas, html.dark .bg-\[\#F5F6F8\] { background-color: var(--d-sunken); }
 html.dark .bg-tint { background-color: var(--d-raise); }
 html.dark .bg-line { background-color: var(--d-line); }
