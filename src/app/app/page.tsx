@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { ToolsStrip } from "@/components/app/ToolsStrip";
+import { BrandHint } from "@/components/app/BrandHint";
+import { cookies } from "next/headers";
 import { getToolsL } from "@/lib/data";
 import { mainTools } from "@/lib/toolPairs";
 import { extraPricing } from "@/lib/server/pricing";
@@ -19,6 +21,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const { c = "" } = await searchParams;
   const L = await getL();
   const supabase = await createClient();
+  const hintOff = (await cookies()).get("sh_brand_hint")?.value === "0";
   const tools = mainTools(await getToolsL()).filter((t) => ["image", "video", "audio", "docs"].includes(t.category));
   const { data: { user } } = await supabase.auth.getUser();
   const [latest, kit] = await Promise.all([
@@ -43,12 +46,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <ToolsStrip tools={tools} L={L} aiX={(await extraPricing()).ai_clip_x} fxMin={(await getFreeEngine().catch(() => null))?.fxMinCost ?? 0} />
 
       {/* a signed-in customer who has not set up his brand yet: one slim card (gone as soon as he does) */}
-      {user && !kit?.identity && !String(kit?.business_name ?? "").trim() && (
-        <Link href="/app/brand" className="card flex items-center justify-between gap-3 rounded-2xl border-gold-500/50 bg-gold-100 px-4 py-2.5 hover:border-gold-500">
-          <span className="min-w-0"><b className="block text-[16px] text-navy-900">{L("ابدأ بهويتك")}</b><span className="block text-[13px] leading-6 text-muted">{L("أضف شعارك وألوانك وخلّي تصاميمك بهويتك.")}</span></span>
-          <span className="shrink-0 rounded-full bg-navy-800 px-4 py-2 text-[13px] font-bold text-white">{L("ابدأ")}</span>
-        </Link>
-      )}
+      {user && !hintOff && !kit?.identity && !String(kit?.business_name ?? "").trim() && <BrandHint />}
 
       {showReady && (
         <section aria-labelledby="rd" className="flex flex-col gap-4">
