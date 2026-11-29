@@ -13,7 +13,7 @@ const RAW = `
 طب بديل وحجامة|حجامه اعشاب عطار|clinic
 نظارات وبصريات|بصريات عدسات|clinic
 مستشفى|مجمع طبي|clinic
-تقويم أسنان|تقويم|dental
+أخصائي تقويم أسنان|تقويم|dental
 مطعم شاورما|شاورما|restaurant
 مطعم برجر|برجر|restaurant
 مطعم مأكولات بحرية|سمك روبيان بحري|restaurant
@@ -164,7 +164,40 @@ const RAW = `
 شاعر وفنان|فنان رسام|freelancer
 موسيقى وفرقة|فرقة موسيقى دي جي|events
 ممثل ومذيع|مذيع اعلامي|freelancer
+طبيب أسنان|اسناني اسنان دكتور اسنان زراعة اسنان حشوات|dental
+طبيبة أسنان|اسناني اسنان دكتورة اسنان|dental
+عيادة أسنان|مجمع اسنان|dental
+صيدلاني|صيدلية دوا ادوية|pharmacy
+صيدلية|دوا ادوية صيدلاني|pharmacy
+طبيب عام|دكتور عيادة طبيب|clinic
+بنشرجي|بنشر كفرات اطارات تواير|tires
+محل إطارات|تواير كفرات|tires
+ميكانيكي سيارات|ميكانيكي كراج صيانة سيارات|garage
+كهربائي سيارات|كهرباء سيارات|garage
+مدرب|كوتش مدرب تطوير|coach
+مدرب معتمد|مدرب معتمد دورات|coach
+معلمة|معلم مدرس مدرسة دروس|teacher
+أكاديمية تعليمية|اكاديمية معهد مركز تدريب|education
+أنشطة أطفال|ورش اطفال|kids
+كافيه|قهوة كوفي مقهى|cafe
+محل حلويات|حلويات|sweets
+مقاولات|مقاول بناء تشطيب|contracting
+مكتب عقاري|عقار وسيط شقق اراضي|realestate
+مصمم ديكور|ديكور اثاث|interior
+صالون تجميل|صالون كوافير مكياج|salon
+مدرب رياضي|جيم رياضة لياقة|gym
+وجبات صحية|دايت وجبات|nutrition
+شركة تقنية|برمجة تقنية|tech
+خدمات تنظيف|تنظيف نظافة|cleaning
+مصور|تصوير فوتوغرافي|photography
+مصمم أزياء|ازياء تصميم ملابس|fashion
+تاجر ملابس|ملابس احذية شنط|fashion
+طبيب بيطري|بيطري حيوانات قطط كلاب|vet
+أخصائي مساج|مساج سبا استرخاء|spa
+منسق مناسبات|مناسبات حفلات تنسيق|events
+
 `;
 
 export type MoreField = { label: string; words: string; parent: string };
-export const MORE_FIELDS: MoreField[] = RAW.trim().split("\n").map((l) => { const [label, words, parent] = l.split("|"); return { label, words, parent }; });
+export const MORE_FIELDS: MoreField[] = RAW.trim().split("\n").filter((l) => l.includes("|")).map((l) => { const [label, words, parent] = l.split("|"); return { label, words, parent }; })
+  .filter((f, i, a) => a.findIndex((x) => x.label === f.label) === i);

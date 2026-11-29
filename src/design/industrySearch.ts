@@ -95,5 +95,8 @@ export function moreMatches(q: string): MoreField[] {
     let h = moreCache.get(f.label);
     if (h === undefined) { h = ` ${norm(f.label)} ${norm(f.words)} `; moreCache.set(f.label, h); }
     return h.includes(n) || n.split(" ").every((w) => h!.includes(w));
-  }).slice(0, 24);
+  }).slice(0, 60);
 }
+
+/** every separate field with an official name, to browse when nothing is typed */
+export const allFields = (): MoreField[] => MORE_FIELDS;

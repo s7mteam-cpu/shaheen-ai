@@ -130,7 +130,7 @@ export function BrandForm({ initial }: { initial: { business_name: string; logo_
         <summary className="flex cursor-pointer list-none items-center justify-between gap-2"><span className="label">{L("مجالك")} <span className="font-normal text-subtle">{industryById(industry) ? `· ${L(industryById(industry)!.label)}` : fieldText.trim() ? `· ${fieldText.trim()}` : `· ${L("يُفضّل")}`}</span></span><span aria-hidden className="text-base transition group-open:rotate-180">▾</span></summary>
         <div className="mt-3 flex flex-col gap-3">
           <p className="rounded-xl bg-white px-3 py-2 text-[13px] leading-6 text-navy-900">💡 {L("يُفضّل تحدد مجالك: كل إنتاجات شاهين (البوست والكاروسيل والفيديوهات وغيرها) تنبني على هويتك ومجالك، عشان يكون فيه تناسق بين هويتك ومجالك وشغلك. وتقدر تغيّره من هنا متى ما تبي.")}</p>
-          <IndustryList value={industry} onPick={(id) => { setIndustry(id); setFieldText(""); }} onPickCustom={(text) => { setIndustry(""); setFieldText(text); }} />
+          <IndustryList onPickCustom={(text) => { setIndustry(""); setFieldText(text); }} />
         </div>
       </details>
       <div className="flex flex-col gap-2 rounded-2xl border border-line p-4">
