@@ -34,6 +34,7 @@ import { ICON_GROUPS } from "@/design/iconData";
 import { designPack, styleSuitsField } from "@/design/packs";
 import { INDUSTRIES, industryById } from "@/design/industries";
 import { industryMatches } from "@/design/industrySearch";
+import { identityById } from "@/design/fieldIdentities";
 import { stylesFor, applyStyle } from "@/design/styles";
 import { FontPicker } from "./FontPicker";
 import { EL_LABELS } from "@/design/Design";
@@ -104,7 +105,8 @@ function ListEdit({ list, onChange, max, placeholder, quick }: { list: DItem[]; 
   );
 }
 
-export function DesignStudio({ jobId, toolId, initial, editCost, picCost = editCost, kit, demo = false, done }: {
+export function DesignStudio({ jobId, toolId, initial, editCost, picCost = editCost, kit, demo = false, done, identityId }: {
+  identityId?: string;
   jobId: string; toolId: string; initial: DesignSpec; editCost: number; /** price of one AI picture / the 3D icons (admin → أسعار إضافية) */ picCost?: number; kit: Kit; demo?: boolean; done?: { url: string }[];
 }) {
   const [spec, setSpec] = useState<DesignSpec>(initial);
@@ -384,7 +386,7 @@ export function DesignStudio({ jobId, toolId, initial, editCost, picCost = editC
       </div>
 
       <div className="flex min-w-0 flex-col gap-5">
-        <StyleGallery spec={spec} onPick={(st) => setSpec((p) => applyStyle(p, st))} />
+        <StyleGallery spec={spec} identityId={identityId} onPick={(st) => setSpec((p) => applyStyle(p, st))} />
         {spec.kind === "carousel" && spec.slides.length > 1 && (
           <Card title={L("ربط الشرائح")} icon="🔗">
             <Sub>{L("مؤشر التقليب")}</Sub>
@@ -625,8 +627,11 @@ export function DesignStudio({ jobId, toolId, initial, editCost, picCost = editC
   );
 }
 
-function StyleGallery({ spec, onPick }: { spec: DesignSpec; onPick: (st: ReturnType<typeof stylesFor>[number]) => void }) {
+function StyleGallery({ spec, onPick, identityId }: { spec: DesignSpec; identityId?: string; onPick: (st: ReturnType<typeof stylesFor>[number]) => void }) {
   const posts = spec.kind !== "bcard" && spec.kind !== "invite";
+  // «هويتك»: the posts of the identity this customer was given in his field (same look, one per kind of post)
+  const idn = posts ? identityById(identityId) : undefined;
+  const mine: ReturnType<typeof stylesFor> = idn ? idn.posts.map((p, i) => ({ id: `${idn.id}-${i}`, name: p.name, cat: idn.name, front: p.layout, back: p.layout, colors: idn.colors, font: idn.font, deco: idn.deco, frame: idn.frame, finish: "flat" as const })) : [];
   const all = stylesFor(spec.kind);
   const [n, setN] = useState(12);
   const [group, setGroup] = useState<string>("all");
@@ -639,6 +644,22 @@ function StyleGallery({ spec, onPick }: { spec: DesignSpec; onPick: (st: ReturnT
   if (all.length === 0) return null;
   return (
     <Card more title={LT(`ستايلات جاهزة (${all.length})`, `Ready styles (${all.length})`)} icon="✨">
+      {idn && (
+        <div className="flex flex-col gap-2 rounded-2xl border border-gold-500/40 bg-tint p-2.5">
+          <span className="text-[13px] font-bold text-navy-900">{L("بوستات هويتك")} · {L(idn.name)} ({mine.length})</span>
+          <div className="grid grid-cols-3 gap-2.5">
+            {mine.map((st) => {
+              const prev = { ...applyStyle(spec, st) }; prev.slides = prev.slides.slice(0, 1);
+              return (
+                <button key={st.id} type="button" onClick={() => onPick(st)} className="group flex flex-col gap-1 rounded-xl border border-line bg-white p-1.5 text-start hover:border-gold-500" title={st.name}>
+                  <div className="pointer-events-none overflow-hidden rounded-lg"><DesignView spec={prev} index={0} /></div>
+                  <span className="truncate px-1 text-[12px] font-semibold">{L(st.name)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <p className="text-[13px] text-subtle">{L("اضغط أي ستايل ويتطبق على نصوصك بالضبط، ونصوصك ما تتغير. تقدر تعدّل كل شي بعدها.")}</p>
       {posts ? (
         <div className="flex flex-col gap-2">
