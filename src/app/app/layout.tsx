@@ -18,7 +18,7 @@ import { cookies, headers } from "next/headers";
 import { stopImpersonating } from "@/app/admin/customers/actions";
 import { latestAccess } from "@/lib/server/supportAccess";
 import { NotificationBell, type Note } from "@/components/app/NotificationBell";
-import { ThemeToggle, ThemeSwitch } from "@/components/ThemeToggle";
+import { ThemeSwitch } from "@/components/ThemeToggle";
 import { SessionKeeper } from "@/components/app/SessionKeeper";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -102,7 +102,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-gold-500/45 bg-gold-500/15 px-2.5 py-1.5 max-[379px]:px-2 text-[13px] font-bold text-gold-500 sm:gap-2 sm:px-3.5 sm:py-2 sm:text-sm">
               <Icon name="feather" size={16} className="max-[399px]:hidden" />{profile.credits.toLocaleString("en")}<span className="hidden sm:inline">{T("ريشة", "credits")}</span>
             </Link></HideOnPhoneHome>
-            <span className="flex items-center rounded-full bg-white/[0.06] sm:bg-transparent"><LangToggle lang={chosen} /><span className="contents max-lg:hidden"><ThemeToggle /></span><span className="contents lg:hidden"><ThemeSwitch /></span></span>
+            <span className="flex items-center rounded-full bg-white/[0.06] sm:bg-transparent"><LangToggle lang={chosen} /><ThemeSwitch /></span>
             <NotificationBell notes={notes} />
           </div>
         </div>
