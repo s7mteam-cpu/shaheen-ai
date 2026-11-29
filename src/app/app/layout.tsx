@@ -11,7 +11,6 @@ import { MobileNav } from "@/components/app/MobileNav";
 import { BackBar } from "@/components/app/BackBar";
 import { HideOnPhoneHome } from "@/components/app/HideOnPhoneHome";
 import { HomeGreeting } from "@/components/app/HomeGreeting";
-import { UserMenu } from "@/components/app/UserMenu";
 import { ShaheenChat } from "@/components/ShaheenChat";
 import { getContent, getSessionProfile, getTools, templatesHidden } from "@/lib/data";
 import { Suspense } from "react";
@@ -107,7 +106,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </Link></HideOnPhoneHome>
             <span className="flex items-center rounded-full bg-white/[0.06] sm:bg-transparent"><LangToggle lang={chosen} /><span className="contents max-lg:hidden"><CurrencyToggle cur={cur} lang={lang} /></span><span className="contents max-lg:hidden"><ThemeToggle /></span><span className="contents lg:hidden"><ThemeSwitch /></span></span>
             <NotificationBell notes={notes} />
-            <span className="contents max-lg:hidden"><UserMenu name={profile.full_name || profile.email || ""} /></span>
           </div>
         </div>
       </header>
