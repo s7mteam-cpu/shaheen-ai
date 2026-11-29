@@ -44,6 +44,9 @@ export function MobileNav({ isAdmin, ready, libHidden, support, email, guest }: 
   const mine: [string, string, string, string][] = [
     ...(ready ? [["check", "/app/ready", T("منشوراتك جاهزة للنشر", "Ready to post"), T("منشورات الأسبوع جاهزة لك", "This week's posts, ready for you")] as [string, string, string, string]] : []),
     ...(libHidden ? [] : [["film", "/app/templates", T("مكتبة القوالب", "Template library"), T("قوالب جاهزة بستايلات مختلفة", "Ready-made templates in different styles")] as [string, string, string, string]]),
+    ["calendar", "/app/brand/plan", T("خطة المحتوى", "Content plan"), T("منشوراتك الشهرية", "Your monthly posts")],
+    ["palette", "/app/brand", T("هويتي", "Brand kit"), T("شعارك وألوانك", "Your logo and colors")],
+    ["bulb", "/app/brand/mine", T("تعليماتي", "My instructions"), T("تفضيلاتك بلهجتك", "Your preferences")],
     ["card", "/app/account", T("الاشتراك", "Plan"), T("باقتك وفواتيرك", "Your plan and invoices")],
     ["settings", "/app/account?tab=me", T("الإعدادات", "Settings"), T("بياناتك وكلمة المرور", "Your details and password")],
   ];

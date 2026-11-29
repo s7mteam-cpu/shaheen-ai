@@ -41,6 +41,11 @@ export function SideNav({ isAdmin, support, ready, libHidden, guest }: { isAdmin
       <Link href="/app/showcase" aria-current={works ? "page" : undefined} className={item(works)}><Icon name="sparkles" size={18} className={ic(works)} />{T("صُنعت بشاهين", "Made with Shaheen")}</Link>
       {!guest && ready && <Link href="/app/ready" aria-current={rdy ? "page" : undefined} className={item(rdy)}><Icon name="check" size={18} className={ic(rdy)} />{T("منشوراتك جاهزة للنشر", "Ready to post")}</Link>}
       {!guest && !libHidden && <Link href="/app/templates" aria-current={tpl ? "page" : undefined} className={item(tpl)}><Icon name="film" size={18} className={ic(tpl)} />{T("مكتبة القوالب", "Template library")}</Link>}
+      {!guest && <>
+      <Link href="/app/brand/plan" aria-current={path.startsWith("/app/brand/plan") ? "page" : undefined} className={item(path.startsWith("/app/brand/plan"))}><Icon name="calendar" size={18} className={ic(path.startsWith("/app/brand/plan"))} />{T("خطة المحتوى", "Content plan")}</Link>
+      <Link href="/app/brand" aria-current={path === "/app/brand" ? "page" : undefined} className={item(path === "/app/brand")}><Icon name="palette" size={18} className={ic(path === "/app/brand")} />{T("هويتي", "Brand kit")}</Link>
+      <Link href="/app/brand/mine" aria-current={path.startsWith("/app/brand/mine") ? "page" : undefined} className={item(path.startsWith("/app/brand/mine"))}><Icon name="bulb" size={18} className={ic(path.startsWith("/app/brand/mine"))} />{T("تعليماتي", "My instructions")}</Link>
+      </>}
       <div className="mx-1 my-2 h-px bg-line" />
       {!guest && <>
       <Link href="/app/account" aria-current={account ? "page" : undefined} className={item(account)}><Icon name="card" size={18} className={ic(account)} />{T("الاشتراك", "Plan")}</Link>
