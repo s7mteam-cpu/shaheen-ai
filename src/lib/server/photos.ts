@@ -57,7 +57,7 @@ export async function importShots(userId: string, jobId: string, photos: PhotoIn
       const meta = await sharp(src).metadata();
       const iw = meta.width ?? 0, ih = meta.height ?? 0;
       if (iw < 200 || ih < 200) return null;
-      const phone = p.dev ? p.dev === "phone" : iw <= 900 || (iw < 1000 && iw / ih < 0.8); // phone screenshots are narrow; computer ones are wide
+      const phone = p.dev ? p.dev === "phone" : iw <= 900 || (iw <= 1500 && ih / iw >= 1.6 && ih / iw <= 2.7); // «تلقائي»: today's phones take 1080–1440 px wide screenshots, about twice as tall as wide; computer pages are wide, or far longer (full-page)
       let width = Math.min(iw, phone ? 780 : 1920);
       if ((ih * width) / iw > 12000) width = Math.floor((12000 * iw) / ih);
       const buf = await sharp(src).resize({ width }).jpeg({ quality: 88 }).toBuffer();
