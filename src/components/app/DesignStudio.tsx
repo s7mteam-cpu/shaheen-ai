@@ -35,6 +35,7 @@ import { designPack, styleSuitsField } from "@/design/packs";
 import { INDUSTRIES, industryById } from "@/design/industries";
 import { industryMatches } from "@/design/industrySearch";
 import { identityById } from "@/design/fieldIdentities";
+import { identityStyles } from "@/design/identityStyles";
 import { stylesFor, applyStyle } from "@/design/styles";
 import { FontPicker } from "./FontPicker";
 import { EL_LABELS } from "@/design/Design";
@@ -631,7 +632,7 @@ function StyleGallery({ spec, onPick, identityId }: { spec: DesignSpec; identity
   const posts = spec.kind !== "bcard" && spec.kind !== "invite";
   // «هويتك»: the posts of the identity this customer was given in his field (same look, one per kind of post)
   const idn = posts ? identityById(identityId) : undefined;
-  const mine: ReturnType<typeof stylesFor> = idn ? idn.posts.map((p, i) => ({ id: `${idn.id}-${i}`, name: p.name, cat: idn.name, front: p.layout, back: p.layout, colors: idn.colors, font: idn.font, deco: idn.deco, frame: idn.frame, finish: "flat" as const })) : [];
+  const mine: ReturnType<typeof stylesFor> = idn ? identityStyles(idn) : [];
   const all = stylesFor(spec.kind);
   const [n, setN] = useState(12);
   const [group, setGroup] = useState<string>("all");

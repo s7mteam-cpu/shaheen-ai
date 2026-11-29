@@ -2,7 +2,10 @@ import { toolOffMessage } from "@/lib/toolPause";
 import { loadLike, likeText } from "@/lib/server/like";
 import { setUsageCtx } from "@/lib/server/usageCtx";
 import { designCatalog } from "@/design/recipes";
-import { applyRecipes } from "@/design/styles";
+import { applyRecipes, applyStyle } from "@/design/styles";
+import { identityById } from "@/design/fieldIdentities";
+import { identityStyles } from "@/design/identityStyles";
+import { pickIdentityPost } from "@/lib/server/pickIdentityPost";
 import { imgStylePrompt, isImgStyle, DEFAULT_IMG_STYLE } from "@/design/imgStyles";
 import { cleanColors } from "@/lib/plan";
 import { NextResponse } from "next/server";
@@ -292,6 +295,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
       const brand = { name: (raw.brand as { name?: string })?.name || kit?.business_name || undefined, handle: kit?.handle || kit?.instagram || (raw.brand as { handle?: string })?.handle || undefined, logo: kit?.logo_url ? { path: kit.logo_url, bucket: "uploads" as const, url: "" } : null, showLogo: true };
       let spec = safeColors(normaliseDesign({ ...raw, ...(cleanColors(body.colors) ? { colors: cleanColors(body.colors) as NonNullable<ReturnType<typeof cleanColors>> } : {}), brand, aspect, deco: raw.deco ?? dpick?.pick.deco, frame: ((raw as { frame?: string }).frame ?? dpick?.pick.frame) as DesignSpec["frame"], industry: ind?.id }, { kind, aspect }));
       spec = applyRecipes(spec, (raw as { design?: unknown }).design);
+      // the customer's field identity (from هويتي): Shaheen picks the post of that identity that fits the description and dresses the design in it
+      const idn = kind === "post" || kind === "ads" || kind === "carousel" ? identityById((kit as { field_identity?: string | null } | null)?.field_identity) : undefined;
+      if (idn) { const k = await pickIdentityPost(idn, info); spec = applyStyle(spec, identityStyles(idn)[k]); }
       await admin.from("jobs").update({ progress: 60 }).eq("id", job.id);
 
       // AI pictures cost the customer one fixed price each (same as everywhere else); not enough balance → the design is made without them

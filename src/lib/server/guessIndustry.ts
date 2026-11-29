@@ -1,5 +1,6 @@
 import { aiJson } from "@/lib/providers/text";
 import { INDUSTRIES, customField } from "@/design/industries";
+import { parentOfLabel } from "@/design/industrySearch";
 
 const cache = new Map<string, string | undefined>(); // same text → same field, no second call (resets with the server)
 
@@ -7,6 +8,8 @@ const cache = new Map<string, string | undefined>(); // same text → same field
 export async function guessIndustry(text: string): Promise<string | undefined> {
   const t = text.trim().slice(0, 1500);
   if (t.length < 3) return undefined;
+  const exact = parentOfLabel(t); // a field picked by name from the list: no guessing needed
+  if (exact && exact !== "other") return exact;
   if (cache.has(t)) return cache.get(t);
   try {
     const r = await aiJson<{ id?: string }>(

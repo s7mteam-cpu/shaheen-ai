@@ -100,3 +100,9 @@ export function moreMatches(q: string): MoreField[] {
 
 /** every separate field with an official name, to browse when nothing is typed */
 export const allFields = (): MoreField[] => MORE_FIELDS;
+
+/** The main field closest to a field the customer picked by name from the extra list (exact name only; null when he typed his own words). */
+export function parentOfLabel(text?: string | null): string | undefined {
+  const n = norm(text ?? "");
+  return n ? MORE_FIELDS.find((f) => norm(f.label) === n)?.parent : undefined;
+}

@@ -31,9 +31,9 @@ export function IndustryList({ onPickCustom }: { value?: string; onPick?: (id: s
 }
 
 /** «مجالك»: the same field list as the post designer. Each field brings its own pack of scenes and looks. */
-export function IndustryPicker({ value, onChange, hint, title = true, optional = false }: { value: string; onChange: (id: string) => void; hint?: string; title?: boolean; optional?: boolean }) {
+export function IndustryPicker({ value, onChange, hint, title = true, optional = false, initialLabel = "" }: { value: string; onChange: (id: string) => void; hint?: string; title?: boolean; optional?: boolean; initialLabel?: string }) {
   const ind = industryById(value);
-  const [own, setOwn] = useState(""); // the name the customer chose or typed, shown instead of the nearest main field
+  const [own, setOwn] = useState(initialLabel); // the name the customer chose or typed, shown instead of the nearest main field
   const [open, setOpen] = useState(!ind && !optional); // optional: starts as one button, the long list opens on demand
   const pack = packById(ind?.id);
   return (

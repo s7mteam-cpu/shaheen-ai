@@ -37,7 +37,11 @@ import { getContent, getSessionProfile, getTools, getToolsL } from "@/lib/data";
 import { FxStart } from "@/components/app/FxStart";
 import { FreePostStart } from "@/components/app/FreePostStart";
 import { toolSpecs } from "@/lib/tools/specs";
-import { industryById } from "@/design/industries";
+import { industryById, customField } from "@/design/industries";
+import { parentOfLabel } from "@/design/industrySearch";
+
+/** «مجالك» of the customer as a library field id: from the list, picked by name from the extra list, or "" when he wrote his own words */
+const savedField = (raw: string) => industryById(raw)?.id ?? parentOfLabel(customField(raw)) ?? "";
 import { listWorks } from "@/lib/works";
 import { getL } from "@/lib/server/lang";
 import { LikeNote } from "@/components/app/LikeNote";
@@ -78,7 +82,7 @@ export default async function ToolPage({ params, searchParams }: P) {
   const pausedMsg = (tid: string) => (all.some((t) => t.id === tid) && !tools.some((t) => t.id === tid) ? pickToolMsg(toolMsgs, tid) : undefined);
   const pair = pairOf(id, all);
   const hasStyle = !!(profile && styleRow); // «أسلوبي» in هويتي
-  const savedInd = profile ? industryById(String(((await (await createClient()).from("brand_kits").select("industry").maybeSingle()).data as { industry?: string | null } | null)?.industry ?? ""))?.id ?? "" : ""; // «مجالك» in هويتي
+  const savedInd = profile ? savedField(String(((await (await createClient()).from("brand_kits").select("industry").maybeSingle()).data as { industry?: string | null } | null)?.industry ?? "")) : ""; // «مجالك» in هويتي
   return (
     <div className="flex flex-col gap-5">
       <div>
@@ -151,7 +155,7 @@ async function motion(jobId: string | undefined, tool: ToolRow, balance: number,
     }
   }
   const { data: kit } = await supabase.from("brand_kits").select("business_name,industry").maybeSingle();
-  const savedInd = industryById(String(kit?.industry ?? ""))?.id ?? "";
+  const savedInd = savedField(String(kit?.industry ?? ""));
   if (toolId === "real-scenes") return <RealScenesStart costPer15={tool.credit_cost} aiX={(await extraPricing()).ai_clip_x} balance={balance} brand={kit?.business_name ?? undefined} voices={content.voices.items} industry={savedInd} />;
   return <MotionStart template={template} likeId={likeId} idea={idea} costPer15={tool.credit_cost} balance={balance} brand={kit?.business_name ?? undefined} voices={content.voices.items} industry={savedInd} />;
 }
