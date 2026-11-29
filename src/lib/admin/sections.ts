@@ -13,6 +13,7 @@ export const SECTIONS = [
   { key: "referrals", path: "/admin/referrals", label: "الدعوات" },
   { key: "jobs", path: "/admin/jobs", label: "الطلبات" },
   { key: "gallery", path: "/admin/gallery", label: "أعمال صُنعت بشاهين" },
+  { key: "fields", path: "/admin/fields", label: "المجالات" },
   { key: "packs", path: "/admin/packs", label: "مكتبة المجالات" },
   { key: "templates", path: "/admin/templates", label: "مكتبة الأساليب" },
   { key: "trends", path: "/admin/trends", label: "الترندات" },

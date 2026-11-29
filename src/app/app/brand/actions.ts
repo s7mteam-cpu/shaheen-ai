@@ -1,4 +1,5 @@
 "use server";
+import { assignFieldIdentity } from "@/lib/server/assignIdentity";
 import { guardContent } from "@/lib/server/moderation";
 import { cleanColors, cleanFormats, PLAN_FORMATS, type PlanPrefs } from "@/lib/plan";
 import { logEvent } from "@/lib/server/events";
@@ -47,6 +48,7 @@ export async function saveBrand(data: { business_name: string; logo_url: string 
     if (own2 && !industryById(data.industry2) && (await guardContent(user.id, { idea: own2 }, "my-field2"))) return { ok: false };
     await mergePrefs({ industry2: val2 });
   }
+  if (!error && typeof data.industry === "string") await assignFieldIdentity(user.id, data.industry);
   revalidatePath("/app/brand");
   return { ok: !error };
 }
