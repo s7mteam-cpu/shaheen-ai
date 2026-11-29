@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Circuit } from "@/components/Circuit";
 import { getChosenLang, getLang } from "@/lib/server/lang";
-import { ThemeToggle, ThemeSwitch } from "@/components/ThemeToggle";
+import { ThemeSwitch } from "@/components/ThemeToggle";
 import { tr } from "@/lib/i18n";
 import { LangToggle } from "@/components/LangToggle";
 import { CurrencyToggle } from "@/components/CurrencyToggle";
@@ -20,7 +20,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-navy-800 max-lg:border max-lg:border-gold-500/50"><Image src="/brand/eagle.png" alt="" width={32} height={32} /></span>
             <span className="text-[22px] font-bold text-navy-900 max-lg:text-gold-500">{T("شاهين", "Shaheen")}</span>
           </Link>
-          <span className="flex items-center gap-2 max-lg:hidden"><LangToggle lang={chosen} light /><CurrencyToggle cur={cur} lang={lang} light /><ThemeToggle light /></span>
+          <span className="flex items-center gap-2 max-lg:hidden"><LangToggle lang={chosen} light /><CurrencyToggle cur={cur} lang={lang} light /><ThemeSwitch /></span>
           <span className="flex items-center gap-1.5 lg:hidden"><LangToggle lang={chosen} /><ThemeSwitch /></span>
           </div>
           <div className="max-lg:rounded-3xl max-lg:border-t-2 max-lg:border-gold-500 max-lg:bg-white max-lg:p-5 max-lg:shadow-[0_10px_30px_-12px_rgba(0,0,0,0.5)]">{children}</div>
