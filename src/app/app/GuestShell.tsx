@@ -6,7 +6,6 @@ import { BackBar } from "@/components/app/BackBar";
 import { HomeGreeting } from "@/components/app/HomeGreeting";
 import { LangToggle } from "@/components/LangToggle";
 import { ThemeSwitch } from "@/components/ThemeToggle";
-import { WelcomeGate } from "./trial/WelcomeGate";
 import { ShaheenChat } from "@/components/ShaheenChat";
 import { getContent, templatesHidden } from "@/lib/data";
 import { getChosenLang, getLang } from "@/lib/server/lang";
@@ -38,7 +37,6 @@ export async function GuestShell({ children }: { children: React.ReactNode }) {
       </div>
       <MobileNav guest isAdmin={false} libHidden={tplHidden} support={wa} email={content.footer.email || "s7m.team@gmail.com"} />
       <ShaheenChat voice lang={lang} />
-      <WelcomeGate offer={false} credits={0} hours={0} />
     </div>
   );
 }
