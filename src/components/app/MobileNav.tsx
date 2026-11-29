@@ -32,8 +32,8 @@ export function MobileNav({ isAdmin, ready, libHidden, support, email, guest }: 
   // while the «المزيد» sheet is open only that tab is lit
   const home = !open && path === "/app";
   const tools = !open && path.startsWith("/app/tools");
-  const works = !open && path.startsWith("/app/works");
-  const more = open || (path !== "/app" && !path.startsWith("/app/tools") && !path.startsWith("/app/works"));
+  const works = !open && path.startsWith("/app/showcase");
+  const more = open || (path !== "/app" && !path.startsWith("/app/tools") && !path.startsWith("/app/showcase"));
 
   const tab = (active: boolean) =>
     `flex min-w-0 flex-1 flex-col items-center gap-0.5 pt-1.5 text-[11px] ${active ? "font-bold text-navy-900" : "font-semibold text-subtle"}`;
@@ -66,7 +66,7 @@ export function MobileNav({ isAdmin, ready, libHidden, support, email, guest }: 
         className="fixed inset-x-0 bottom-0 z-[36] flex border-t border-line bg-white/95 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_-12px_rgba(10,30,54,0.25)] backdrop-blur lg:hidden">
         <Link href="/app" onClick={() => setOpen(false)} aria-current={home ? "page" : undefined} className={tab(home)}><span className={pill(home)}><Icon name="home" size={20} /></span>{T("الرئيسية", "Home")}</Link>
         <Link href="/app/tools#tools-top" onClick={() => setOpen(false)} aria-current={tools ? "page" : undefined} className={tab(tools)}><span className={pill(tools)}><Icon name="grid" size={20} /></span>{T("الأدوات", "Tools")}</Link>
-        <Link href="/app/works" onClick={() => setOpen(false)} aria-current={works ? "page" : undefined} className={tab(works)}><span className={pill(works)}><Icon name="folder" size={20} /></span>{T("أعمالي", "My works")}</Link>
+        <Link href="/app/showcase" onClick={() => setOpen(false)} aria-current={works ? "page" : undefined} className={tab(works)}><span className={pill(works)}><Icon name="sparkles" size={20} /></span>{T("صُنعت بشاهين", "Made with us")}</Link>
 
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="dialog" className={tab(more)}><span className={pill(more)}><Icon name="menu" size={20} /></span>{T("المزيد", "More")}</button>
       </nav>

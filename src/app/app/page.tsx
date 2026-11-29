@@ -9,12 +9,15 @@ import { planWeekOf, type Plan } from "@/lib/plan";
 
 export async function generateMetadata() { return { title: (await getL())("الرئيسية") }; }
 
-export default async function Dashboard() {
+const filters = [["", "الكل"], ["image", "صور"], ["video", "فيديو"], ["audio", "صوت"], ["ready", "📅 جاهز للنشر"]] as const;
+
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
+  const { c = "" } = await searchParams;
   const L = await getL();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   const [latest, kit] = await Promise.all([
-    listWorks({ limit: 12 }),
+    listWorks({ category: c && c !== "ready" ? c : undefined, ready: c === "ready", limit: 60 }),
     user ? supabase.from("brand_kits").select("content_plan,auto_weekly").eq("user_id", user.id).maybeSingle().then((r) => r.data, () => null) : Promise.resolve(null),
   ]);
   // a customer with a monthly plan sees this week's ready posts first, and the works they made themselves under them; everyone else (or a week with nothing ready yet) sees the latest works
@@ -26,7 +29,7 @@ export default async function Dashboard() {
     if (ids.size) ready = (await listWorks({ ready: true, limit: 120 })).filter((w) => ids.has(w.id)).slice(0, 4);
   }
   const showReady = ready.length > 0;
-  const works = (showReady ? latest.filter((w) => !w.plan) : latest).slice(0, 4);
+  const works = showReady && !c ? latest.filter((w) => !w.plan) : latest;
 
   return (
     <div className="flex flex-col gap-8">
@@ -35,16 +38,21 @@ export default async function Dashboard() {
       <HomeShortcuts />
 
       {showReady && (
-        <section aria-labelledby="rd" className="flex flex-col gap-4 max-lg:hidden">
+        <section aria-labelledby="rd" className="flex flex-col gap-4">
           <div className="flex items-center justify-between"><h2 id="rd" className="text-[20px] font-bold text-navy-900">{L("منشوراتي الجاهزة")}</h2><Link href="/app/ready" className="text-sm font-semibold text-navy-700">{L("كل المنشورات الجاهزة")}</Link></div>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">{ready.map((w) => <WorkCard key={w.id} w={w} />)}</div>
         </section>
       )}
 
-      {works.length > 0 && (
-        <section aria-labelledby="wk" className="flex flex-col gap-4 max-lg:hidden">
+      {user && (
+        <section aria-labelledby="wk" className="flex flex-col gap-4">
           <div className="flex items-center justify-between"><h2 id="wk" className="text-[20px] font-bold text-navy-900">{L("آخر أعمالي")}</h2><Link href="/app/works" className="text-sm font-semibold text-navy-700">{L("كل الأعمال")}</Link></div>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">{works.map((w) => <WorkCard key={w.id} w={w} />)}</div>
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label={L("تصفية حسب النوع")}>
+            {filters.map(([v, l]) => <Link key={v} href={v ? `/app?c=${v}` : "/app"} scroll={false} aria-pressed={c === v} className="chip shrink-0 whitespace-nowrap">{L(l)}</Link>)}
+          </div>
+          {works.length > 0
+            ? <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-4">{works.map((w) => <WorkCard key={w.id} w={w} />)}</div>
+            : <p className="rounded-2xl border-[1.5px] border-dashed border-field bg-white p-10 text-center text-subtle">{L("ما فيه أعمال هنا.")}</p>}
         </section>
       )}
     </div>

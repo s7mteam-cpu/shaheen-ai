@@ -21,7 +21,7 @@ export function SideNav({ isAdmin, support, ready, libHidden, guest }: { isAdmin
   const ic = (active: boolean) => (active ? "text-gold-500" : "text-navy-700");
 
   const home = path === "/app";
-  const works = path.startsWith("/app/works");
+  const works = path.startsWith("/app/showcase");
   const tpl = path.startsWith("/app/templates");
   const rdy = path.startsWith("/app/ready");
   const account = path.startsWith("/app/account") && tab !== "me";
@@ -38,7 +38,7 @@ export function SideNav({ isAdmin, support, ready, libHidden, guest }: { isAdmin
 
       <Link href="/app/tools#tools-top" aria-current={onTools ? "page" : undefined} className={item(onTools)}><Icon name="grid" size={18} className={ic(onTools)} />{T("الأدوات", "Tools")}</Link>
 
-      <Link href="/app/works" aria-current={works ? "page" : undefined} className={item(works)}><Icon name="folder" size={18} className={ic(works)} />{T("أعمالي", "My works")}</Link>
+      <Link href="/app/showcase" aria-current={works ? "page" : undefined} className={item(works)}><Icon name="sparkles" size={18} className={ic(works)} />{T("صُنعت بشاهين", "Made with Shaheen")}</Link>
       {!guest && ready && <Link href="/app/ready" aria-current={rdy ? "page" : undefined} className={item(rdy)}><Icon name="check" size={18} className={ic(rdy)} />{T("منشوراتك جاهزة للنشر", "Ready to post")}</Link>}
       {!guest && !libHidden && <Link href="/app/templates" aria-current={tpl ? "page" : undefined} className={item(tpl)}><Icon name="film" size={18} className={ic(tpl)} />{T("مكتبة القوالب", "Template library")}</Link>}
       <div className="mx-1 my-2 h-px bg-line" />
