@@ -28,18 +28,16 @@ import { getChosenLang, getLang } from "@/lib/server/lang";
 import { localize } from "@/lib/server/translate";
 import { tr } from "@/lib/i18n";
 import { LangToggle } from "@/components/LangToggle";
-import { CurrencyToggle } from "@/components/CurrencyToggle";
 import { CountrySync } from "@/components/CountrySync";
 import { DialectSync } from "@/components/DialectSync";
 import { DEVICE_COOKIE, endExpiredTrials, trialStatus } from "@/lib/server/trial";
 import { TrialBanner } from "./trial/TrialBanner";
 import { WelcomeGate } from "./trial/WelcomeGate";
 import { trialSettings } from "@/lib/server/trial";
-import { getMoney } from "@/lib/server/money";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   after(() => sheetsTick().catch(() => null)); // Google Sheets: catch up in the background, the visitor never waits
-  const [profile, lang, chosen, { cur }] = await Promise.all([getSessionProfile(), getLang(), getChosenLang(), getMoney()]);
+  const [profile, lang, chosen] = await Promise.all([getSessionProfile(), getLang(), getChosenLang()]);
   const T = (ar: string, en: string) => tr(lang, ar, en);
   const impRaw = (await cookies()).get("shaheen_imp")?.value;
   const imp = impRaw ? decodeURIComponent(impRaw) : null;
@@ -104,7 +102,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-gold-500/45 bg-gold-500/15 px-2.5 py-1.5 max-[379px]:px-2 text-[13px] font-bold text-gold-500 sm:gap-2 sm:px-3.5 sm:py-2 sm:text-sm">
               <Icon name="feather" size={16} className="max-[399px]:hidden" />{profile.credits.toLocaleString("en")}<span className="hidden sm:inline">{T("ريشة", "credits")}</span>
             </Link></HideOnPhoneHome>
-            <span className="flex items-center rounded-full bg-white/[0.06] sm:bg-transparent"><LangToggle lang={chosen} /><span className="contents max-lg:hidden"><CurrencyToggle cur={cur} lang={lang} /></span><span className="contents max-lg:hidden"><ThemeToggle /></span><span className="contents lg:hidden"><ThemeSwitch /></span></span>
+            <span className="flex items-center rounded-full bg-white/[0.06] sm:bg-transparent"><LangToggle lang={chosen} /><span className="contents max-lg:hidden"><ThemeToggle /></span><span className="contents lg:hidden"><ThemeSwitch /></span></span>
             <NotificationBell notes={notes} />
           </div>
         </div>

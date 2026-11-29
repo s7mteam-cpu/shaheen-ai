@@ -3,13 +3,30 @@ import { HomeShortcuts } from "@/components/app/HomeShortcuts";
 import { WorkCard } from "@/components/app/WorkCard";
 import { listWorks } from "@/lib/works";
 import { getL } from "@/lib/server/lang";
+import { createClient } from "@/lib/supabase/server";
+import { planWeekOf, type Plan } from "@/lib/plan";
 
 
 export async function generateMetadata() { return { title: (await getL())("الرئيسية") }; }
 
 export default async function Dashboard() {
   const L = await getL();
-  const works = await listWorks({ limit: 4 });
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const [latest, kit] = await Promise.all([
+    listWorks({ limit: 4 }),
+    user ? supabase.from("brand_kits").select("content_plan,auto_weekly").eq("user_id", user.id).maybeSingle().then((r) => r.data, () => null) : Promise.resolve(null),
+  ]);
+  // a customer with a monthly plan sees this week's ready posts first; everyone else (or a week with nothing ready yet) sees the latest works
+  let ready: typeof latest = [];
+  if (kit?.auto_weekly) {
+    const plan = kit.content_plan as Plan | null;
+    const cur = plan?.start ? planWeekOf(plan.start) + 1 : 1;
+    const ids = new Set((plan?.items ?? []).filter((x) => x.job && x.week === cur).map((x) => x.job as string));
+    if (ids.size) ready = (await listWorks({ ready: true, limit: 120 })).filter((w) => ids.has(w.id)).slice(0, 4);
+  }
+  const showReady = ready.length > 0;
+  const works = showReady ? ready : latest;
 
   return (
     <div className="flex flex-col gap-8">
@@ -19,7 +36,7 @@ export default async function Dashboard() {
 
       {works.length > 0 && (
         <section aria-labelledby="wk" className="flex flex-col gap-4 max-lg:hidden">
-          <div className="flex items-center justify-between"><h2 id="wk" className="text-[20px] font-bold text-navy-900">{L("آخر أعمالي")}</h2><Link href="/app/works" className="text-sm font-semibold text-navy-700">{L("كل الأعمال")}</Link></div>
+          <div className="flex items-center justify-between"><h2 id="wk" className="text-[20px] font-bold text-navy-900">{showReady ? L("منشوراتي الجاهزة") : L("آخر أعمالي")}</h2><Link href={showReady ? "/app/ready" : "/app/works"} className="text-sm font-semibold text-navy-700">{showReady ? L("كل المنشورات الجاهزة") : L("كل الأعمال")}</Link></div>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">{works.map((w) => <WorkCard key={w.id} w={w} />)}</div>
         </section>
       )}
