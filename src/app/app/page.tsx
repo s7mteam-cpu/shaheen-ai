@@ -22,7 +22,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const tools = mainTools(await getToolsL()).filter((t) => ["image", "video", "audio", "docs"].includes(t.category));
   const { data: { user } } = await supabase.auth.getUser();
   const [latest, kit] = await Promise.all([
-    listWorks({ category: c && c !== "ready" ? c : undefined, ready: c === "ready", limit: 60 }),
+    listWorks({ category: c && c !== "ready" ? c : undefined, ready: c === "ready", limit: 24 }),
     user ? supabase.from("brand_kits").select("content_plan,auto_weekly,identity,business_name").eq("user_id", user.id).maybeSingle().then((r) => r.data, () => null) : Promise.resolve(null),
   ]);
   // a customer with a monthly plan sees this week's ready posts first, and the works they made themselves under them; everyone else (or a week with nothing ready yet) sees the latest works
@@ -34,7 +34,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     if (ids.size) ready = (await listWorks({ ready: true, limit: 120 })).filter((w) => ids.has(w.id)).slice(0, 4);
   }
   const showReady = ready.length > 0;
-  const works = showReady && !c ? latest.filter((w) => !w.plan) : latest;
+  const works = (showReady && !c ? latest.filter((w) => !w.plan) : latest).slice(0, 8);
 
   return (
     <div className="flex flex-col gap-8">
