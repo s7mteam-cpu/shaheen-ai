@@ -8,7 +8,7 @@ import { useT } from "@/components/LangProvider";
 
 /** Phone-only bottom bar (hidden from `lg` up, where the side menu is). The 4 main tabs are on the bar;
  *  the 5th («المزيد») opens a sheet with everything else: my pages, account, support, settings, info/legal links, sign out. */
-export function MobileNav({ isAdmin, ready, libHidden, support, email }: { isAdmin: boolean; ready?: boolean; libHidden?: boolean; support?: string; email?: string }) {
+export function MobileNav({ isAdmin, ready, libHidden, support, email, guest }: { isAdmin: boolean; ready?: boolean; libHidden?: boolean; support?: string; email?: string; guest?: boolean }) {
   const path = usePathname();
   const router = useRouter();
   const T = useT();
@@ -81,7 +81,7 @@ export function MobileNav({ isAdmin, ready, libHidden, support, email }: { isAdm
             </div>
             <div className="flex-1 overflow-y-auto overscroll-contain px-3 pb-5">
               <div className="flex flex-col gap-2">
-                {mine.map(([icon, href, label, desc]) => (
+                {(guest ? [] : mine).map(([icon, href, label, desc]) => (
                   <Link key={href} href={href} onClick={() => setOpen(false)} className={item}>
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold-100 text-navy-800"><Icon name={icon} size={20} /></span>
                     <span className="min-w-0 flex-1"><b className="block text-[15px] text-navy-900">{label}</b><span className="block text-[12px] leading-5 text-subtle">{desc}</span></span>
@@ -101,9 +101,15 @@ export function MobileNav({ isAdmin, ready, libHidden, support, email }: { isAdm
                     <span className="min-w-0 flex-1"><b className="block text-[15px] text-navy-900">{T("لوحة الإدارة", "Admin panel")}</b></span>
                   </Link>
                 )}
-                <button type="button" onClick={logout} className="card flex items-center gap-3 rounded-2xl p-3 text-start text-[15px] font-semibold text-red-700">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700"><Icon name="logout" size={20} /></span>{T("تسجيل الخروج", "Sign out")}
-                </button>
+                {guest ? (
+                  <Link href="/login" onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-2xl bg-navy-800 p-3 text-start text-[15px] font-semibold text-white">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-gold-500"><Icon name="arrow" size={20} className="rtl:rotate-180" /></span>{T("تسجيل الدخول", "Sign in")}
+                  </Link>
+                ) : (
+                  <button type="button" onClick={logout} className="card flex items-center gap-3 rounded-2xl p-3 text-start text-[15px] font-semibold text-red-700">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700"><Icon name="logout" size={20} /></span>{T("تسجيل الخروج", "Sign out")}
+                  </button>
+                )}
               </div>
               {/* the footer of the menu: far enough down that the customer scrolls to it, small and quiet */}
               <nav aria-label={T("روابط الفوتر", "Footer links")} className="mt-10 grid grid-cols-2 gap-x-4 gap-y-6 rounded-2xl bg-navy-800 p-5 text-[13px] text-white/70">

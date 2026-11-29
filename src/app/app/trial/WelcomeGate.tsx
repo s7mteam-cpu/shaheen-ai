@@ -55,7 +55,7 @@ export function WelcomeGate({ offer, credits, hours, name }: { offer: boolean; c
           <>
             <p className="leading-8 text-muted">{offer
               ? T(`جرّب كل الأدوات مجاناً: ${credits} ريشة لمدة ${hours} ساعة، بدون دفع. أو اشترك وكمّل بلا حدود.`, `Try every tool free: ${credits} credits for ${hours} hours, no payment. Or subscribe and keep going.`)
-              : T("اختر باقتك وابدأ تصمم وتسوي فيديوهاتك ومحتواك من الحين.", "Choose a plan and start creating designs, videos and content now.")}</p>
+              : T("اختر باقتك وابدأ صمّم وسوّي فيديوهاتك ومحتواك من الحين.", "Choose a plan and start designing and making your videos and content right now.")}</p>
             {offer && (
               <form action={act} className="w-full">
                 <input type="hidden" name="device" value={dev} />

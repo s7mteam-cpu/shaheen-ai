@@ -20,6 +20,7 @@ import { latestAccess } from "@/lib/server/supportAccess";
 import { NotificationBell, type Note } from "@/components/app/NotificationBell";
 import { ThemeSwitch } from "@/components/ThemeToggle";
 import { SessionKeeper } from "@/components/app/SessionKeeper";
+import { GuestShell } from "./GuestShell";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { CompleteProfile } from "@/components/app/CompleteProfile";
@@ -41,7 +42,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const T = (ar: string, en: string) => tr(lang, ar, en);
   const impRaw = (await cookies()).get("shaheen_imp")?.value;
   const imp = impRaw ? decodeURIComponent(impRaw) : null;
-  if (!profile) redirect("/login");
+  if (!profile) {
+    // a visitor with no account may look at the home page, the tools and the showcase; the middleware sends him to sign in for anything else
+    const at = ((await headers()).get("x-path") ?? "").replace(/\/$/, "");
+    if (["/app", "/app/tools", "/app/showcase"].includes(at)) return <GuestShell>{children}</GuestShell>;
+    redirect("/login");
+  }
   // Speed: every independent read starts now and runs side by side (instead of one after another), so the page waits for the slowest one, not their sum.
   const isUser = profile.role === "user" && !imp;
   const deviceId = (await cookies()).get(DEVICE_COOKIE)?.value ?? "";

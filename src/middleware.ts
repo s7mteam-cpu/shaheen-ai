@@ -61,7 +61,9 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  if (isPrivate && !user) {
+  // the app opens to a visitor without an account on the home page, the tools list and the showcase; everything else asks him to sign in first
+  const guestOk = ["/app", "/app/tools", "/app/showcase"].includes(path.replace(/\/$/, "") || "/");
+  if (isPrivate && !user && !guestOk) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";

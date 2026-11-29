@@ -9,7 +9,7 @@ import { useT } from "@/components/LangProvider";
 
 /** Simple, fixed menu so customers never feel lost: the page on the side changes, this menu stays.
  *  Brand kit / content plan / instructions / showcase are the four cards on the home page. */
-export function SideNav({ isAdmin, support, ready, libHidden }: { isAdmin: boolean; ready?: boolean; libHidden?: boolean; support?: string; tools: NavTool[] }) {
+export function SideNav({ isAdmin, support, ready, libHidden, guest }: { isAdmin: boolean; ready?: boolean; libHidden?: boolean; support?: string; guest?: boolean; tools: NavTool[] }) {
   const path = usePathname();
   const router = useRouter();
   const T = useT();
@@ -39,11 +39,13 @@ export function SideNav({ isAdmin, support, ready, libHidden }: { isAdmin: boole
       <Link href="/app/tools#tools-top" aria-current={onTools ? "page" : undefined} className={item(onTools)}><Icon name="grid" size={18} className={ic(onTools)} />{T("الأدوات", "Tools")}</Link>
 
       <Link href="/app/works" aria-current={works ? "page" : undefined} className={item(works)}><Icon name="folder" size={18} className={ic(works)} />{T("أعمالي", "My works")}</Link>
-      {ready && <Link href="/app/ready" aria-current={rdy ? "page" : undefined} className={item(rdy)}><Icon name="check" size={18} className={ic(rdy)} />{T("منشوراتك جاهزة للنشر", "Ready to post")}</Link>}
-      {!libHidden && <Link href="/app/templates" aria-current={tpl ? "page" : undefined} className={item(tpl)}><Icon name="film" size={18} className={ic(tpl)} />{T("مكتبة القوالب", "Template library")}</Link>}
+      {!guest && ready && <Link href="/app/ready" aria-current={rdy ? "page" : undefined} className={item(rdy)}><Icon name="check" size={18} className={ic(rdy)} />{T("منشوراتك جاهزة للنشر", "Ready to post")}</Link>}
+      {!guest && !libHidden && <Link href="/app/templates" aria-current={tpl ? "page" : undefined} className={item(tpl)}><Icon name="film" size={18} className={ic(tpl)} />{T("مكتبة القوالب", "Template library")}</Link>}
       <div className="mx-1 my-2 h-px bg-line" />
+      {!guest && <>
       <Link href="/app/account" aria-current={account ? "page" : undefined} className={item(account)}><Icon name="card" size={18} className={ic(account)} />{T("الاشتراك", "Plan")}</Link>
       <Link href="/app/account?tab=me" aria-current={settings ? "page" : undefined} className={item(settings)}><Icon name="settings" size={18} className={ic(settings)} />{T("الإعدادات", "Settings")}</Link>
+      </>}
 
       {support && (
         <a href={support} target="_blank" rel="noreferrer" className={item(false)}><Icon name="chat" size={18} className="text-navy-700" />{T("التواصل مع الدعم", "Contact support")}</a>
@@ -55,7 +57,9 @@ export function SideNav({ isAdmin, support, ready, libHidden }: { isAdmin: boole
         </>
       )}
       <div className="mx-1 my-2 h-px bg-line" />
-      <button type="button" onClick={logout} className="flex items-center gap-3 rounded-xl px-3.5 py-3 text-start text-[15px] font-semibold text-red-700 hover:bg-red-50"><Icon name="logout" size={18} />{T("تسجيل الخروج", "Sign out")}</button>
+      {guest
+        ? <Link href="/login" className="flex items-center gap-3 rounded-xl bg-navy-800 px-3.5 py-3 text-[15px] font-semibold text-white hover:bg-navy-700"><Icon name="arrow" size={18} className="text-gold-500 rtl:rotate-180" />{T("تسجيل الدخول", "Sign in")}</Link>
+        : <button type="button" onClick={logout} className="flex items-center gap-3 rounded-xl px-3.5 py-3 text-start text-[15px] font-semibold text-red-700 hover:bg-red-50"><Icon name="logout" size={18} />{T("تسجيل الخروج", "Sign out")}</button>}
     </nav>
   );
 }
