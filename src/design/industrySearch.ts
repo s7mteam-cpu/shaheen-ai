@@ -1,4 +1,5 @@
 import type { Industry } from "./industries";
+import { MORE_FIELDS, type MoreField } from "./moreFields";
 
 /** Arabic search that forgives how people type: no accents, أ/إ/آ = ا, ى = ي, ة = ه, and the leading «ال». */
 export const norm = (s: string) =>
@@ -83,4 +84,16 @@ export function industryMatches(i: Industry, q: string): boolean {
   if (!n) return true;
   const h = hay(i);
   return h.includes(n) || n.split(" ").every((w) => h.includes(w));
+}
+
+const moreCache = new Map<string, string>();
+/** The extra fields (beyond the main 62) that fit what the customer typed. */
+export function moreMatches(q: string): MoreField[] {
+  const n = norm(q);
+  if (!n) return [];
+  return MORE_FIELDS.filter((f) => {
+    let h = moreCache.get(f.label);
+    if (h === undefined) { h = ` ${norm(f.label)} ${norm(f.words)} `; moreCache.set(f.label, h); }
+    return h.includes(n) || n.split(" ").every((w) => h!.includes(w));
+  }).slice(0, 24);
 }

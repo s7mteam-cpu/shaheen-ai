@@ -130,11 +130,7 @@ export function BrandForm({ initial }: { initial: { business_name: string; logo_
         <summary className="flex cursor-pointer list-none items-center justify-between gap-2"><span className="label">{L("مجالك")} <span className="font-normal text-subtle">{industryById(industry) ? `· ${L(industryById(industry)!.label)}` : fieldText.trim() ? `· ${fieldText.trim()}` : `· ${L("يُفضّل")}`}</span></span><span aria-hidden className="text-base transition group-open:rotate-180">▾</span></summary>
         <div className="mt-3 flex flex-col gap-3">
           <p className="rounded-xl bg-white px-3 py-2 text-[13px] leading-6 text-navy-900">💡 {L("يُفضّل تحدد مجالك: كل إنتاجات شاهين (البوست والكاروسيل والفيديوهات وغيرها) تنبني على هويتك ومجالك، عشان يكون فيه تناسق بين هويتك ومجالك وشغلك. وتقدر تغيّره من هنا متى ما تبي.")}</p>
-          <label className="flex flex-col gap-1.5"><span className="text-[14px] font-semibold">{LT("مجال ثاني لنشاطك (اختياري)", "A second field for your business (optional)")}</span>
-            <select value={industry2} onChange={(e) => setIndustry2(e.target.value)} className="field"><option value="">{LT("بدون", "None")}</option>{INDUSTRIES.filter((i) => i.id !== "other" && i.id !== industry).map((i) => <option key={i.id} value={i.id}>{L(i.label)}</option>)}</select>
-            <span className="text-[12.5px] leading-6 text-subtle">{LT("مثلاً كافيه وحلويات. المجال الرئيسي يقود شغل شاهين، والثاني يدخل لما يتعلق الموضوع به.", "For example a café and sweets. The main field leads Shaheen's work; the second one comes in when the topic touches it.")}</span></label>
-          <IndustryList value={industry} onPick={(id) => { setIndustry(id); setFieldText(""); }} />
-          <label className="flex flex-col gap-1.5"><span className="text-[14px] font-semibold">{L("ما لقيت مجالك؟ اكتبه بنفسك")}</span><input value={fieldText} onChange={(e) => { setFieldText(e.target.value.slice(0, 60)); if (e.target.value.trim()) setIndustry(""); }} maxLength={60} className="field" placeholder={L("مثال: ورشة نجارة وديكور خشبي")} /></label>
+          <IndustryList value={industry} onPick={(id) => { setIndustry(id); setFieldText(""); }} onPickCustom={(text) => { setIndustry(""); setFieldText(text); }} />
         </div>
       </details>
       <div className="flex flex-col gap-2 rounded-2xl border border-line p-4">
