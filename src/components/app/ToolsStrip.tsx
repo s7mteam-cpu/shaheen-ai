@@ -27,7 +27,7 @@ export function ToolsStrip({ tools, L, aiX = 1, fxMin = 0 }: { tools: Tool[]; L:
                     : <span className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(circle_at_50%_35%,#1B4C7E,#0A1E36)] text-gold-500"><Icon name={t.icon} size={30} /></span>}
                 </span>
                 <span className="flex flex-col gap-0.5 px-3 pb-2.5 pt-2">
-                  <b className="text-[14px] leading-5 text-navy-900 sm:text-[15px]">{t.name}</b>
+                  <b title={t.name} className="line-clamp-2 text-[14px] leading-5 text-navy-900 sm:text-[15px]">{t.name}</b>
                   <span className="text-[12px] font-semibold text-[#8a6a2a]">{t.id === "free-montage" && fxMin > t.credit_cost ? `${L("من")} ${fxMin}` : t.id === "real-scenes" ? t.credit_cost * aiX : t.credit_cost} {L("ريشة")}</span>
                 </span>
               </Link>
