@@ -1,4 +1,5 @@
 "use client";
+import { industryMatches } from "@/design/industrySearch";
 import { useState } from "react";
 import { L } from "@/lib/i18n/ui";
 import { DIcon } from "@/design/icons";
@@ -14,7 +15,7 @@ export function IndustryList({ value, onPick }: { value: string; onPick: (id: st
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("ابحث عن مهنتك…")} className="field py-2" aria-label={L("ابحث عن مهنتك")} />
       <div className="flex max-h-[260px] flex-col gap-3 overflow-y-auto">
         {[...new Set(INDUSTRIES.map((i) => i.group))].map((g) => {
-          const items = INDUSTRIES.filter((i) => i.group === g && (!t || i.label.includes(t)));
+          const items = INDUSTRIES.filter((i) => i.group === g && industryMatches(i, t));
           return items.length ? (
             <div key={g} className="flex flex-col gap-1.5">
               <span className="text-[13px] font-semibold text-subtle">{L(g)}</span>
@@ -28,7 +29,7 @@ export function IndustryList({ value, onPick }: { value: string; onPick: (id: st
             </div>
           ) : null;
         })}
-        {t && !INDUSTRIES.some((i) => i.label.includes(t)) && <span className="text-[14px] text-subtle">{L("ما لقينا هالمهنة. اختر «مجال ثاني» وشاهين يفهم من وصفك.")}</span>}
+        {t && !INDUSTRIES.some((i) => industryMatches(i, t)) && <span className="text-[14px] text-subtle">{L("ما لقينا هالمهنة. اختر «مجال ثاني» وشاهين يفهم من وصفك.")}</span>}
       </div>
     </div>
   );

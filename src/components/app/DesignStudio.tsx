@@ -33,6 +33,7 @@ import { DIcon, ICONS, ICON_STYLES, iconLabel } from "@/design/icons";
 import { ICON_GROUPS } from "@/design/iconData";
 import { designPack, styleSuitsField } from "@/design/packs";
 import { INDUSTRIES, industryById } from "@/design/industries";
+import { industryMatches } from "@/design/industrySearch";
 import { stylesFor, applyStyle } from "@/design/styles";
 import { FontPicker } from "./FontPicker";
 import { EL_LABELS } from "@/design/Design";
@@ -649,7 +650,7 @@ function StyleGallery({ spec, onPick }: { spec: DesignSpec; onPick: (st: ReturnT
             <div className="flex max-h-72 flex-col gap-2 overflow-y-auto rounded-2xl border border-line bg-white p-2.5">
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("ابحث عن مهنتك…")} className="field py-2" aria-label={L("ابحث عن مهنتك")} />
               {[...new Set(INDUSTRIES.map((i) => i.group))].map((g) => {
-                const items = INDUSTRIES.filter((i) => i.group === g && i.id !== "other" && (!q.trim() || i.label.includes(q.trim())));
+                const items = INDUSTRIES.filter((i) => i.group === g && i.id !== "other" && industryMatches(i, q));
                 return items.length ? (
                   <div key={g} className="flex flex-col gap-1.5">
                     <span className="text-[12px] font-semibold text-subtle">{L(g)}</span>
