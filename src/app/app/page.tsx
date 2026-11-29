@@ -37,7 +37,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const works = (showReady && !c ? latest.filter((w) => !w.plan) : latest).slice(0, 8);
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-4 lg:gap-5">
       <h2 className="sr-only">{L("الرئيسية")}</h2>
       {/* the tools, as a row to swipe sideways; brand kit, content plan and instructions live in «المزيد» / the side menu */}
       <ToolsStrip tools={tools} L={L} aiX={(await extraPricing()).ai_clip_x} fxMin={(await getFreeEngine().catch(() => null))?.fxMinCost ?? 0} />
@@ -60,9 +60,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {(
         <section aria-labelledby="wk" className="flex flex-col gap-4">
           <div className="flex items-center justify-between"><h2 id="wk" className="text-[20px] font-bold text-navy-900">{L("آخر أعمالي")}</h2>{user && <Link href="/app/works" className="text-sm font-semibold text-navy-700">{L("كل الأعمال")}</Link>}</div>
-          {user && <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label={L("تصفية حسب النوع")}>
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label={L("تصفية حسب النوع")}>
             {filters.map(([v, l]) => <Link key={v} href={v ? `/app?c=${v}` : "/app"} scroll={false} aria-pressed={c === v} className="chip shrink-0 whitespace-nowrap">{L(l)}</Link>)}
-          </div>}
+          </div>
           {works.length > 0
             ? <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-4">{works.map((w) => <WorkCard key={w.id} w={w} />)}</div>
             : <p className="rounded-2xl border-[1.5px] border-dashed border-field bg-white p-10 text-center text-subtle">{L("ليست لديك أعمال")}</p>}
