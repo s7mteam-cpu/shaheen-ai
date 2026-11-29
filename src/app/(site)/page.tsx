@@ -220,7 +220,7 @@ export default async function Home() {
       <section id="faq" className="border-t border-[#E6EBF2] bg-canvas">
         <div className="mx-auto flex max-w-3xl flex-col gap-7 px-6 py-20">
           <h2 className="text-center text-3xl font-bold text-navy-900 md:text-4xl">{T("أسئلة شائعة", "Frequently asked questions")}</h2>
-          <div className="flex">
+          <div className="flex flex-col gap-3">
             {c.faq.items.map((f) => (
               <details key={f.q} className="group card rounded-2xl px-6 py-5">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[17px] font-semibold [&::-webkit-details-marker]:hidden">
