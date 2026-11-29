@@ -42,7 +42,7 @@ export function SideNav({ isAdmin, support, ready, libHidden }: { isAdmin: boole
       {ready && <Link href="/app/ready" aria-current={rdy ? "page" : undefined} className={item(rdy)}><Icon name="check" size={18} className={ic(rdy)} />{T("منشوراتك جاهزة للنشر", "Ready to post")}</Link>}
       {!libHidden && <Link href="/app/templates" aria-current={tpl ? "page" : undefined} className={item(tpl)}><Icon name="film" size={18} className={ic(tpl)} />{T("مكتبة القوالب", "Template library")}</Link>}
       <div className="mx-1 my-2 h-px bg-line" />
-      <Link href="/app/account" aria-current={account ? "page" : undefined} className={item(account)}><Icon name="card" size={18} className={ic(account)} />{T("الحساب والاشتراك", "Account & plan")}</Link>
+      <Link href="/app/account" aria-current={account ? "page" : undefined} className={item(account)}><Icon name="card" size={18} className={ic(account)} />{T("الاشتراك", "Plan")}</Link>
       <Link href="/app/account?tab=me" aria-current={settings ? "page" : undefined} className={item(settings)}><Icon name="settings" size={18} className={ic(settings)} />{T("الإعدادات", "Settings")}</Link>
 
       {support && (

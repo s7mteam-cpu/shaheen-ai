@@ -23,7 +23,7 @@ export function UserMenu({ name }: { name: string }) {
       </button>
       {open && (
         <div className="card absolute end-0 top-12 z-40 flex w-52 flex-col p-2 shadow-lg">
-          <Link href="/app/account" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2.5 text-sm hover:bg-tint">{T("الحساب والاشتراك", "Account & plan")}</Link>
+          <Link href="/app/account" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2.5 text-sm hover:bg-tint">{T("الاشتراك", "Plan")}</Link>
           <button type="button" onClick={logout} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-start text-sm text-red-700 hover:bg-red-50"><Icon name="logout" size={16} />{T("تسجيل الخروج", "Sign out")}</button>
         </div>
       )}
