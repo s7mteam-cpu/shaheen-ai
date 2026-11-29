@@ -31,9 +31,9 @@ export function MobileNav({ isAdmin, ready, libHidden, support, email, guest }: 
 
   // while the «المزيد» sheet is open only that tab is lit
   const home = !open && path === "/app";
-  const tools = !open && path.startsWith("/app/tools");
+  const plan = !open && path.startsWith("/app/brand/plan");
   const works = !open && path.startsWith("/app/showcase");
-  const more = open || (path !== "/app" && !path.startsWith("/app/tools") && !path.startsWith("/app/showcase"));
+  const more = open || (path !== "/app" && !path.startsWith("/app/brand/plan") && !path.startsWith("/app/showcase"));
 
   const tab = (active: boolean) =>
     `flex min-w-0 flex-1 flex-col items-center gap-0.5 pt-1.5 text-[11px] ${active ? "font-bold text-navy-900" : "font-semibold text-subtle"}`;
@@ -44,7 +44,6 @@ export function MobileNav({ isAdmin, ready, libHidden, support, email, guest }: 
   const mine: [string, string, string, string][] = [
     ...(ready ? [["check", "/app/ready", T("منشوراتك جاهزة للنشر", "Ready to post"), T("منشورات الأسبوع جاهزة لك", "This week's posts, ready for you")] as [string, string, string, string]] : []),
     ...(libHidden ? [] : [["film", "/app/templates", T("مكتبة القوالب", "Template library"), T("قوالب جاهزة بستايلات مختلفة", "Ready-made templates in different styles")] as [string, string, string, string]]),
-    ["calendar", "/app/brand/plan", T("خطة المحتوى", "Content plan"), T("منشوراتك الشهرية", "Your monthly posts")],
     ["palette", "/app/brand", T("هويتي", "Brand kit"), T("شعارك وألوانك", "Your logo and colors")],
     ["bulb", "/app/brand/mine", T("تعليماتي", "My instructions"), T("تفضيلاتك بلهجتك", "Your preferences")],
     ["card", "/app/account", T("الاشتراك", "Plan"), T("باقتك وفواتيرك", "Your plan and invoices")],
@@ -68,7 +67,7 @@ export function MobileNav({ isAdmin, ready, libHidden, support, email, guest }: 
       <nav aria-label={T("التنقل السريع", "Quick navigation")} data-mobile-nav
         className="fixed inset-x-0 bottom-0 z-[36] flex border-t border-line bg-white/95 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_-12px_rgba(10,30,54,0.25)] backdrop-blur lg:hidden">
         <Link href="/app" onClick={() => setOpen(false)} aria-current={home ? "page" : undefined} className={tab(home)}><span className={pill(home)}><Icon name="home" size={20} /></span>{T("الرئيسية", "Home")}</Link>
-        <Link href="/app/tools#tools-top" onClick={() => setOpen(false)} aria-current={tools ? "page" : undefined} className={tab(tools)}><span className={pill(tools)}><Icon name="grid" size={20} /></span>{T("الأدوات", "Tools")}</Link>
+        <Link href="/app/brand/plan" onClick={() => setOpen(false)} aria-current={plan ? "page" : undefined} className={tab(plan)}><span className={pill(plan)}><Icon name="calendar" size={20} /></span>{T("خطة المحتوى", "Content plan")}</Link>
         <Link href="/app/showcase" onClick={() => setOpen(false)} aria-current={works ? "page" : undefined} className={tab(works)}><span className={pill(works)}><Icon name="sparkles" size={20} /></span>{T("صُنعت بشاهين", "Made with us")}</Link>
 
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="dialog" className={tab(more)}><span className={pill(more)}><Icon name="menu" size={20} /></span>{T("المزيد", "More")}</button>

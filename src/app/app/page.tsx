@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ToolsStrip } from "@/components/app/ToolsStrip";
 import { getToolsL } from "@/lib/data";
 import { mainTools } from "@/lib/toolPairs";
+import { extraPricing } from "@/lib/server/pricing";
+import { getFreeEngine } from "@/lib/server/freeEngine";
 import { WorkCard } from "@/components/app/WorkCard";
 import { listWorks } from "@/lib/works";
 import { getL } from "@/lib/server/lang";
@@ -21,7 +23,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const { data: { user } } = await supabase.auth.getUser();
   const [latest, kit] = await Promise.all([
     listWorks({ category: c && c !== "ready" ? c : undefined, ready: c === "ready", limit: 60 }),
-    user ? supabase.from("brand_kits").select("content_plan,auto_weekly").eq("user_id", user.id).maybeSingle().then((r) => r.data, () => null) : Promise.resolve(null),
+    user ? supabase.from("brand_kits").select("content_plan,auto_weekly,identity,business_name").eq("user_id", user.id).maybeSingle().then((r) => r.data, () => null) : Promise.resolve(null),
   ]);
   // a customer with a monthly plan sees this week's ready posts first, and the works they made themselves under them; everyone else (or a week with nothing ready yet) sees the latest works
   let ready: typeof latest = [];
@@ -38,7 +40,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <div className="flex flex-col gap-8">
       <h2 className="sr-only">{L("الرئيسية")}</h2>
       {/* the tools, as a row to swipe sideways; brand kit, content plan and instructions live in «المزيد» / the side menu */}
-      <ToolsStrip tools={tools} L={L} />
+      <ToolsStrip tools={tools} L={L} aiX={(await extraPricing()).ai_clip_x} fxMin={(await getFreeEngine().catch(() => null))?.fxMinCost ?? 0} />
+
+      {/* a signed-in customer who has not set up his brand yet: one slim card (gone as soon as he does) */}
+      {user && !kit?.identity && !String(kit?.business_name ?? "").trim() && (
+        <Link href="/app/brand" className="card flex items-center justify-between gap-3 rounded-2xl border-gold-500/50 bg-gold-100 p-4 hover:border-gold-500">
+          <span className="min-w-0"><b className="block text-[16px] text-navy-900">{L("ابدأ بهويتك")}</b><span className="block text-[13px] leading-6 text-muted">{L("أضف شعارك وألوانك لتطلع كل تصاميمك باسمك.")}</span></span>
+          <span className="shrink-0 rounded-full bg-navy-800 px-4 py-2 text-[13px] font-bold text-white">{L("ابدأ")}</span>
+        </Link>
+      )}
 
       {showReady && (
         <section aria-labelledby="rd" className="flex flex-col gap-4">
