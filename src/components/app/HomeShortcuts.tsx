@@ -10,6 +10,12 @@ const ICONS: Record<string, ReactNode> = {
     <path d="M24 5C13 5 5 13.5 5 24c0 10.5 8 19 19 19 3.600 0 4.800-2.400 3.600-4.800-1.200-2.400 0-4.800 3.600-4.800h5.400c4.800 0 8.400-3.600 8.400-8.400C45 12.500 35.500 5 24 5z" fill="#F6C77A" stroke="#D9A441" strokeWidth="1.500" />
     <circle cx="15" cy="21" r="3.800" fill="#EF4444" /><circle cx="24" cy="13.500" r="3.800" fill="#3B82F6" /><circle cx="34" cy="18" r="3.800" fill="#22C55E" /><circle cx="13.500" cy="31" r="3.800" fill="#FFFFFF" /><circle cx="33" cy="33.500" r="3" fill="#FFFFFF" opacity=".9" />
   </>),
+  tools: S(<>
+    <rect x="5" y="5" width="16" height="16" rx="4" fill="#60A5FA" />
+    <rect x="27" y="5" width="16" height="16" rx="4" fill="#F472B6" />
+    <rect x="5" y="27" width="16" height="16" rx="4" fill="#34D399" />
+    <rect x="27" y="27" width="16" height="16" rx="4" fill="#FBBF24" />
+  </>),
   plan: S(<>
     <rect x="5" y="9" width="38" height="33" rx="6" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.500" />
     <path d="M5 15a6 6 0 0 1 6-6h26a6 6 0 0 1 6 6v5H5z" fill="#F87171" />
@@ -38,10 +44,10 @@ const ICONS: Record<string, ReactNode> = {
 export function HomeShortcuts() {
   const T = useT();
   const items: [string, string, string, string][] = [
-    ["brand", "/app/brand", T("هويتي", "Brand kit"), T("شعارك وألوانك", "Your logo and colors")],
+    ["tools", "/app/tools", T("الأدوات", "Tools"), T("كل أدوات الإنشاء", "All the creation tools")],
     ["plan", "/app/brand/plan", T("خطة المحتوى", "Content plan"), T("منشوراتك الشهرية", "Your monthly posts")],
+    ["brand", "/app/brand", T("هويتي", "Brand kit"), T("شعارك وألوانك", "Your logo and colors")],
     ["showcase", "/app/showcase", T("أعمال صُنعت بشاهين", "Made with Shaheen"), T("نماذج من المنصة", "Samples from the platform")],
-    ["brain", "/app/brand/mine", T("تعليماتي", "My instructions"), T("تفضيلاتك بلهجتك", "Your preferences")],
   ];
   return (
     <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
