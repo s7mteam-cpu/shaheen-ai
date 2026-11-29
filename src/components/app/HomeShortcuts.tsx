@@ -47,12 +47,13 @@ export function HomeShortcuts() {
     ["tools", "/app/tools", T("الأدوات", "Tools"), T("كل أدوات الإنشاء", "All the creation tools")],
     ["plan", "/app/brand/plan", T("خطة المحتوى", "Content plan"), T("منشوراتك الشهرية", "Your monthly posts")],
     ["brand", "/app/brand", T("هويتي", "Brand kit"), T("شعارك وألوانك", "Your logo and colors")],
+    ["brain", "/app/brand/mine", T("تعليماتي", "My instructions"), T("تفضيلاتك بلهجتك", "Your preferences")],
     ["showcase", "/app/showcase", T("أعمال صُنعت بشاهين", "Made with Shaheen"), T("نماذج من المنصة", "Samples from the platform")],
   ];
   return (
-    <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+    <ul className="grid grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
       {items.map(([icon, href, label, desc]) => (
-        <li key={href} className="flex">
+        <li key={href} className="flex max-lg:last:col-span-2">
           <Link href={href} className="card flex lg:transition lg:hover:-translate-y-0.5 lg:hover:border-gold-500 min-h-[clamp(156px,calc((100dvh_-_350px)_/_2),240px)] lg:min-h-[190px] w-full flex-col items-center justify-center gap-3 rounded-2xl p-3 text-center active:scale-[0.99]">
             <span className="block h-[18px] w-[18px] shrink-0 lg:h-9 lg:w-9">{ICONS[icon]}</span>
             <span className="min-w-0"><b className="block text-[16px] leading-snug text-navy-900 lg:text-[18px]">{label}</b><span className="mt-0.5 block text-[12px] leading-snug text-subtle lg:text-[13.5px]">{desc}</span></span>
