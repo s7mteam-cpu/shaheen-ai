@@ -37,15 +37,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const works = (showReady && !c ? latest.filter((w) => !w.plan) : latest).slice(0, 8);
 
   return (
-    <div className="flex flex-col gap-4 lg:gap-5">
+    <div className="flex flex-col gap-3 lg:gap-5">
       <h2 className="sr-only">{L("الرئيسية")}</h2>
       {/* the tools, as a row to swipe sideways; brand kit, content plan and instructions live in «المزيد» / the side menu */}
       <ToolsStrip tools={tools} L={L} aiX={(await extraPricing()).ai_clip_x} fxMin={(await getFreeEngine().catch(() => null))?.fxMinCost ?? 0} />
 
       {/* a signed-in customer who has not set up his brand yet: one slim card (gone as soon as he does) */}
       {user && !kit?.identity && !String(kit?.business_name ?? "").trim() && (
-        <Link href="/app/brand" className="card flex items-center justify-between gap-3 rounded-2xl border-gold-500/50 bg-gold-100 p-4 hover:border-gold-500">
-          <span className="min-w-0"><b className="block text-[16px] text-navy-900">{L("ابدأ بهويتك")}</b><span className="block text-[13px] leading-6 text-muted">{L("أضف شعارك وألوانك لتطلع كل تصاميمك باسمك.")}</span></span>
+        <Link href="/app/brand" className="card flex items-center justify-between gap-3 rounded-2xl border-gold-500/50 bg-gold-100 px-4 py-2.5 hover:border-gold-500">
+          <span className="min-w-0"><b className="block text-[16px] text-navy-900">{L("ابدأ بهويتك")}</b><span className="block text-[13px] leading-6 text-muted">{L("أضف شعارك وألوانك لتطلع تصاميمك بهويتك.")}</span></span>
           <span className="shrink-0 rounded-full bg-navy-800 px-4 py-2 text-[13px] font-bold text-white">{L("ابدأ")}</span>
         </Link>
       )}
