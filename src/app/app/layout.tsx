@@ -20,6 +20,7 @@ import { latestAccess } from "@/lib/server/supportAccess";
 import { NotificationBell, type Note } from "@/components/app/NotificationBell";
 import { ThemeSwitch } from "@/components/ThemeToggle";
 import { SessionKeeper } from "@/components/app/SessionKeeper";
+import { AppDownloads } from "@/components/app/AppDownloads";
 import { AppLock } from "@/components/app/AppLock";
 import { GuestShell } from "./GuestShell";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -139,6 +140,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {needContact ? <CompleteProfile name={profile.full_name ?? ""} /> : gate && ts && <WelcomeGate offer={trial.state === "offer"} credits={ts.credits} hours={ts.hours} name={profile.full_name?.split(" ")[0]} />}
       <ShaheenChat name={profile.full_name?.split(" ")[0]} voice lang={lang} />
       <AppLock />
+      <AppDownloads />
     </div>
   );
 }

@@ -34,6 +34,7 @@ import { ICON_GROUPS } from "@/design/iconData";
 import { designPack, styleSuitsField } from "@/design/packs";
 import { INDUSTRIES, industryById } from "@/design/industries";
 import { industryMatches } from "@/design/industrySearch";
+import { saveToDevice } from "@/lib/native";
 import { identityById } from "@/design/fieldIdentities";
 import { identityStyles } from "@/design/identityStyles";
 import { stylesFor, applyStyle } from "@/design/styles";
@@ -254,8 +255,10 @@ export function DesignStudio({ jobId, toolId, initial, editCost, picCost = editC
         const r = await fetch(files[i].url);
         if (!r.ok) throw new Error("fetch");
         const b = await r.blob();
+        const fname = `shaheen-${String(i + 1).padStart(2, "0")}.${b.type.includes("jpeg") ? "jpg" : "png"}`;
+        if (await saveToDevice(b, fname)) continue; // inside the app: straight to the phone's gallery
         const a = document.createElement("a");
-        a.href = URL.createObjectURL(b); a.download = `shaheen-${String(i + 1).padStart(2, "0")}.${b.type.includes("jpeg") ? "jpg" : "png"}`;
+        a.href = URL.createObjectURL(b); a.download = fname;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
         await new Promise((ok) => setTimeout(ok, 450));
@@ -277,6 +280,7 @@ export function DesignStudio({ jobId, toolId, initial, editCost, picCost = editC
         z.file(`${String(i + 1).padStart(2, "0")}.${ext}`, await r.blob());
       }
       const blob = await z.generateAsync({ type: "blob" });
+      if (await saveToDevice(blob, "shaheen-design.zip")) { setZipping(false); return; }
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob); a.download = "shaheen-design.zip";
       document.body.appendChild(a); a.click(); a.remove();

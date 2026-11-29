@@ -1,12 +1,15 @@
 {
   "name": "shaheen-android",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Android wrapper for www.shaheen-kw.com (Capacitor)",
   "dependencies": {
     "@capacitor/android": "^7.0.0",
     "@capacitor/cli": "^7.0.0",
     "@capacitor/core": "^7.0.0",
-    "@capgo/capacitor-native-biometric": "7.6.0"
+    "@capgo/capacitor-native-biometric": "7.6.0",
+    "@capacitor-community/media": "8.0.1",
+    "@capacitor/filesystem": "7.1.9",
+    "@capacitor/share": "7.0.4"
   }
 }
