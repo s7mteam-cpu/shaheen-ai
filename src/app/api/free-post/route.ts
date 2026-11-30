@@ -18,13 +18,23 @@ export const maxDuration = 120; // a design with an AI picture draws the picture
 const ASPECTS = ["4:5", "1:1", "9:16", "16:9"];
 const DAILY = 40; // designs + edits per customer in 24 hours
 const clean = (x: unknown, n: number) => String(x ?? "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
-const PHOTO_TOOLS = ["free-post", "free-ad"];
+const PHOTO_TOOLS = ["free-post", "free-ad", "free-carousel"];
 /** one advertising picture for a design, drawn by whichever provider runs the «صورة» tool. Returns its path in "results" (the customer's own folder). */
 async function drawPhoto(userId: string, jobId: string, about: string, aspect: string) {
   const { provider, model } = await config("image");
   const ar = aspect === "16:9" ? "16:9" : aspect === "9:16" ? "4:5" : "1:1";
   const prompt = `Professional, realistic advertising photograph for a social media design about: ${about}. Clean composition with one clear subject, a pleasant calm background with no ruins, no destroyed or damaged buildings and no war scenes, soft studio or natural light, rich colours. Absolutely no text, no letters, no numbers, no logos, no watermarks and no user-interface screenshots anywhere in the picture.`;
   if (provider === "google") { const r = await geminiImage(model, prompt, [], ar === "4:5" ? "4:5" : ar); return saveResult(userId, jobId, r.bytes, r.type, r.type.includes("png") ? "png" : "jpg"); }
+  const [url] = falImages(await falRun(model.replace(/\/edit$/, ""), { prompt, num_images: 1, aspect_ratio: ar }));
+  if (!url) throw new Error("no image");
+  return (await saveFromUrl(userId, jobId, url)).path;
+}
+/** one full-bleed background for slide i of n of a carousel: abstract and calm, in the customer's colours, no text or people. Returns its path in "results". */
+async function drawBackground(userId: string, jobId: string, about: string, aspect: string, i: number, n: number, colors: string) {
+  const { provider, model } = await config("image");
+  const ar = aspect === "16:9" ? "16:9" : aspect === "9:16" ? "4:5" : aspect === "1:1" ? "1:1" : "4:5";
+  const prompt = `A full-bleed atmospheric background for slide ${i + 1} of ${n} of an Instagram carousel about: ${about}. Premium, elegant and calm, ${colors}. Abstract or softly blurred scene that suits the topic, no text, no letters, no people, no logos, no ruins or damaged buildings, low contrast with a calm empty area in the middle for text. The slides continue one panoramic scene in the same style and lighting.`;
+  if (provider === "google") { const r = await geminiImage(model, prompt, [], ar); return saveResult(userId, jobId, r.bytes, r.type, r.type.includes("png") ? "png" : "jpg"); }
   const [url] = falImages(await falRun(model.replace(/\/edit$/, ""), { prompt, num_images: 1, aspect_ratio: ar }));
   if (!url) throw new Error("no image");
   return (await saveFromUrl(userId, jobId, url)).path;
@@ -151,7 +161,24 @@ export async function POST(req: Request) {
       newId = crypto.randomUUID();
       setUsageCtx({ jobId: newId, userId: user.id, toolId });
       try { input.photoSrc = { bucket: "results", path: await drawPhoto(user.id, newId, desc || idea.slice(0, 400), aspect) }; }
-      catch (e) { console.error("free-post photo", e); return NextResponse.json({ error: "ما قدرنا نرسم الصورة الحين، وما انخصم شي. جرّب مرة ثانية أو ارفع صورتك." }, { status: 502 }); }
+      catch (e) { console.error("free-post photo", e); return NextResponse.json({ error: "ما قدرنا نرسم الصورة الحين، وما انخصم شي. جرّب مرة ثانية أو ارفع صورتك." }, { status: 502 }); }    } else if (toolId === "free-carousel" && b.photo === "bg") {
+      // «خلفيات كاملة بالذكاء الاصطناعي»: one background per slide, one price each; nothing is charged if any of them fails
+      const desc = clean(b.photoDesc, 400);
+      if (desc) { const bad = await guardContent(user.id, { idea: desc }, "free-post-photo"); if (bad) return bad; }
+      const { data: imgTool } = await admin.from("tools").select("credit_cost,is_enabled").eq("id", "image").maybeSingle();
+      if (!imgTool?.is_enabled) return NextResponse.json({ error: "صور الذكاء الاصطناعي متوقفة حالياً. جرّب بدون خلفيات." }, { status: 400 });
+      const nBg = Number(input.slides) || 5;
+      cost += Math.max(0, (await extraPricing()).ai_image_cost) * nBg;
+      const { data: prof } = await admin.from("profiles").select("credits").eq("id", user.id).maybeSingle();
+      if ((prof?.credits ?? 0) < cost) return NextResponse.json({ error: "رصيدك ما يكفي." }, { status: 402 });
+      newId = crypto.randomUUID();
+      setUsageCtx({ jobId: newId, userId: user.id, toolId });
+      const cc = input.colors as { bg?: string; accent?: string } | null;
+      const colorsTxt = cc?.bg && cc?.accent ? `in the colours ${cc.bg} and ${cc.accent}` : "in refined deep colours";
+      try {
+        const paths = await Promise.all(Array.from({ length: nBg }, (_, i) => drawBackground(user.id, newId!, desc || idea.slice(0, 400), aspect, i, nBg, colorsTxt)));
+        input.bgSrc = paths;
+      } catch (e) { console.error("free-post backgrounds", e); return NextResponse.json({ error: "ما قدرنا نرسم الخلفيات الحين، وما انخصم شي. جرّب مرة ثانية أو بدون خلفيات." }, { status: 502 }); }
     }
   }
 
