@@ -4,7 +4,7 @@ import { RECIPES, RECIPE_IDS, rcpHolds } from "./recipes";
 import { DSIZE, LAYOUTS, type DColors, type Deco, type Frame, type DKind, type DesignSpec, type LayoutId, type Slide } from "./spec";
 import { POST_STYLES, CAROUSEL_STYLES } from "./postStyles";
 
-export type DStyle = { id: string; name: string; cat?: string; mid?: LayoutId; end?: LayoutId; front: LayoutId; back: LayoutId; colors: DColors; font: string; titleFont?: string; deco: Deco; frame: Frame; finish: "flat" | "foil"; r?: string; rm?: string; re?: string; nav?: "dots" | "count" | "none"; pano?: boolean };
+export type DStyle = { chrome?: boolean; id: string; name: string; cat?: string; mid?: LayoutId; end?: LayoutId; front: LayoutId; back: LayoutId; colors: DColors; font: string; titleFont?: string; deco: Deco; frame: Frame; finish: "flat" | "foil"; r?: string; rm?: string; re?: string; nav?: "dots" | "count" | "none"; pano?: boolean };
 
 type Pal = [name: string, bg: string, ink: string, accent: string, soft: string];
 const col = (p: Pal): DColors => ({ bg: p[1], ink: p[2], accent: p[3], soft: p[4] });
@@ -219,13 +219,14 @@ export function applyStyle(spec: DesignSpec, st: DStyle): DesignSpec {
   return {
     ...spec,
     ...(spec.kind === "carousel" && st.nav ? { nav: st.nav, pano: !!st.pano } : {}),
-    colors: st.colors, font: st.font, titleFont: posts ? undefined : st.titleFont, deco: st.deco, frame: st.frame, finish: st.finish,
+    colors: st.colors, font: st.font, titleFont: posts ? undefined : st.titleFont, deco: st.deco, frame: st.frame, finish: st.finish, chrome: st.chrome ? true : undefined,
     slides: spec.slides.map((s, i) => {
       if (!posts) return { ...s, layout: i === 0 ? st.front : st.back, pos: undefined, hide: undefined, col: undefined };
       const rid = i === 0 ? st.r : last > 0 && i === last ? st.re ?? st.rm ?? st.r : st.rm ?? st.r;
       if (rid && fits(s, "rcp")) {
-        const { width: W, height: H } = DSIZE[spec.aspect];
-        const k = H <= 1080 ? 0.86 : 1, has = !!spec.brand.name;
+        const { width: W, height: H0 } = DSIZE[spec.aspect];
+        const H = st.chrome ? Math.round(H0 * 0.825) : H0; // the clinic frame (top bar + call card) leaves less room for the design
+        const k = H0 <= 1080 ? 0.86 : 1, has = !!spec.brand.name;
         // a crowded slide (date + price + person + list...) moves to the roomiest design of the same style family instead of squeezing
         const at = Math.max(0, RECIPE_IDS.indexOf(rid)), rot = [...ROOMY.slice(at % ROOMY.length), ...ROOMY.slice(0, at % ROOMY.length)];
         const use = RECIPES[rid] && rcpHolds(s, RECIPES[rid], W, H, k, has) ? rid : rot.find((x) => rcpHolds(s, RECIPES[x], W, H, k, has));

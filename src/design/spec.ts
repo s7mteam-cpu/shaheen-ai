@@ -10,6 +10,7 @@ export type DItem = { icon?: string; text: string };
 export type DColors = { bg: string; ink: string; accent: string; soft: string };
 
 export type LayoutId = "rcp" | "classic" | "bold" | "bento" | "minimal" | "split" | "photo" | "offer" | "quote" | "cover" | "point" | "cta"
+  | "calendar" | "chat"
   | "cardA" | "cardB" | "cardC" | "cardD" | "cardE" | "cardF" | "cardG" | "cardH" | "cardBack" | "cardBackB"
   | "invA" | "invB" | "invC" | "invD" | "invE" | "invF" | "invG" | "invH" | "invBack";
 
@@ -66,6 +67,8 @@ export type DesignSpec = {
   caption?: string;
   deco?: Deco;
   frame?: Frame;
+  /** clinic-style frame: a slim bar on top (name and handle) and a call card at the bottom (the slide's button text) */
+  chrome?: boolean;
   /** carousel only: slide counter style ("dots" | "count" | "bar" | "none") and a decoration that runs across all slides as one picture */
   nav?: "dots" | "count" | "none";
   pano?: boolean;
@@ -129,6 +132,8 @@ export const LAYOUTS: Record<LayoutId, { label: string; hint: string; uses: (key
   quote: { label: "اقتباس ونصيحة", hint: "جملة أو نصيحة كبيرة مع صاحبها", uses: ["kicker", "body", "person"] },
   cover: { label: "غلاف", hint: "أول شريحة بالكاروسيل أو بوست بعنوان ضخم", uses: ["kicker", "title", "highlight", "body", "photo"] },
   point: { label: "نقطة", hint: "شريحة داخلية: رقم، أيقونة، عنوان، شرح قصير", uses: ["kicker", "title", "body", "items"] },
+  calendar: { label: "تقويم", hint: "تقويم الشهر الحالي: عنوان، ويُظلَّل فيه الأيام المتاحة. اكتب أرقام الأيام بالمزايا (مثل: 6، 7، 8، 20)", uses: ["kicker", "title", "highlight", "body", "items", "cta", "badge"] },
+  chat: { label: "محادثة", hint: "محادثة قصيرة بين العميل والمكان: كل ميزة رسالة، الأولى من العميل والثانية من الرد وهكذا (حتى 4 رسائل)", uses: ["kicker", "title", "body", "items", "cta", "badge"] },
   cta: { label: "خاتمة", hint: "آخر شريحة: شعار، دعوة، زر، الحساب", uses: ["title", "body", "cta", "meta"] },
   cardA: { label: "شريط جانبي", hint: "بطاقة عمل: شريط لون جانبي، الشعار، الاسم والمسمى، وسائل التواصل بأيقونات", uses: ["kicker", "title", "highlight", "body", "meta"] },
   cardB: { label: "وسط فخم", hint: "بطاقة عمل: كل شي بالوسط، الشعار فوق، خط ذهبي، التفاصيل بصف تحت", uses: ["kicker", "title", "highlight", "body", "meta"] },
@@ -279,6 +284,7 @@ export function normaliseDesign(raw: Partial<DesignSpec> & Record<string, unknow
     caption: typeof raw.caption === "string" ? raw.caption.trim().slice(0, 2200) || undefined : undefined,
     deco: (DECO_IDS as readonly string[]).includes(String(raw.deco)) ? (raw.deco as Deco) : "circles",
     frame: (FRAME_IDS as readonly string[]).includes(String(raw.frame)) ? (raw.frame as Frame) : "none",
+    chrome: raw.chrome === true ? true : undefined,
     bigNum: raw.bigNum === true ? true : undefined,
     industry: typeof raw.industry === "string" ? raw.industry.slice(0, 30) : undefined,
     icons: raw.icons === "duo" || raw.icons === "emoji" || raw.icons === "3d" ? raw.icons : "line",

@@ -554,6 +554,94 @@ function CtaLayout(c: Ctx) {
 }
 
 
+const AR_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+const AR_WEEK = ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
+const toLatinDigits = (t: string) => t.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+
+/** «تقويم»: the current month as a grid; the days named in the features / description are shaded */
+function CalendarLayout(c: Ctx) {
+  const { s, W, k } = c;
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth();
+  const first = new Date(y, m, 1).getDay(), count = new Date(y, m + 1, 0).getDate();
+  const hi = new Set<number>();
+  [...(s.items ?? []).map((i) => i.text), s.body ?? ""].forEach((t) => (toLatinDigits(t).match(/\d{1,2}/g) ?? []).forEach((n) => { const v = Number(n); if (v >= 1 && v <= count) hi.add(v); }));
+  const cells: (number | null)[] = [...Array(first).fill(null), ...Array.from({ length: count }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(null);
+  const cw = (W - 2 * PAD * k - 64 * k) / 7;
+  return (
+    <div style={{ position: "absolute", inset: 0, background: c.clear ? "transparent" : c.bg, display: "flex", flexDirection: "column", padding: `${40 * k}px ${PAD * k}px`, gap: 18 * k }}>
+      <BrandRow c={c} />
+      <Badge c={c} />
+      <Kicker c={c} />
+      <Title c={c} base={88} />
+      <div style={{ background: c.soft, borderRadius: 44 * k, padding: `${22 * k}px ${32 * k}px`, boxShadow: `0 ${10 * k}px 0 ${mix(c.accent, c.bg, 0.78)}` }}>
+        <div style={{ fontSize: 34 * k, fontWeight: 800, color: c.accent, textAlign: "center", marginBottom: 14 * k }}>{AR_MONTHS[m]} {y}</div>
+        <div style={{ display: "grid", gridTemplateColumns: `repeat(7, ${cw}px)`, rowGap: 6 * k, justifyContent: "center" }}>
+          {AR_WEEK.map((d) => <div key={d} style={{ textAlign: "center", fontSize: 22 * k, fontWeight: 800, color: c.muted, paddingBottom: 6 * k }}>{d}</div>)}
+          {cells.map((d, i) => (
+            <div key={i} style={{ height: cw * 0.72, display: "grid", placeItems: "center" }}>
+              {d !== null && (
+                <div style={{ width: cw * 0.66, height: cw * 0.66, borderRadius: "50%", display: "grid", placeItems: "center", fontSize: 28 * k, fontWeight: 800, background: hi.has(d) ? c.accent : "transparent", color: hi.has(d) ? c.onAccent : c.ink }}>{d}</div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+      <Body c={c} size={30} />
+      <div style={{ flex: 1 }} />
+      <Cta c={c} />
+    </div>
+  );
+}
+
+/** «محادثة»: short chat between a customer and the place; every feature is one message (first from the customer, next from the reply) */
+function ChatLayout(c: Ctx) {
+  const { s, k } = c;
+  const msgs = (s.items ?? []).slice(0, 4);
+  return (
+    <div style={{ position: "absolute", inset: 0, background: c.clear ? "transparent" : c.bg, display: "flex", flexDirection: "column", padding: `${54 * k}px ${PAD * k}px`, gap: 26 * k }}>
+      <BrandRow c={c} />
+      <Badge c={c} />
+      <Kicker c={c} />
+      <Title c={c} base={100} />
+      <Body c={c} size={30} />
+      <div style={{ display: "flex", flexDirection: "column", gap: 20 * k, marginTop: 8 * k }}>
+        {msgs.map((it, i) => {
+          const mine = i % 2 === 1;
+          return (
+            <div key={i} style={{ display: "flex", justifyContent: mine ? "flex-end" : "flex-start" }}>
+              <div style={{ maxWidth: "78%", padding: `${22 * k}px ${30 * k}px`, borderRadius: mine ? `${34 * k}px ${34 * k}px ${8 * k}px ${34 * k}px` : `${34 * k}px ${34 * k}px ${34 * k}px ${8 * k}px`, background: mine ? c.accent : c.soft, color: mine ? c.onAccent : c.ink, fontSize: fit(it.text, 34 * k, 30, 0.7), fontWeight: 700, lineHeight: 1.45, boxShadow: mine ? "none" : `0 ${5 * k}px 0 ${mix(c.accent, c.bg, 0.8)}` }}>{rich(it.text)}</div>
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ flex: 1 }} />
+      <Cta c={c} />
+    </div>
+  );
+}
+
+/** clinic frame: a slim bar on top (name + handle) and a call card at the bottom (the button text with a phone) */
+function ChromeTop({ c, h }: { c: Ctx; h: number }) {
+  const b = c.spec.brand;
+  return (
+    <div style={{ position: "absolute", left: 40 * c.k, right: 40 * c.k, top: 0, height: h, background: mix(c.accent, c.bg, 0.22), color: c.onAccent === "#FFFFFF" ? "#FFFFFF" : c.ink, borderRadius: `0 0 ${36 * c.k}px ${36 * c.k}px`, display: "flex", alignItems: "center", justifyContent: "space-between", padding: `0 ${34 * c.k}px`, fontSize: 26 * c.k, fontWeight: 700 }}>
+      <span style={{ display: "flex", alignItems: "center", gap: 12 * c.k }}><DIcon name="globe" size={30 * c.k} color="currentColor" />{b.handle || ""}</span>
+      <span>{b.name || ""}</span>
+    </div>
+  );
+}
+function ChromeBottom({ c, h }: { c: Ctx; h: number }) {
+  const t = c.s.cta;
+  if (!t) return null;
+  return (
+    <div style={{ position: "absolute", left: 40 * c.k, right: 40 * c.k, bottom: 24 * c.k, height: h - 24 * c.k, background: "#FFFFFF", color: c.ink, borderRadius: 999, display: "flex", alignItems: "center", gap: 22 * c.k, padding: `0 ${26 * c.k}px`, boxShadow: `0 ${6 * c.k}px ${24 * c.k}px rgba(0,0,0,.14)` }}>
+      <div style={{ width: 64 * c.k, height: 64 * c.k, borderRadius: "50%", background: c.accent, display: "grid", placeItems: "center", flex: "none" }}><DIcon name="phone" size={34 * c.k} color={c.onAccent} /></div>
+      <b style={{ fontSize: fit(t, 40 * c.k, 22, 0.7), fontWeight: 800 }}>{rich(t)}</b>
+    </div>
+  );
+}
+
 function Bento(c: Ctx) {
   const { s } = c;
   const list = (s.items ?? []).slice(0, 4);
@@ -1111,11 +1199,15 @@ function RcpVisual({ c, r, box, shape, quiet }: { c: Ctx; r: Rect; box: Rect; sh
   if (c.s.photo && !gone(c, "photo")) return <div data-chk="photo" style={st}><Photo img={c.s.photo} c={c} style={{ width: "100%", height: "100%" }} /></div>;
   if (gone(c, "photo")) return null;
   const m = Math.min(box.w, box.h);
+  const fs = Math.max(22, Math.min(46, m * 0.075));
   return (
-    <div data-chk="photo" style={{ ...st, background: `linear-gradient(145deg, ${c.accent}, ${mix(c.accent, c.ink, 0.45)})` }}>
-      <div style={{ position: "absolute", width: m * 1.1, height: m * 1.1, borderRadius: "50%", border: `${Math.max(3, m * 0.012)}px solid ${rgba(c.onAccent, 0.22)}`, left: -m * 0.25, top: -m * 0.3 }} />
-      <div style={{ position: "absolute", width: m * 0.7, height: m * 0.7, borderRadius: "50%", background: rgba(c.onAccent, 0.1), right: -m * 0.15, bottom: -m * 0.2 }} />
-      {!quiet && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}><DIcon name={RCP_ICON(c)} size={m * 0.36} color={rgba(c.onAccent, 0.9)} stroke={1.4} /></div>}
+    <div data-chk="photo" style={{ ...st, background: rgba(c.accent, 0.1), border: `${Math.max(3, m * 0.006)}px dashed ${rgba(c.accent, 0.55)}`, boxSizing: "border-box" }}>
+      {!quiet && (
+        <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: fs * 0.5, color: rgba(c.accent, 0.9) }}>
+          <DIcon name="image" size={Math.max(40, m * 0.2)} color={rgba(c.accent, 0.85)} stroke={1.6} />
+          <span style={{ fontSize: fs, fontWeight: 800 }}>أضف صورة</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -1135,7 +1227,7 @@ function RcpTitle({ c, r, align, scale, maxW }: { c: Ctx; r: Recipe; align: Reac
   }
   const tx = r.tt === "boxed" ? 72 * c.k : r.tt === "mark" ? 84 * c.k : r.tt === "bar" ? 44 * c.k : 0;
   const mw = maxW ? maxW - tx : undefined;
-  const base = (r.tt === "huge" ? 142 : r.tt === "boxed" ? 88 : 104) * ts;
+  const base = (r.tt === "huge" ? 168 : r.tt === "boxed" ? 104 : 122) * ts;
   if (r.tt === "mark") return <div style={{ background: rgba(c.accent, 0.14), borderInlineStart: `${16 * c.k}px solid ${c.accent}`, padding: `${22 * c.k}px ${34 * c.k}px`, borderRadius: 14 * c.k, textAlign: align }}><Title c={c} base={base * 0.92} align={align === "center" ? "center" : undefined} maxW={mw} /></div>;
   if (r.tt === "quote") return <div style={{ display: "flex", flexDirection: "column", gap: 4 * c.k, alignItems: jc }}><span style={{ fontSize: 200 * c.k, lineHeight: 0.7, height: 100 * c.k, fontWeight: 800, color: c.accent, fontFamily: "Georgia, serif" }}>“</span><Title c={c} base={base} align={align === "center" ? "center" : undefined} maxW={mw} /></div>;
   if (r.tt === "idx") return <div style={{ display: "flex", flexDirection: "column", gap: 6 * c.k, alignItems: jc }}>{c.total > 1 ? <span style={{ fontSize: 190 * c.k, lineHeight: 0.9, fontWeight: 800, color: c.accent, fontVariantNumeric: "tabular-nums" }}>{c.index + 1}</span> : <span style={{ width: 150 * c.k, height: 14 * c.k, background: c.accent, borderRadius: 8 }} />}<Title c={c} base={base * 0.92} align={align === "center" ? "center" : undefined} maxW={mw} /></div>;
@@ -1150,6 +1242,25 @@ function RcpItems({ c, r, align }: { c: Ctx; r: Recipe; align: "flex-start" | "c
   const list = (c.s.items ?? []).slice(0, r.it === "chips" ? 6 : 4);
   if (!list.length || gone(c, "items")) return null;
   const k = c.k;
+  if (r.it === "tiles") return (
+    <div {...da("items")} style={{ display: "flex", flexDirection: "column", gap: 14 * k, width: "100%", ...eo(c, "items") }}>
+      {list.map((it, i) => (
+        <div key={i} style={{ display: "flex", alignItems: "center", gap: 18 * k, background: i % 2 ? mix(c.accent, c.bg, 0.78) : c.accent, color: i % 2 ? c.ink : c.onAccent, borderRadius: 26 * k, padding: `${18 * k}px ${28 * k}px`, fontSize: fit(it.text, 32 * k, 24, 0.7), fontWeight: 800 }}>
+          <DIcon name={it.icon ?? "check"} size={38 * k} color={i % 2 ? c.accent : c.onAccent} /><span style={{ flex: 1 }}>{rich(it.text)}</span>
+        </div>
+      ))}
+    </div>
+  );
+  if (r.it === "faq") return (
+    <div {...da("items")} style={{ display: "flex", flexDirection: "column", gap: 14 * k, width: "100%", ...eo(c, "items") }}>
+      {list.map((it, i) => (
+        <div key={i} style={{ display: "flex", alignItems: "center", gap: 16 * k, background: c.soft, border: `2px solid ${c.line}`, borderRadius: 999, padding: `${16 * k}px ${14 * k}px ${16 * k}px ${30 * k}px`, boxShadow: `0 ${6 * k}px ${16 * k}px rgba(0,0,0,.06)` }}>
+          <b style={{ flex: 1, fontSize: fit(it.text, 30 * k, 24, 0.7), fontWeight: 700, color: c.ink, lineHeight: 1.3 }}>{rich(it.text)}</b>
+          <span style={{ width: 50 * k, height: 50 * k, borderRadius: "50%", background: c.accent, color: c.onAccent, display: "grid", placeItems: "center", fontSize: 34 * k, fontWeight: 800, flex: "none" }}>+</span>
+        </div>
+      ))}
+    </div>
+  );
   if (r.it === "grid") return (
     <div {...da("items")} style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18 * k, width: "100%", ...eo(c, "items") }}>
       {list.map((it, i) => (
@@ -1224,6 +1335,13 @@ function RcpItems({ c, r, align }: { c: Ctx; r: Recipe; align: "flex-start" | "c
   );
 }
 
+/** a clip-path from an absolute SVG path drawn in a sw x sh box, scaled to w x h pixels */
+const pathClip = (d: string, sw: number, sh: number, w: number, h: number) => {
+  let i = 0;
+  const out = d.replace(/-?\d+(\.\d+)?/g, (n) => String(Math.round(parseFloat(n) * (i++ % 2 === 0 ? w / sw : h / sh) * 10) / 10));
+  return `path("${out}")`;
+};
+
 function RecipeLayout(c: Ctx) {
   const { W, H, s } = c;
   const r = RECIPES[s.rcp ?? ""] ?? RECIPES.d001;
@@ -1250,6 +1368,9 @@ function RecipeLayout(c: Ctx) {
     case "hero": photo = { l: 0, t: 0, w: W, h: H * 0.6 }; txt = { l: W * 0.05, t: H * 0.5, w: W * 0.9, h: H * 0.5 }; break;
     case "frame": photo = { l: 0, t: 0, w: W, h: H }; txt = { l: W * 0.05, t: H * 0.56, w: W * 0.9, h: H * 0.44 }; break;
     case "split": photo = { l: r.al === "s" ? 0 : W * 0.46, t: 0, w: W * 0.54, h: H }; shape = { clipPath: r.al === "s" ? "polygon(0 0, 100% 0, 84% 100%, 0 100%)" : "polygon(16% 0, 100% 0, 100% 100%, 0 100%)" }; txt = { l: r.al === "s" ? W * 0.46 : 0, t: 0, w: W * 0.54, h: H }; break;
+    case "blob": { const w = W * 0.44, h = Math.min(H * 0.8, w * 1.1); photo = { l: r.al === "s" ? W * 0.02 : W * 0.54, t: (H - h) / 2, w, h }; shape = { clipPath: pathClip("M30 8 C52 -2 84 6 92 32 C100 58 86 84 58 92 C30 100 6 86 4 58 C2 34 12 16 30 8 Z", 100, 100, w, h) }; txt = { l: r.al === "s" ? W * 0.48 : 0, t: 0, w: W * 0.52, h: H }; break; }
+    case "bubble": { const d = W * 0.98; photo = { l: r.al === "s" ? -W * 0.12 : W * 0.14, t: H * 0.58, w: d, h: d }; shape = { borderRadius: "50%" }; txt = { l: 0, t: 0, w: W, h: H * 0.56 }; break; }
+    case "tooth": { const w = Math.min(W * 0.62, (H * 0.5) / 1.2), h = w * 1.2; photo = { l: r.al === "s" ? W * 0.06 : r.al === "e" ? W - w - W * 0.06 : (W - w) / 2, t: H - h - H * 0.03, w, h }; shape = { clipPath: pathClip("M50 12 C40 4 18 2 10 20 C2 38 12 58 18 78 C22 96 26 116 36 116 C46 116 44 92 50 92 C56 92 54 116 64 116 C74 116 78 96 82 78 C88 58 98 38 90 20 C82 2 60 4 50 12 Z", 100, 120, w, h) }; txt = { l: 0, t: 0, w: W, h: H - h - H * 0.04 }; break; }
     case "pill": { const w = W * 0.3; photo = { l: r.al === "s" ? W * 0.04 : W * 0.66, t: H * 0.1, w, h: H * 0.8 }; shape = { borderRadius: w }; txt = { l: r.al === "s" ? W * 0.38 : 0, t: 0, w: W * 0.62, h: H }; break; }
     default: break;
   }
@@ -1378,7 +1499,7 @@ function CarouselNav({ c }: { c: Ctx }) {
   );
 }
 
-const RENDER = { rcp: RecipeLayout, bento: Bento, split: Split, minimal: Minimal, classic: Classic, bold: Bold, photo: PhotoLayout, offer: Offer, quote: QuoteLayout, cover: Cover, point: Point, cta: CtaLayout, cardA: CardA, cardB: CardB, cardC: CardC, cardD: CardD, cardE: CardE, cardF: CardF, cardG: CardG, cardH: CardH, cardBack: CardBack, cardBackB: CardBackB, invA: InvA, invB: InvB, invC: InvC, invD: InvD, invE: InvE, invF: InvF, invG: InvG, invH: InvH, invBack: InvBack };
+const RENDER = { calendar: CalendarLayout, chat: ChatLayout, rcp: RecipeLayout, bento: Bento, split: Split, minimal: Minimal, classic: Classic, bold: Bold, photo: PhotoLayout, offer: Offer, quote: QuoteLayout, cover: Cover, point: Point, cta: CtaLayout, cardA: CardA, cardB: CardB, cardC: CardC, cardD: CardD, cardE: CardE, cardF: CardF, cardG: CardG, cardH: CardH, cardBack: CardBack, cardBackB: CardBackB, invA: InvA, invB: InvB, invC: InvC, invD: InvD, invE: InvE, invF: InvF, invG: InvG, invH: InvH, invBack: InvBack };
 
 export function DesignSlide({ spec, index, edit }: DesignProps) {
   const s = spec.slides[index] ?? spec.slides[0];
@@ -1402,7 +1523,13 @@ export function DesignSlide({ spec, index, edit }: DesignProps) {
       )}
       {!s.bg?.url && !["cta", "photo", "split", "bento", "cardC", "cardD", "cardH", "cardBack", "invB", "invD", "invE", "invF", "invG", "invH"].includes(s.layout) && <Deco c={c} />}
       {spec.kind === "carousel" && spec.pano && !s.bg?.url && spec.slides.length > 1 && <Pano c={c} />}
-      <div style={{ position: "absolute", inset: 0 }}>{L(cc)}</div>
+      {spec.chrome && spec.kind === "post" ? (
+        <>
+          <div style={{ position: "absolute", left: 0, right: 0, top: Math.round(H * 0.07), height: H - Math.round(H * 0.07) - Math.round(H * 0.105) }}>{L({ ...cc, H: H - Math.round(H * 0.07) - Math.round(H * 0.105), s: { ...cc.s, cta: undefined } })}</div>
+          <ChromeTop c={c} h={Math.round(H * 0.06)} />
+          <ChromeBottom c={c} h={Math.round(H * 0.105)} />
+        </>
+      ) : <div style={{ position: "absolute", inset: 0 }}>{L(cc)}</div>}
       {(spec.kind === "bcard" || spec.kind === "invite") && spec.finish !== "flat" && <Grain />}
       <Ribbon c={c} />
       <FrameLayer c={c} />

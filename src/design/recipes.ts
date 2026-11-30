@@ -1,10 +1,10 @@
 // 200 real post / carousel designs: where the picture sits, where the text sits and how it is set. Colours, font and decoration come from the style.
 // Generated from structural dimensions (not colours), so two designs differ in layout, not only in skin.
-export type RPhoto = "none" | "top" | "bot" | "left" | "right" | "full" | "circle" | "arch" | "card" | "strip" | "band" | "inset" | "corner" | "tilt" | "diag" | "hero" | "frame" | "split" | "pill" | "wave";
+export type RPhoto = "tooth" | "blob" | "bubble" | "none" | "top" | "bot" | "left" | "right" | "full" | "circle" | "arch" | "card" | "strip" | "band" | "inset" | "corner" | "tilt" | "diag" | "hero" | "frame" | "split" | "pill" | "wave";
 export type RTitle = "plain" | "huge" | "boxed" | "under" | "bar" | "stack" | "mark" | "quote" | "idx";
-export type RItems = "list" | "grid" | "chips" | "num" | "steps" | "cards" | "check";
+export type RItems = "tiles" | "faq" | "list" | "grid" | "chips" | "num" | "steps" | "cards" | "check";
 /** designs with the picture on one side and the text beside it */
-export const isSide = (ph: RPhoto) => ph === "left" || ph === "right" || ph === "strip" || ph === "split" || ph === "pill";
+export const isSide = (ph: RPhoto) => ph === "left" || ph === "right" || ph === "strip" || ph === "split" || ph === "pill" || ph === "blob";
 export type Recipe = {
   id: string; name: string;
   ph: RPhoto; al: "s" | "c" | "e"; po: "t" | "m" | "b";
@@ -16,7 +16,7 @@ export type Recipe = {
 
 const PH: RPhoto[] = ["none", "top", "bot", "left", "right", "full", "circle", "arch", "card", "strip", "band"];
 const PH2: RPhoto[] = [...PH, "inset", "corner", "tilt", "diag", "hero", "frame", "split", "pill", "wave"];
-const PHN: Record<RPhoto, string> = { none: "نص خالص", top: "صورة علوية", bot: "صورة سفلية", left: "نصف يسار", right: "نصف يمين", full: "صورة كاملة", circle: "دائرة", arch: "قوس", card: "بطاقة صورة", strip: "شريط جانبي", band: "حزام وسط", inset: "صورة مدوّرة بالوسط", corner: "صورة بالزاوية", tilt: "صورة مائلة", diag: "قص مائل", hero: "صورة وبطاقة فوقها", frame: "صورة كاملة وبطاقة", split: "نصف مائل", pill: "كبسولة جانبية", wave: "موجة" };
+const PHN: Record<RPhoto, string> = { tooth: "صورة بشكل سن", blob: "صورة بشكل بقعة عضوية", bubble: "دائرة صورة كبيرة تخرج من الحافة", none: "نص خالص", top: "صورة علوية", bot: "صورة سفلية", left: "نصف يسار", right: "نصف يمين", full: "صورة كاملة", circle: "دائرة", arch: "قوس", card: "بطاقة صورة", strip: "شريط جانبي", band: "حزام وسط", inset: "صورة مدوّرة بالوسط", corner: "صورة بالزاوية", tilt: "صورة مائلة", diag: "قص مائل", hero: "صورة وبطاقة فوقها", frame: "صورة كاملة وبطاقة", split: "نصف مائل", pill: "كبسولة جانبية", wave: "موجة" };
 const TT: RTitle[] = ["plain", "huge", "boxed", "under", "bar", "stack"];
 const TT2: RTitle[] = [...TT, "mark", "quote", "idx"];
 const TTNEW: RTitle[] = ["mark", "quote", "idx"];
@@ -63,6 +63,56 @@ for (let i = 0; i < 100; i++) {
   };
   RECIPE_IDS.push(id);
 }
+// «حزمة الأسنان»: designs read from real dental post references (structure only: where the picture sits, how the title and list are set). New picture shapes: tooth, blob, bubble.
+type PackRow = [Recipe["ph"], Recipe["al"], Recipe["po"], Recipe["tt"], Recipe["it"], Recipe["pn"], Recipe["ct"], Recipe["dv"], number];
+const PACK: PackRow[] = [
+  ["tooth", "c", "m", "plain", "list", "none", "pill", "ring", 1], ["tooth", "s", "m", "under", "check", "none", "arrow", "dots", 1], ["tooth", "c", "t", "huge", "chips", "none", "pill", "none", 0.92], ["tooth", "e", "m", "mark", "list", "card", "bar", "corner", 1],
+  ["blob", "s", "m", "plain", "check", "none", "pill", "dots", 1], ["blob", "e", "m", "bar", "list", "none", "arrow", "ring", 1], ["blob", "s", "m", "huge", "chips", "none", "pill", "none", 0.92], ["blob", "e", "m", "mark", "check", "card", "bar", "line", 1],
+  ["bubble", "s", "m", "plain", "list", "none", "pill", "dots", 1], ["bubble", "c", "t", "huge", "chips", "none", "bar", "ring", 1], ["bubble", "e", "m", "under", "check", "none", "arrow", "none", 1], ["bubble", "s", "t", "mark", "num", "none", "pill", "corner", 0.92],
+  ["none", "c", "m", "mark", "chips", "none", "bar", "none", 1], ["none", "s", "m", "idx", "num", "none", "pill", "line", 1], ["none", "c", "m", "plain", "cards", "card", "pill", "ring", 1], ["none", "s", "t", "stack", "check", "none", "arrow", "dots", 1],
+  ["top", "s", "m", "boxed", "list", "card", "bar", "corner", 1], ["top", "c", "m", "huge", "chips", "none", "pill", "none", 0.92], ["bot", "s", "m", "plain", "check", "none", "pill", "ring", 1], ["bot", "c", "t", "under", "list", "none", "bar", "dots", 1],
+  ["arch", "c", "m", "mark", "check", "none", "pill", "none", 1], ["circle", "c", "m", "plain", "chips", "none", "pill", "ring", 1], ["split", "s", "m", "bar", "list", "none", "arrow", "none", 1], ["pill", "e", "m", "huge", "check", "brutal", "pill", "dots", 0.92],
+];
+
+const PACK2: PackRow[] = [
+  ["none", "s", "m", "huge", "tiles", "none", "pill", "corner", 0.92], ["none", "c", "m", "mark", "tiles", "none", "bar", "none", 1], ["top", "s", "m", "plain", "tiles", "none", "pill", "dots", 0.92], ["bot", "c", "m", "under", "tiles", "none", "pill", "ring", 0.92],
+  ["none", "c", "t", "plain", "faq", "none", "pill", "none", 1], ["none", "s", "m", "idx", "faq", "card", "bar", "line", 0.92], ["top", "c", "m", "mark", "faq", "none", "pill", "none", 0.92], ["arch", "c", "m", "plain", "faq", "none", "arrow", "dots", 0.92],
+  ["tooth", "c", "t", "plain", "tiles", "none", "pill", "none", 0.92], ["blob", "s", "m", "plain", "tiles", "none", "pill", "none", 0.92], ["bubble", "c", "t", "plain", "faq", "none", "pill", "none", 0.92], ["blob", "e", "m", "huge", "faq", "none", "bar", "dots", 0.92],
+  ["left", "s", "m", "boxed", "tiles", "none", "pill", "none", 1], ["right", "e", "m", "bar", "tiles", "card", "arrow", "ring", 1], ["strip", "s", "m", "plain", "faq", "none", "bar", "line", 1], ["split", "e", "m", "huge", "tiles", "none", "pill", "corner", 0.92],
+  ["hero", "c", "b", "huge", "tiles", "card", "pill", "none", 0.92], ["frame", "c", "b", "mark", "faq", "card", "bar", "none", 0.92], ["inset", "c", "m", "mark", "tiles", "none", "pill", "dots", 1], ["band", "c", "m", "stack", "faq", "none", "bar", "none", 1],
+  ["corner", "s", "m", "idx", "tiles", "none", "pill", "none", 1], ["tilt", "c", "m", "plain", "faq", "none", "pill", "none", 0.92], ["diag", "s", "m", "huge", "tiles", "none", "arrow", "none", 0.92], ["wave", "c", "m", "mark", "tiles", "none", "pill", "none", 0.92],
+  ["circle", "c", "m", "plain", "faq", "none", "pill", "ring", 0.92], ["pill", "s", "m", "plain", "tiles", "none", "pill", "none", 0.92], ["full", "c", "b", "huge", "tiles", "glass", "pill", "none", 0.92], ["full", "s", "m", "plain", "faq", "glass", "bar", "none", 0.92],
+  ["tooth", "s", "t", "mark", "faq", "none", "arrow", "dots", 0.92], ["tooth", "e", "t", "bar", "tiles", "none", "pill", "none", 0.92], ["bubble", "e", "t", "mark", "tiles", "none", "pill", "ring", 0.92], ["bubble", "s", "t", "idx", "faq", "none", "bar", "none", 0.92],
+];
+[...PACK, ...PACK2].forEach(([ph, al, po, tt, it, pn, ct, dv, ts], i) => {
+  const id = `d${201 + i}`;
+  RECIPES[id] = { id, name: `${PHN[ph]} · ${TTN[tt]}`, ph, al, po, tt, it, pn, ct, dv, ts, calm: ph === "none" || isSide(ph) };
+  RECIPE_IDS.push(id);
+});
+// 168 more (d257-d424): every structure the dental references use, each with its own combination of picture shape, alignment, title style, list style, panel, button and decoration
+{
+  const SHP: RPhoto[] = ["tooth", "blob", "bubble", "pill", "wave", "hero", "frame", "split", "diag", "tilt", "corner", "inset", "circle", "arch", "card", "top", "bot", "left", "right", "full", "strip", "band", "none"];
+  const seen = new Set(RECIPE_IDS.map((x) => { const r = RECIPES[x]; return `${r.ph}${r.al}${r.tt}${r.it}${r.pn}`; }));
+  let n = 0, i = 0;
+  while (n < 168 && i < 20000) {
+    const k = i++;
+    const ph = SHP[(k * 5 + Math.floor(k / 23)) % SHP.length];
+    const side = isSide(ph);
+    const textOnly = ph === "none" || ph === "band";
+    const al: "s" | "c" | "e" = ph === "left" || ph === "split" || ph === "strip" ? "s" : ph === "right" || ph === "pill" ? "e" : AL[(k * 7 + Math.floor(k / 5)) % 3];
+    const tt = TT2[(k * 4 + Math.floor(k / 9) * 2) % 9];
+    const it: RItems = side || textOnly ? (["steps", "check", "cards", "tiles", "faq", "list", "num"] as RItems[])[(k * 3 + 1) % 7] : (["tiles", "faq", "chips", "grid", "list", "check", "cards", "num", "steps"] as RItems[])[(k * 2 + Math.floor(k / 7)) % 9];
+    const pn0 = (["none", "card", "bar", "brutal", "glass"] as const)[(k * 3 + Math.floor(k / 4)) % 5];
+    const pn = pn0 === "glass" && ph !== "full" ? "card" : pn0;
+    const key = `${ph}${al}${tt}${it}${pn}`;
+    if (seen.has(key) || (ph === "full" && pn === "none" && false)) continue;
+    seen.add(key);
+    const id = `d${257 + n}`;
+    RECIPES[id] = { id, name: `${PHN[ph]} · ${TTN[tt]}`, ph, al, po: ph === "full" ? (["b", "m", "t"] as const)[n % 3] : ph === "band" || ph === "inset" ? PO[(n * 2) % 3] : "m", tt, it, pn, ct: CT[(k * 5 + 2) % 3], dv: DV[(k + Math.floor(k / 7)) % 5], ts: TS[(k + Math.floor(k / 11)) % 5], calm: textOnly || side };
+    RECIPE_IDS.push(id);
+    n++;
+  }
+}
 export const isRecipe = (id: unknown): id is string => typeof id === "string" && id in RECIPES;
 
 /** minimal slide shape the estimator needs (kept apart from spec.ts so there is no import cycle) */
@@ -78,6 +128,9 @@ export function rcpRegion(ph: RPhoto, W: number, H: number): { w: number; h: num
     case "left": case "right": return { w: W * 0.58, h: H };
     case "split": return { w: W * 0.54, h: H };
     case "pill": return { w: W * 0.62, h: H };
+    case "blob": return { w: W * 0.52, h: H };
+    case "bubble": return { w: W, h: H * 0.56 };
+    case "tooth": { const tw = Math.min(W * 0.62, (H * 0.5) / 1.2); return { w: W, h: H - (tw * 1.2 + H * 0.04) }; }
     case "inset": return { w: W, h: H * 0.7 };
     case "corner": return { w: W, h: H * 0.68 };
     case "tilt": return { w: W, h: H * 0.54 };
@@ -99,12 +152,12 @@ export function rcpNeed(s: EstSlide, r: Recipe, w: number, k: number, hasBrand: 
   const inner = w - RCP_PAD * 2 * k;
   let h = 0;
   const all = `${s.title} ${s.highlight ?? ""}`.trim();
-  const tsz = (r.tt === "huge" ? 142 : 104) * k * r.ts * (isSide(r.ph) ? 0.78 : 1) * Math.max(0.5, Math.min(1, Math.sqrt(16 / Math.max(1, plain(all).length))));
+  const tsz = (r.tt === "huge" ? 168 : 122) * k * r.ts * (isSide(r.ph) ? 0.78 : 1) * Math.max(0.5, Math.min(1, Math.sqrt(16 / Math.max(1, plain(all).length))));
   h += lines(all, tsz, inner) * tsz * 1.16 + (r.tt === "boxed" ? 52 * k : r.tt === "under" ? 30 * k : r.tt === "mark" ? 70 * k : r.tt === "quote" ? 130 * k : r.tt === "idx" ? 190 * k : 0);
   if (s.kicker) h += 62 * k;
   if (s.body) h += lines(s.body, 34 * k, inner) * 34 * k * 1.6 + 26 * k;
   const n = Math.min((s.items ?? []).length, r.it === "chips" ? 6 : 4);
-  if (n) h += (r.it === "grid" ? Math.ceil(n / 2) * 168 * k : r.it === "chips" ? Math.ceil(n / 2) * 78 * k : n * (r.it === "num" ? 96 : r.it === "steps" ? 112 : r.it === "cards" ? 126 : r.it === "check" ? 76 : 80) * k) + 26 * k;
+  if (n) h += (r.it === "tiles" ? n * 96 * k : r.it === "faq" ? n * 112 * k : r.it === "grid" ? Math.ceil(n / 2) * 168 * k : r.it === "chips" ? Math.ceil(n / 2) * 78 * k : n * (r.it === "num" ? 96 : r.it === "steps" ? 112 : r.it === "cards" ? 126 : r.it === "check" ? 76 : 80) * k) + 26 * k;
   if (s.meta?.length) h += Math.ceil(s.meta.length / 2) * 54 * k + 26 * k;
   if (s.price) h += 120 * k;
   if (s.date) h += 190 * k;
@@ -131,12 +184,12 @@ export function rcpScale(s: EstSlide, r: Recipe, W: number, H: number, k: number
   const sp = rcpSplit(r.ph);
   if (!sp) {
     const reg = rcpRegion(r.ph, W, H);
-    return Math.max(0.5, Math.min(1, (reg.h - RCP_PAD * k * 1.3) / Math.max(1, rcpNeed(s, r, reg.w, k, hasBrand))));
+    return Math.max(0.78, Math.min(1, (reg.h - RCP_PAD * k * 1.3) / Math.max(1, rcpNeed(s, r, reg.w, k, hasBrand))));
   }
   const { head, rest } = rcpParts(s);
   const qh = (H * sp.head - RCP_PAD * k * 1.2) / Math.max(1, rcpNeed(head, r, W, k, hasBrand));
   const qr = (H * sp.rest - RCP_PAD * k * 1.3) / Math.max(1, rcpNeed(rest, r, W, k, false));
-  return Math.max(0.5, Math.min(1, qh, qr));
+  return Math.max(0.78, Math.min(1, qh, qr));
 }
 /** true when the design can show this slide's text without crowding (otherwise the style falls back to a roomier design) */
 export function rcpHolds(s: EstSlide, r: Recipe, W: number, H: number, k: number, hasBrand: boolean): boolean {
@@ -149,9 +202,9 @@ export function rcpHolds(s: EstSlide, r: Recipe, W: number, H: number, k: number
   return rcpNeed(s, r, reg.w, k, hasBrand) <= (reg.h - RCP_PAD * k * 1.3) / 0.78;
 }
 
-const PHD: Record<RPhoto, string> = { none: "بدون منطقة صورة، النص يملأ التصميم", top: "صورة بالثلث العلوي والنص تحتها", bot: "النص فوق والصورة بالثلث السفلي", left: "صورة بنصف التصميم يسار والنص يمين", right: "صورة بنصف التصميم يمين والنص يسار", full: "صورة تملأ التصميم والنص فوقها", circle: "صورة دائرية بالأعلى والنص تحتها", arch: "صورة بشكل قوس بالأعلى والنص تحتها", card: "صورة ببطاقة مدوّرة بالأعلى والنص تحتها", strip: "شريط صورة رفيع جانبي والنص بالباقي", band: "العنوان بالأعلى وحزام صورة بالوسط والتفاصيل تحت", inset: "العنوان بالأعلى وصورة مدوّرة بالوسط والتفاصيل تحت", corner: "صورة بزاوية علوية والنص بجانبها وتحتها", tilt: "صورة مائلة قليلاً بالأعلى والنص تحتها", diag: "صورة بقص مائل بالأعلى والنص تحتها", hero: "صورة بالأعلى وبطاقة نص تطلع فوق طرفها", frame: "صورة تملأ التصميم وبطاقة نص بالأسفل", split: "نصف صورة بحافة مائلة والنص بالباقي", pill: "كبسولة صورة طويلة جانبية والنص بجانبها", wave: "صورة بالأعلى بحافة موجة والنص تحتها" };
+const PHD: Record<RPhoto, string> = { tooth: "صورة بشكل سن كبيرة بالأسفل والنص فوقها", blob: "صورة بشكل بقعة عضوية بجنب والنص بالجهة الثانية", bubble: "دائرة صورة كبيرة تخرج من أسفل الإطار والنص فوقها", none: "بدون منطقة صورة، النص يملأ التصميم", top: "صورة بالثلث العلوي والنص تحتها", bot: "النص فوق والصورة بالثلث السفلي", left: "صورة بنصف التصميم يسار والنص يمين", right: "صورة بنصف التصميم يمين والنص يسار", full: "صورة تملأ التصميم والنص فوقها", circle: "صورة دائرية بالأعلى والنص تحتها", arch: "صورة بشكل قوس بالأعلى والنص تحتها", card: "صورة ببطاقة مدوّرة بالأعلى والنص تحتها", strip: "شريط صورة رفيع جانبي والنص بالباقي", band: "العنوان بالأعلى وحزام صورة بالوسط والتفاصيل تحت", inset: "العنوان بالأعلى وصورة مدوّرة بالوسط والتفاصيل تحت", corner: "صورة بزاوية علوية والنص بجانبها وتحتها", tilt: "صورة مائلة قليلاً بالأعلى والنص تحتها", diag: "صورة بقص مائل بالأعلى والنص تحتها", hero: "صورة بالأعلى وبطاقة نص تطلع فوق طرفها", frame: "صورة تملأ التصميم وبطاقة نص بالأسفل", split: "نصف صورة بحافة مائلة والنص بالباقي", pill: "كبسولة صورة طويلة جانبية والنص بجانبها", wave: "صورة بالأعلى بحافة موجة والنص تحتها" };
 const TTD: Record<RTitle, string> = { plain: "هادئ", huge: "ضخم", boxed: "داخل صندوق ملوّن", under: "بخط تحته", bar: "بعمود ملوّن جانبي", stack: "السطر المميّز ضخم ملوّن", mark: "داخل لوحة بحد ملوّن", quote: "بعلامة اقتباس كبيرة", idx: "برقم الشريحة الكبير (للكاروسيل)" };
-const ITD: Record<RItems, string> = { list: "قائمة بأيقونات", grid: "مربعات", chips: "حبّات (chips)", num: "قائمة مرقّمة", steps: "خطوات بخط يربطها", cards: "بطاقات عريضة", check: "علامات صح كبيرة" };
+const ITD: Record<RItems, string> = { tiles: "أزرار خدمات ملوّنة بعرض كامل", faq: "أسطر أسئلة مدورة", list: "قائمة بأيقونات", grid: "مربعات", chips: "حبّات (chips)", num: "قائمة مرقّمة", steps: "خطوات بخط يربطها", cards: "بطاقات عريضة", check: "علامات صح كبيرة" };
 const ALD = { s: "يمين", c: "وسط", e: "يسار" } as const;
 const PND = { none: "", card: "، النص ببطاقة", bar: "، العنوان الصغير بشريط", glass: "، النص بزجاج شفاف", brutal: "، النص ببطاقة بإطار سميك وظل صلب (نيو-بروتاليزم)" } as const;
 /** the 200 designs as text for the designer AI: grouped by where the picture sits */
