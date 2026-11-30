@@ -54,7 +54,10 @@ export function DesignStart({ idea, toolId, cost, balance, industry: savedIndust
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pct, setPct] = useState(0);
-  const total = (toolId === "post" ? 1 : count) * cost;
+  const slidesN = toolId === "post" ? 1 : count;
+  const bgCostTotal = toolId === "carousel" && bgMode === "ai" ? slidesN * picCost : 0; // one AI background per slide
+  const picsMax = aiImages ? Math.min(toolId === "carousel" ? 6 : 4, toolId === "post" ? Math.max(1, count) : count) : 0; // at most this many AI photos (only the slides that need one are charged)
+  const total = slidesN * cost + bgCostTotal + picsMax * picCost;
   useEffect(() => {
     if (!busy) return;
     setPct(2);
@@ -79,7 +82,7 @@ export function DesignStart({ idea, toolId, cost, balance, industry: savedIndust
     setBusy(true); setError(null);
     try {
       const r = await fetch("/api/design/start", { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ tool: toolId, info, count, aspect, dialect, likeWork: like?.id, bgMode, photos: photos.map((p) => p.path), person: person?.path, useBrand, aiImages: aiImages || (toolId === "carousel" && bgMode === "ai"), imgStyle }) });
+        body: JSON.stringify({ tool: toolId, info, count, aspect, dialect, likeWork: like?.id, bgMode, photos: photos.map((p) => p.path), person: person?.path, useBrand, aiImages, imgStyle }) });
       const d = await r.json();
       if (!r.ok) throw new Error(L(d.error));
       setPct(100);
@@ -145,14 +148,14 @@ export function DesignStart({ idea, toolId, cost, balance, industry: savedIndust
 
       <div className="grid gap-2.5 sm:grid-cols-2">
         {toggle(useBrand, setUseBrand, L("طبّق هويتي"), L("شعارك وألوانك وخطك وحسابك من «هويتي التجارية»."))}
-        {toggle(aiImages, setAiImages, L("صور بالذكاء الاصطناعي"), `${L("إذا التصميم يحتاج صورة وما رفعت، شاهين يولّدها.")} (+${picCost} ${L("ريشة لكل صورة")})`)}
+        {toggle(aiImages, setAiImages, L("أضف صور واقعية بالذكاء الاصطناعي"), `${L("إذا التصميم يحتاج صورة وما رفعت، شاهين يولّدها.")} (+${picCost} ${L("ريشة لكل صورة، حتى")} ${aiImages ? picsMax : toolId === "carousel" ? 6 : 4} ${L("صور")}) · ${L("إذا ما احتاج صورة، ما ينسحب شي.")}`)}
       </div>
 
       {aiImages && (toolId === "post" || toolId === "carousel" || toolId === "ad-design") && <div className="flex flex-col gap-2"><span className="font-semibold">{L("أسلوب الصور المولّدة")}</span>{chips(DESIGN_IMG_STYLES.map((x) => [x[0], x[1]] as const), imgStyle, setImgStyle)}</div>}
 
       {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-800">{L(error)}</p>}
       {busy ? <Progress value={pct} label={L(copy.wait)} /> : (
-        <button disabled={info.trim().length < 5 || balance < total || uploading} className="btn btn-gold py-3.5 text-[16px]">✨ {L(copy.btn)} ({total} {L("ريشة")})</button>
+        <button disabled={info.trim().length < 5 || balance < total || uploading} className="btn btn-gold py-3.5 text-[16px]">✨ {L(copy.btn)} ({picsMax > 0 ? `${L("حتى")} ` : ""}{total} {L("ريشة")})</button>
       )}
       {balance < total && <p className="text-center text-[14px] text-red-700">{L("رصيدك ما يكفي.")} <a href="/app/subscribe" className="underline">{L("زوّد رصيدك")}</a></p>}
       <p className="text-center text-[13px] text-subtle">{L("بعدها تعدّل النصوص والألوان والخط والصور مجاناً وتشوف التغيير مباشرة.")}</p>
