@@ -23,7 +23,7 @@ const PHOTO_TOOLS = ["free-post", "free-ad"];
 async function drawPhoto(userId: string, jobId: string, about: string, aspect: string) {
   const { provider, model } = await config("image");
   const ar = aspect === "16:9" ? "16:9" : aspect === "9:16" ? "4:5" : "1:1";
-  const prompt = `Professional, realistic advertising photograph for a social media design about: ${about}. Clean composition with one clear subject, soft studio or natural light, rich colours. Absolutely no text, no letters, no numbers, no logos, no watermarks and no user-interface screenshots anywhere in the picture.`;
+  const prompt = `Professional, realistic advertising photograph for a social media design about: ${about}. Clean composition with one clear subject, a pleasant calm background with no ruins, no destroyed or damaged buildings and no war scenes, soft studio or natural light, rich colours. Absolutely no text, no letters, no numbers, no logos, no watermarks and no user-interface screenshots anywhere in the picture.`;
   if (provider === "google") { const r = await geminiImage(model, prompt, [], ar === "4:5" ? "4:5" : ar); return saveResult(userId, jobId, r.bytes, r.type, r.type.includes("png") ? "png" : "jpg"); }
   const [url] = falImages(await falRun(model.replace(/\/edit$/, ""), { prompt, num_images: 1, aspect_ratio: ar }));
   if (!url) throw new Error("no image");

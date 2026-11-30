@@ -11,7 +11,7 @@ import { createClient } from "@supabase/supabase-js";
 import { PDFDocument } from "pdf-lib";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, writeFile, rm, mkdir, rename } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -1754,6 +1754,18 @@ function postEdits(html, ed) {
   if (typeof ed.font === "string") p = applyFont(p, ed.font);
   return applyEls(p, ed.els);
 }
+/** reference pictures of the customer's field (strong ready-made templates, kept in worker/refs/<field>/): the designer LOOKS at 3 of them for the feel and strength, never copies. A field without its own folder borrows the nearest one. */
+const REF_FALLBACK = { education: "coach", teacher: "coach", driving: "coach" };
+async function fieldRefs(userId, n = 3) {
+  try {
+    const { data } = await db.from("brand_kits").select("industry").eq("user_id", userId).maybeSingle();
+    const f = String(data?.industry ?? "");
+    const dir = (x) => join(here, "refs", x);
+    const d = /^[a-z]+$/.test(f) && existsSync(dir(f)) ? f : REF_FALLBACK[f];
+    if (!d || !existsSync(dir(d))) return [];
+    return readdirSync(dir(d)).filter((x) => x.endsWith(".jpg")).sort(() => Math.random() - 0.5).slice(0, n).map((x) => readFileSync(join(dir(d), x)).toString("base64"));
+  } catch (e) { console.error("field refs skipped", e?.message ?? e); return []; }
+}
 async function postJob(job) {
   const inp = job.input ?? {};
   const own = (p) => typeof p === "string" && p.startsWith(`${job.user_id}/`) && !p.includes("..");
@@ -1793,6 +1805,7 @@ async function postJob(job) {
       if (!lg.error) { const buf = Buffer.from(await lg.data.arrayBuffer()); if (buf.length <= 3_000_000) { const png = buf[0] === 0x89, jpg = buf[0] === 0xff && buf[1] === 0xd8, webp = buf.slice(8, 12).toString() === "WEBP"; if (png || jpg || webp) logo = { src: `data:image/${png ? "png" : jpg ? "jpeg" : "webp"};base64,${buf.toString("base64")}`, ...logoBox }; } }
     }
     const styleIn = !edit && !restyle ? await styleInputs(job, inp.style, workDir, { maxImages: 3, frames: 1 }).catch(() => null) : null; // «أسلوبي»
+    const refs = !edit && !restyle && !POST_PDF.includes(job.tool_id) ? await fieldRefs(job.user_id) : [];
     // the design's picture (AI-drawn or uploaded by the customer; always one of his own files): made light once, kept beside the design
     let photo = null, photoPath = null;
     try {
@@ -1848,7 +1861,7 @@ async function postJob(job) {
         // the writing is one long request: the bar keeps moving slowly so the customer sees it is alive
         let shown = p0; const creep = setInterval(() => { if (shown < p0 + 34) { shown += 2; stage(shown); } }, 9000);
         let raw = "";
-        try { raw = edit ? await editPost({ html: before, instruction: String(inp.instruction ?? ""), n, W: cw, H: ch, retry }) : await writePost({ idea, n, W: cw, H: ch, brand: from.brand?.name, contact: from.brand?.contact, instagram: from.brand?.instagram, identity, retry, kind: POST_KIND[job.tool_id], skill: skillNote(joinTeam(await skillFor(job.tool_id), inp.team_brief)), photo: !!photo, style: styleIn, seed: job.id }); }
+        try { raw = edit ? await editPost({ html: before, instruction: String(inp.instruction ?? ""), n, W: cw, H: ch, retry }) : await writePost({ idea, n, W: cw, H: ch, brand: from.brand?.name, contact: from.brand?.contact, instagram: from.brand?.instagram, identity, retry, kind: POST_KIND[job.tool_id], skill: skillNote(joinTeam(await skillFor(job.tool_id), inp.team_brief)), photo: !!photo, style: styleIn, refs, seed: job.id }); }
         catch (e) { if (attempt === 2) throw e; retry = e?.cut ? CUT_NOTE : `The last answer was not a usable page (${String(e?.message ?? e).slice(0, 120)}). Return the full HTML page in one html block.`; continue; }
         finally { clearInterval(creep); }
         // SECURITY: scripts and event handlers are removed first, then the page is checked BEFORE anything opens it
