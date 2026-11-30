@@ -229,7 +229,8 @@ export function applyStyle(spec: DesignSpec, st: DStyle): DesignSpec {
         const k = H0 <= 1080 ? 0.86 : 1, has = !!spec.brand.name;
         // a crowded slide (date + price + person + list...) moves to the roomiest design of the same style family instead of squeezing
         const at = Math.max(0, RECIPE_IDS.indexOf(rid)), rot = [...ROOMY.slice(at % ROOMY.length), ...ROOMY.slice(0, at % ROOMY.length)];
-        const use = RECIPES[rid] && rcpHolds(s, RECIPES[rid], W, H, k, has) ? rid : rot.find((x) => rcpHolds(s, RECIPES[x], W, H, k, has));
+        const okPh = (x: string) => !s.photo || RECIPES[x].ph !== "none"; // a slide with a picture needs a design that has room for it
+        const use = RECIPES[rid] && okPh(rid) && rcpHolds(s, RECIPES[rid], W, H, k, has) ? rid : rot.find((x) => okPh(x) && rcpHolds(s, RECIPES[x], W, H, k, has));
         if (use) return { ...s, layout: "rcp" as LayoutId, rcp: use, pos: undefined, hide: undefined, col: undefined };
       }
       const want = i === 0 ? st.front : st.end && i === last && last > 0 ? st.end : st.mid ?? st.front;
@@ -250,7 +251,7 @@ export function applyRecipes(spec: DesignSpec, pick: unknown): DesignSpec {
     ...spec,
     slides: spec.slides.map((s, i) => {
       const want = i === 0 ? o.front : last > 0 && i === last ? o.end ?? o.mid ?? o.front : o.mid ?? o.front;
-      if (typeof want !== "string" || !RECIPES[want] || !fits(s, "rcp") || !rcpHolds(s, RECIPES[want], W, H, k, has)) return s;
+      if (typeof want !== "string" || !RECIPES[want] || !fits(s, "rcp") || (s.photo && RECIPES[want].ph === "none") || !rcpHolds(s, RECIPES[want], W, H, k, has)) return s;
       return { ...s, layout: "rcp" as LayoutId, rcp: want };
     }),
   };

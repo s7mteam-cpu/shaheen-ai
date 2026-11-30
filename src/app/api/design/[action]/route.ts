@@ -279,13 +279,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
       // photos: customer uploads by index, AI photos generated in parallel (max 4)
       const ups = photos.map((p) => ({ path: p, bucket: "uploads" as const, url: "" }));
       const aiWanted: { i: number; ref?: string }[] = [];
-      raw.slides = (raw.slides ?? []).slice(0, count).map((s, i) => {
+      raw.slides = (raw.slides ?? []).slice(0, count).map((s0, i) => {
+        let s = s0;
+        // the customer ticked «صورة واقعية بالذكاء الاصطناعي»: it is a promise, not a hint: the first slide of a post gets a picture even when the topic is not visual
+        if (body.aiImages === true && (kind === "post" || kind === "ads") && !photos.length && i === 0 && !s.imagePrompt) s = { ...s, photo: "ai" as never, imagePrompt: `Realistic professional photo that suits: ${String(s.title ?? "").slice(0, 120)}. ${ind?.photo ?? ""}` };
+        if (body.aiImages === true && (kind === "post" || kind === "ads") && !photos.length && i === 0 && s.imagePrompt && String(s.photo ?? "") !== "ai") s = { ...s, photo: "ai" as never };
         const ref = String(s.photo ?? "");
         const m = ref.match(/^(upload|scene):(\d+)$/);
         const up = m ? ups[Number(m[2])] : undefined;
         const slide = { ...s, photo: up ?? null };
         if (body.aiImages !== false && s.imagePrompt && aiWanted.length < (kind === "carousel" ? 6 : 4)) {
-          if (ref === "ai") aiWanted.push({ i });
+          if (ref === "ai") { aiWanted.push({ i }); slide.photo = { path: "__ai__", bucket: "uploads", url: "" }; } // a place-holder so the chosen design keeps room for the picture
           else if (m?.[1] === "scene" && up) aiWanted.push({ i, ref: up.path });
         }
         if (slide.person && person) slide.person = { ...slide.person, photo: { path: person, bucket: "uploads", url: "" } };
@@ -324,6 +328,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
         return aiPhoto(toolId, job.id, `Professional advertising photo of the exact same product from the reference image (keep its shape, label, logo, colors and details unchanged). Scene: ${p}`, aspect, [await sign("uploads", ref)]);
       }));
       gen.forEach((g, n) => { if (g.status === "fulfilled") { spec.slides[aiWanted[n].i].photo = g.value; picsOk++; } else console.error("design ai photo", g.reason); });
+      for (const sl of spec.slides) if (sl.photo?.path === "__ai__") sl.photo = null; // generation failed or was not paid: no dead place-holder
       // «خلفيات بالذكاء الاصطناعي»: one background per slide; the first sets the scene, the rest continue it (same reference) so the slides read as one picture
       if (bgAi && !skipBg) {
         const style = String((raw as { bgStyle?: unknown }).bgStyle ?? "").slice(0, 320) || `Soft atmospheric abstract background in the colours ${spec.colors.bg} and ${spec.colors.accent}`;

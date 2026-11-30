@@ -148,7 +148,7 @@ export function DesignStart({ idea, toolId, cost, balance, industry: savedIndust
 
       <div className="grid gap-2.5 sm:grid-cols-2">
         {toggle(useBrand, setUseBrand, L("طبّق هويتي"), L("شعارك وألوانك وخطك وحسابك من «هويتي التجارية»."))}
-        {toggle(aiImages, setAiImages, L("أضف صور واقعية بالذكاء الاصطناعي"), `${L("إذا التصميم يحتاج صورة وما رفعت، شاهين يولّدها.")} (+${picCost} ${L("ريشة لكل صورة، حتى")} ${aiImages ? picsMax : toolId === "carousel" ? 6 : 4} ${L("صور")}) · ${L("إذا ما احتاج صورة، ما ينسحب شي.")}`)}
+        {toggle(aiImages, setAiImages, L("أضف صور واقعية بالذكاء الاصطناعي"), `${L("إذا ما رفعت صورة، شاهين يولّد صورة واقعية للتصميم.")} (+${picCost} ${L("ريشة لكل صورة، حتى")} ${aiImages ? picsMax : toolId === "carousel" ? 6 : 4} ${L("صور")})`)}
       </div>
 
       {aiImages && (toolId === "post" || toolId === "carousel" || toolId === "ad-design") && <div className="flex flex-col gap-2"><span className="font-semibold">{L("أسلوب الصور المولّدة")}</span>{chips(DESIGN_IMG_STYLES.map((x) => [x[0], x[1]] as const), imgStyle, setImgStyle)}</div>}
