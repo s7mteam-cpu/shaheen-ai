@@ -212,6 +212,22 @@ export function layoutFor(s: Slide, want: LayoutId): LayoutId | null {
   return null;
 }
 
+/** The customer added a picture (or his own photo): the slide moves to a design that has a BIG place for it, instead of a tiny circle. Keeps the slide when nothing roomy enough exists. */
+export function roomFor(spec: DesignSpec, s: Slide, what: "photo" | "person"): Slide {
+  const { width: W, height: H0 } = DSIZE[spec.aspect];
+  const k = H0 <= 1080 ? 0.86 : 1, has = !!spec.brand.name;
+  const cur = s.rcp ? RECIPES[s.rcp] : undefined;
+  const wanted = what === "person" ? ["person"] : ["top", "right", "left", "hero", "arch", "card", "band"];
+  if (cur && wanted.includes(cur.ph)) return s;
+  const at = Math.max(0, s.rcp ? RECIPE_IDS.indexOf(s.rcp) : 0);
+  const near = [...RECIPE_IDS.slice(at), ...RECIPE_IDS.slice(0, at)];
+  for (const ph of wanted) {
+    const id = near.find((x) => RECIPES[x].ph === ph && rcpHolds(s, RECIPES[x], W, H0, k, has));
+    if (id) return { ...s, layout: "rcp" as LayoutId, rcp: id, pos: undefined, hide: undefined, col: undefined };
+  }
+  return s;
+}
+
 /** Same design with a style applied: layouts, colours, fonts, decoration. The customer's text is untouched. */
 export function applyStyle(spec: DesignSpec, st: DStyle): DesignSpec {
   const posts = spec.kind === "post" || spec.kind === "ads" || spec.kind === "carousel";
