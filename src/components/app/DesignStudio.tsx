@@ -38,6 +38,7 @@ import { saveToDevice } from "@/lib/native";
 import { identityById, libraryOf } from "@/design/fieldIdentities";
 import { identityStyles } from "@/design/identityStyles";
 import { stylesFor, applyStyle } from "@/design/styles";
+import { RECIPES } from "@/design/recipes";
 import { FontPicker } from "./FontPicker";
 import { EL_LABELS } from "@/design/Design";
 import {
@@ -632,7 +633,48 @@ export function DesignStudio({ jobId, toolId, initial, editCost, picCost = editC
   );
 }
 
+/** Posts: the customer sees only 3 designs that fit his idea (one per identity of his field), not the whole catalogue. */
 function StyleGallery({ spec, onPick, identityId }: { spec: DesignSpec; identityId?: string; onPick: (st: ReturnType<typeof stylesFor>[number]) => void }) {
+  const posts = spec.kind !== "bcard" && spec.kind !== "invite";
+  if (!posts) return <StyleGalleryAll spec={spec} identityId={identityId} onPick={onPick} />;
+  const field = spec.industry && industryById(spec.industry) && spec.industry !== "other" ? spec.industry : "all";
+  const lib = field !== "all" ? libraryOf(field) : [];
+  const seed = Array.from(`${spec.slides[0]?.title ?? ""}${spec.slides[0]?.kicker ?? ""}`).reduce((a, c) => a + c.charCodeAt(0), 0);
+  const hasPhoto = !!spec.slides[0]?.photo;
+  const pool = lib.length ? lib : [];
+  const three: ReturnType<typeof stylesFor> = [];
+  if (pool.length) {
+    for (let k = 0; k < pool.length && three.length < 3; k++) {
+      const idn = pool[(seed + k * 3) % pool.length];
+      const sts = identityStyles(idn).filter((st) => !hasPhoto || !st.r || RECIPES[st.r]?.ph !== "none");
+      if (sts.length) three.push(sts[(seed + k) % sts.length]);
+    }
+  }
+  if (three.length < 3) {
+    const extra = stylesFor(spec.kind).filter((x) => field === "all" || styleSuitsField(x, field));
+    for (let k = 0; k < extra.length && three.length < 3; k++) three.push(extra[(seed + k * 7) % extra.length]);
+  }
+  if (!three.length) return null;
+  return (
+    <Card more title={L("اختر تصميمك")} icon="✨">
+      <p className="text-[13px] text-subtle">{L("هذي 3 تصاميم مناسبة لفكرتك. اضغط على اللي يعجبك ونصوصك ما تتغير.")}</p>
+      <div className={`grid gap-2.5 ${spec.kind === "carousel" && spec.slides.length > 1 ? "grid-cols-1" : "grid-cols-3"}`}>
+        {three.map((st) => {
+          const two = spec.kind === "carousel" && spec.slides.length > 1;
+          const prevFull = applyStyle(spec, st);
+          const prev = { ...prevFull, slides: prevFull.slides.slice(0, two ? 2 : 1) };
+          return (
+            <button key={st.id} type="button" onClick={() => onPick(st)} className="group flex flex-col gap-1 rounded-xl border border-line bg-white p-1.5 text-start hover:border-gold-500" title={st.name}>
+              <div className="pointer-events-none flex gap-1 overflow-hidden rounded-lg">{prev.slides.map((_, k) => <div key={k} className="min-w-0 flex-1"><DesignView spec={prev} index={k} /></div>)}</div>
+            </button>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
+function StyleGalleryAll({ spec, onPick, identityId }: { spec: DesignSpec; identityId?: string; onPick: (st: ReturnType<typeof stylesFor>[number]) => void }) {
   const posts = spec.kind !== "bcard" && spec.kind !== "invite";
   // «هويتك»: the posts of the identity this customer was given in his field (same look, one per kind of post)
   void identityId;
