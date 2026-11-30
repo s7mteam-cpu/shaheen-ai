@@ -37,7 +37,8 @@ import { industryMatches } from "@/design/industrySearch";
 import { saveToDevice } from "@/lib/native";
 import { identityById, libraryOf } from "@/design/fieldIdentities";
 import { identityStyles } from "@/design/identityStyles";
-import { stylesFor, applyStyle } from "@/design/styles";
+import { stylesFor, applyStyle, roomFor } from "@/design/styles";
+import { brandVariants } from "@/design/brandVariants";
 import { RECIPES } from "@/design/recipes";
 import { FontPicker } from "./FontPicker";
 import { EL_LABELS } from "@/design/Design";
@@ -201,6 +202,7 @@ export function DesignStudio({ jobId, toolId, initial, editCost, picCost = editC
     if (f.key === "note") setSlide({ note: { ...(spec.slides[cur].note ?? { text: "", at: "bl", look: "royal" }), text: nv.slice(0, 200) } });
     else setSlide({ [f.key]: nv } as Partial<Slide>);
   };
+  const setSlideRoom = (patch: Partial<Slide>, what: "photo" | "person") => setSpec((p) => ({ ...p, slides: p.slides.map((x, i) => (i === cur ? roomFor(p, { ...x, ...patch }, what) : x)) }));
   const setSlide = (patch: Partial<Slide>) => setSpec((p) => ({ ...p, slides: p.slides.map((x, i) => (i === cur ? { ...x, ...patch } : x)) }));
   const setColor = (k: keyof DColors, v: string) => setSpec((p) => ({ ...p, colors: { ...p.colors, [k]: v } }));
 
@@ -392,7 +394,7 @@ export function DesignStudio({ jobId, toolId, initial, editCost, picCost = editC
       </div>
 
       <div className="flex min-w-0 flex-col gap-5">
-        <StyleGallery spec={spec} identityId={identityId} onPick={(st) => setSpec((p) => applyStyle(p, st))} />
+        <StyleGallery spec={spec} identityId={identityId} variants={brandVariants(kit?.colors)} onPick={(st) => setSpec((p) => applyStyle(p, st))} />
         {spec.kind === "carousel" && spec.slides.length > 1 && (
           <Card title={L("ربط الشرائح")} icon="🔗">
             <Sub>{L("مؤشر التقليب")}</Sub>
@@ -471,6 +473,16 @@ export function DesignStudio({ jobId, toolId, initial, editCost, picCost = editC
         </Card>
 
         <Card more title={L("الألوان")} icon="🖌️">
+          {brandVariants(kit?.colors).length > 0 && <>
+            <Sub>{L("ألوان هويتك (3 أشكال من نفس اللون)")}</Sub>
+            <div className="flex flex-wrap gap-2">
+              {brandVariants(kit?.colors).map((p) => (
+                <button key={p.name} type="button" onClick={() => setSpec({ ...spec, colors: p.colors })} className="flex items-center gap-1.5 rounded-full border border-gold-500 bg-white py-1 pe-3 ps-1 text-[13px] font-semibold">
+                  <span className="flex overflow-hidden rounded-full">{[p.colors.bg, p.colors.accent, p.colors.ink].map((c, i) => <span key={i} className="h-6 w-4" style={{ background: c }} />)}</span>{L(p.name)}
+                </button>
+              ))}
+            </div>
+          </>}
           <Sub>{L("لوحات جاهزة")}</Sub>
           <div className="flex flex-wrap gap-2">
             {[...(designPack(spec.industry)?.palettes ?? []).map((colors, i) => ({ name: `${L("مجالك")} ${i + 1}`, colors })), ...PALETTES].map((p) => (
@@ -561,7 +573,7 @@ export function DesignStudio({ jobId, toolId, initial, editCost, picCost = editC
               <Sub>{L("صورة")} {spec.slides.length > 1 ? L("الشريحة") : L("التصميم")}</Sub>
               <div className="flex flex-wrap items-center gap-3">
                 {s.photo?.url && (<img src={s.photo.url} alt="" className="h-20 w-20 rounded-xl object-cover" />)}
-                <label className="btn btn-outline cursor-pointer px-4 py-2 text-sm">{L("⬆️ ارفع صورة")}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => upload(e.target.files?.[0], (photo) => setSlide({ photo }))} /></label>
+                <label className="btn btn-outline cursor-pointer px-4 py-2 text-sm">{L("⬆️ ارفع صورة")}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => upload(e.target.files?.[0], (photo) => setSlideRoom({ photo }, "photo"))} /></label>
                 {s.photo && <button type="button" onClick={() => setSlide({ photo: null })} className="text-sm text-red-700 underline">{L("إزالة الصورة")}</button>}
               </div>
               <div className="flex flex-col gap-2 rounded-2xl bg-tint p-3">
@@ -589,7 +601,7 @@ export function DesignStudio({ jobId, toolId, initial, editCost, picCost = editC
             <div className="flex flex-wrap items-center gap-3">
               <Sub>{L("صورة الشخص")}</Sub>
               {s.person.photo?.url && (<img src={s.person.photo.url} alt="" className="h-14 w-14 rounded-full object-cover" />)}
-              <label className="btn btn-outline cursor-pointer px-4 py-2 text-sm">{L("⬆️ ارفع")}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => upload(e.target.files?.[0], (photo) => setSlide({ person: { ...s.person!, photo } }))} /></label>
+              <label className="btn btn-outline cursor-pointer px-4 py-2 text-sm">{L("⬆️ ارفع")}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => upload(e.target.files?.[0], (photo) => setSlideRoom({ person: { ...s.person!, photo } }, "person"))} /></label>
               {s.person.photo && <button type="button" onClick={() => setSlide({ person: { ...s.person!, photo: null } })} className="text-sm text-red-700 underline">{L("إزالة")}</button>}
             </div>
           )}
@@ -634,7 +646,7 @@ export function DesignStudio({ jobId, toolId, initial, editCost, picCost = editC
 }
 
 /** Posts: the customer sees only 3 designs that fit his idea (one per identity of his field), not the whole catalogue. */
-function StyleGallery({ spec, onPick, identityId }: { spec: DesignSpec; identityId?: string; onPick: (st: ReturnType<typeof stylesFor>[number]) => void }) {
+function StyleGallery({ spec, onPick, identityId, variants = [] }: { spec: DesignSpec; identityId?: string; variants?: { name: string; colors: DColors }[]; onPick: (st: ReturnType<typeof stylesFor>[number]) => void }) {
   const posts = spec.kind !== "bcard" && spec.kind !== "invite";
   if (!posts) return <StyleGalleryAll spec={spec} identityId={identityId} onPick={onPick} />;
   const field = spec.industry && industryById(spec.industry) && spec.industry !== "other" ? spec.industry : "all";
@@ -655,11 +667,13 @@ function StyleGallery({ spec, onPick, identityId }: { spec: DesignSpec; identity
     for (let k = 0; k < extra.length && three.length < 3; k++) three.push(extra[(seed + k * 7) % extra.length]);
   }
   if (!three.length) return null;
+  // the customer's own colour: the 3 designs come in 3 looks of his brand colour (colour background, white background, deep shade)
+  const shown = three.map((st, i) => (variants.length ? { ...st, colors: variants[i % variants.length].colors } : st));
   return (
     <Card more title={L("اختر تصميمك")} icon="✨">
       <p className="text-[13px] text-subtle">{L("هذي 3 تصاميم مناسبة لفكرتك. اضغط على اللي يعجبك ونصوصك ما تتغير.")}</p>
       <div className={`grid gap-2.5 ${spec.kind === "carousel" && spec.slides.length > 1 ? "grid-cols-1" : "grid-cols-3"}`}>
-        {three.map((st) => {
+        {shown.map((st) => {
           const two = spec.kind === "carousel" && spec.slides.length > 1;
           const prevFull = applyStyle(spec, st);
           const prev = { ...prevFull, slides: prevFull.slides.slice(0, two ? 2 : 1) };
