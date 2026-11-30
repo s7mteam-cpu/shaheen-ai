@@ -49,20 +49,88 @@ const DENTAL_KINDS: [string, string][] = [
 const LAYOUT_A: LayoutId[] = ["cta", "classic", "bold", "offer", "offer", "photo", "split", "bento", "point", "quote", "classic", "cover", "quote", "cta", "bento", "split", "point", "minimal", "point", "cover"];
 const LAYOUT_B: LayoutId[] = ["minimal", "bento", "cta", "bold", "photo", "split", "split", "point", "classic", "quote", "minimal", "photo", "quote", "bento", "cover", "offer", "classic", "point", "bold", "classic"];
 
-/** the new dental library: 224 designs (d201-d424) inspired by real dental-clinic post packs. Each identity takes 22 of them (a different set per identity, no design is used twice)
- *  and dresses 22 kinds of post in them, plus a calendar post and a chat post that have their own layouts. */
-const SPECIAL = [1, 29]; // calendar, chat
-const PLAIN_KINDS = DENTAL_KINDS.map((_, i) => i).filter((i) => !SPECIAL.includes(i)); // 28 kinds
-const dentalPosts = (n: number, layouts: LayoutId[]): IdentityPost[] => {
+/** a library of a field: each identity takes 22 of the 224 new designs (a different set per identity) and dresses 22 kinds of post in them, plus a calendar post and a chat post that have their own layouts.
+ *  kinds[1] is the calendar post and kinds[29] the chat post; the other 28 kinds rotate between the identities. */
+const SPECIAL = [1, 29];
+const fieldPosts = (kinds: [string, string][], n: number, layouts: LayoutId[], off = 0, base = 201, size = 224): IdentityPost[] => {
+  const plain = kinds.map((_, i) => i).filter((i) => !SPECIAL.includes(i)); // 28 kinds
   const out: IdentityPost[] = [];
   for (let j = 0; j < 22; j++) {
-    const ki = PLAIN_KINDS[(j + 3 * n) % PLAIN_KINDS.length];
-    const [name, brief] = DENTAL_KINDS[ki];
-    out.push({ name, brief, layout: layouts[(j + n) % layouts.length], r: `d${201 + n * 22 + j}` });
+    const [name, brief] = kinds[plain[(j + 3 * n) % plain.length]];
+    out.push({ name, brief, layout: layouts[(j + n) % layouts.length], r: `d${base + ((off + n * 22 + j) % size)}` });
   }
-  for (const ki of SPECIAL) { const [name, brief] = DENTAL_KINDS[ki]; out.push({ name, brief, layout: ki === 1 ? "calendar" : "chat", r: "" }); }
+  for (const ki of SPECIAL) { const [name, brief] = kinds[ki]; out.push({ name, brief, layout: ki === 1 ? "calendar" : "chat", r: "" }); }
   return out;
 };
+const dentalPosts = (n: number, layouts: LayoutId[]) => fieldPosts(DENTAL_KINDS, n, layouts);
+
+/** the 30 kinds of post a coach / trainer needs */
+const COACH_KINDS: [string, string][] = [
+  ["احجز جلسة مجانية", "دعوة لحجز جلسة تعارف مجانية مع رقم التواصل"],
+  ["جلسات متاحة هذا الشهر", "تقويم شهري يبيّن الأيام المتاحة للجلسات"],
+  ["من أنا", "تعريف بالمدرب وخبرته وما يقدمه"],
+  ["رأي عميل", "كلمة من عميل عن تجربته ونتيجته"],
+  ["اقتباس تحفيزي", "جملة تحفيزية قصيرة وقوية"],
+  ["3 خطوات للنجاح", "ثلاث خطوات عملية مرقّمة لتحقيق هدف"],
+  ["أخطاء شائعة", "أخطاء يقع فيها الناس وكيف يتجنبونها"],
+  ["دورة قادمة", "إعلان دورة مع التاريخ والمكان وزر التسجيل"],
+  ["ورشة عمل", "ورشة قصيرة بموعد وعدد مقاعد محدود"],
+  ["باقة تدريب", "باقة جلسات بسعر وميزات"],
+  ["خصم لفترة محدودة", "عرض على الجلسات أو الدورة مع مدة العرض"],
+  ["ماذا ستتعلم", "قائمة بما سيتعلمه المشارك في الدورة"],
+  ["نصيحة اليوم", "نصيحة وحدة قصيرة"],
+  ["خرافة وحقيقة", "خرافة شائعة وتصحيحها"],
+  ["سؤال وجواب", "سؤال يتكرر من العملاء وجوابه"],
+  ["أرقام ونتائج", "عدد العملاء والجلسات ونسب النجاح"],
+  ["قصة نجاح", "رحلة عميل من البداية للنتيجة"],
+  ["تحدي 7 أيام", "تحدي قصير يدعو الناس للمشاركة"],
+  ["كيف تبدأ", "كيف تبدأ رحلتك مع المدرب خطوة خطوة"],
+  ["لمن هذه الدورة", "من يناسبه البرنامج"],
+  ["لا تفوّت الفرصة", "تنبيه بقرب انتهاء التسجيل"],
+  ["شكراً لثقتكم", "إنجاز أو عدد عملاء مع شكر"],
+  ["عرض رمضان", "برنامج أو عرض الشهر الكريم"],
+  ["بداية سنة جديدة", "أهداف السنة الجديدة وبرنامج البداية"],
+  ["جلسة أونلاين", "جلسات عن بعد وكيف تتم"],
+  ["كتاب أو مصدر", "توصية بكتاب أو أداة تفيد المتابع"],
+  ["قبل وبعد", "تغيّر العميل قبل التدريب وبعده"],
+  ["فريق العمل", "تعريف بفريق المدربين"],
+  ["تواصل معنا", "طرق التواصل والحجز"],
+  ["سؤال من عميل", "رد سريع على سؤال عميل بشكل محادثة"],
+];
+
+/** the 30 kinds of post a gym / personal trainer needs */
+const GYM_KINDS: [string, string][] = [
+  ["اشتراك جديد", "دعوة للاشتراك مع السعر ورقم التواصل"],
+  ["مواعيد الحصص", "جدول حصص الأسبوع أو الشهر"],
+  ["عرض الاشتراك", "خصم على الاشتراك مع مدة العرض"],
+  ["تحدي 30 يوم", "تحدي لياقة شهري"],
+  ["تعريف بالمدرب", "المدرب وشهاداته وتخصصه"],
+  ["تمرين اليوم", "تمرين واحد مع عدد التكرارات"],
+  ["نصيحة تغذية", "نصيحة غذائية قصيرة"],
+  ["قبل وبعد", "تحول عضو قبل وبعد"],
+  ["رأي عضو", "كلمة من عضو عن تجربته"],
+  ["مرافق النادي", "ما يتوفر في النادي من أجهزة وخدمات"],
+  ["باقات التدريب الشخصي", "باقات جلسات مع مدرب"],
+  ["حصة تجريبية مجانية", "دعوة لتجربة حصة بدون التزام"],
+  ["اقتباس تحفيزي", "جملة تحفز على التمرين"],
+  ["أخطاء التمرين", "أخطاء شائعة وكيف تتجنبها"],
+  ["خرافة وحقيقة", "خرافة لياقة شائعة وتصحيحها"],
+  ["سؤال وجواب", "سؤال يتكرر من الأعضاء"],
+  ["أرقام ونتائج", "عدد الأعضاء والنتائج"],
+  ["حصص النساء", "حصص خاصة للنساء وأوقاتها"],
+  ["حصص الأطفال", "نادي الأطفال وأوقاته"],
+  ["بدون ربط حزام", "ابدأ اليوم بدون رسوم تسجيل"],
+  ["عرض رمضان", "أوقات النادي وعروض الشهر الكريم"],
+  ["إجازة العيد", "أوقات الدوام خلال العيد"],
+  ["افتتاح فرع جديد", "إعلان فرع جديد وعنوانه"],
+  ["نتائج التحدي", "الفائزون بالتحدي"],
+  ["مكملات وتغذية", "نصيحة عن المكملات"],
+  ["الإحماء والتمدد", "أهمية الإحماء وطريقته"],
+  ["فريق المدربين", "تعريف بفريق المدربين"],
+  ["الدوام والموقع", "العنوان وأوقات الدوام وزر الاشتراك"],
+  ["الاشتراك السنوي", "باقة سنوية بسعر مخفض"],
+  ["سؤال من عضو", "رد سريع على سؤال عضو بشكل محادثة"],
+];
 
 export const FIELD_IDENTITIES: FieldIdentity[] = [
   { id: "dental-1", field: "dental", name: "ابتسامة سماوية", mood: "نظيف وهادئ",
@@ -95,6 +163,66 @@ export const FIELD_IDENTITIES: FieldIdentity[] = [
   { id: "dental-10", field: "dental", name: "رمادي أنيق", mood: "رسمي ونظيف",
     colors: { bg: "#F4F4F5", ink: "#18181B", accent: "#0F766E", soft: "#FFFFFF" }, deco: "grid", frame: "none", font: "Almarai",
     photo: "minimal grey and white dental clinic, professional dentist, soft studio light", posts: dentalPosts(9, LAYOUT_B) },
+  { id: "coach-1", field: "coach", name: "ليموني وأسود", mood: "جريء وواضح",
+    colors: { bg: "#0F0F10", ink: "#FFFFFF", accent: "#C6F432", soft: "#1B1B1D" }, deco: "sparkle", frame: "none", font: "Changa",
+    photo: "confident coach, bold lime and black look, studio light", posts: fieldPosts(COACH_KINDS, 0, LAYOUT_A, 0, 425, 220) },
+  { id: "coach-2", field: "coach", name: "كحلي وليموني", mood: "قوي وحديث",
+    colors: { bg: "#0E3B4A", ink: "#FFFFFF", accent: "#C8F03C", soft: "#155168" }, deco: "geo", frame: "none", font: "Tajawal",
+    photo: "calm professional coach, deep teal and lime, clean studio", posts: fieldPosts(COACH_KINDS, 1, LAYOUT_B, 0, 425, 220) },
+  { id: "coach-3", field: "coach", name: "كريمي وأخضر", mood: "دافئ وصادق",
+    colors: { bg: "#F2EEE4", ink: "#1B2E1B", accent: "#5BA53A", soft: "#FFFFFF" }, deco: "blob", frame: "rounded", font: "Cairo",
+    photo: "warm friendly coach, cream and green, natural light", posts: fieldPosts(COACH_KINDS, 2, LAYOUT_A, 0, 425, 220) },
+  { id: "coach-4", field: "coach", name: "أزرق كهربائي", mood: "طاقة وحماس",
+    colors: { bg: "#1D3BE8", ink: "#FFFFFF", accent: "#FFE45C", soft: "#2F4DF0" }, deco: "circles", frame: "none", font: "Almarai",
+    photo: "energetic coach, electric blue and yellow, bright light", posts: fieldPosts(COACH_KINDS, 3, LAYOUT_B, 0, 425, 220) },
+  { id: "coach-5", field: "coach", name: "أصفر وبنفسجي", mood: "مرح وعصري",
+    colors: { bg: "#FFF35C", ink: "#1A1030", accent: "#7C5CF0", soft: "#FFFFFF" }, deco: "confetti", frame: "none", font: "Changa",
+    photo: "playful modern coach, yellow and purple, bright", posts: fieldPosts(COACH_KINDS, 4, LAYOUT_A, 0, 425, 220) },
+  { id: "coach-6", field: "coach", name: "وردي ترابي", mood: "هادئ وأنيق",
+    colors: { bg: "#E9DDD9", ink: "#3F3B3B", accent: "#A97B73", soft: "#F7F1EE" }, deco: "lines", frame: "corners", font: "Almarai",
+    photo: "calm life coach, dusty rose and taupe, soft light", posts: fieldPosts(COACH_KINDS, 5, LAYOUT_B, 0, 425, 220) },
+  { id: "coach-7", field: "coach", name: "فحمي ونحاسي", mood: "رزين وفاخر",
+    colors: { bg: "#2F2F31", ink: "#F1EDE8", accent: "#C28A57", soft: "#3A3A3D" }, deco: "lines", frame: "double", font: "Cairo",
+    photo: "premium coach, charcoal and copper, warm light", posts: fieldPosts(COACH_KINDS, 6, LAYOUT_A, 0, 425, 220) },
+  { id: "coach-8", field: "coach", name: "بنفسجي ملكي", mood: "مميز وجريء",
+    colors: { bg: "#6D4AF2", ink: "#FFFFFF", accent: "#D9F34A", soft: "#5B3BDB" }, deco: "sparkle", frame: "none", font: "Tajawal",
+    photo: "bold coach, royal purple and lime, studio", posts: fieldPosts(COACH_KINDS, 7, LAYOUT_B, 0, 425, 220) },
+  { id: "coach-9", field: "coach", name: "أسود وأزرق", mood: "احترافي وحاد",
+    colors: { bg: "#0A0A0F", ink: "#FFFFFF", accent: "#2F6BFF", soft: "#16161D" }, deco: "grid", frame: "none", font: "Changa",
+    photo: "sharp business coach, black and blue, dark studio", posts: fieldPosts(COACH_KINDS, 8, LAYOUT_A, 0, 425, 220) },
+  { id: "coach-10", field: "coach", name: "عاجي وبني", mood: "كلاسيكي هادئ",
+    colors: { bg: "#F4EFE6", ink: "#2A211A", accent: "#A8672F", soft: "#FFFFFF" }, deco: "arc", frame: "none", font: "Almarai",
+    photo: "classic mentor, ivory and brown, soft daylight", posts: fieldPosts(COACH_KINDS, 9, LAYOUT_B, 0, 425, 220) },
+  { id: "gym-1", field: "gym", name: "أسود ونيون", mood: "قوي وحماسي",
+    colors: { bg: "#0B0B0B", ink: "#FFFFFF", accent: "#B6F32D", soft: "#161616" }, deco: "geo", frame: "none", font: "Changa",
+    photo: "gym training scene, black and neon green, dramatic light", posts: fieldPosts(GYM_KINDS, 0, LAYOUT_B, 0, 645, 220) },
+  { id: "gym-2", field: "gym", name: "أخضر داكن وليموني", mood: "رياضي وحديث",
+    colors: { bg: "#06362F", ink: "#FFFFFF", accent: "#C8F03C", soft: "#0C4A41" }, deco: "lines", frame: "none", font: "Tajawal",
+    photo: "modern gym, deep green and lime, clean light", posts: fieldPosts(GYM_KINDS, 1, LAYOUT_A, 0, 645, 220) },
+  { id: "gym-3", field: "gym", name: "أزرق وأبيض", mood: "نظيف وواضح",
+    colors: { bg: "#FFFFFF", ink: "#0A2A6B", accent: "#1D6BFF", soft: "#EAF1FF" }, deco: "circles", frame: "none", font: "Almarai",
+    photo: "bright gym, white and blue, daylight", posts: fieldPosts(GYM_KINDS, 2, LAYOUT_B, 0, 645, 220) },
+  { id: "gym-4", field: "gym", name: "برتقالي وأسود", mood: "طاقة عالية",
+    colors: { bg: "#141414", ink: "#FFFFFF", accent: "#FF6A1A", soft: "#1F1F1F" }, deco: "sparkle", frame: "none", font: "Changa",
+    photo: "intense gym workout, black and orange", posts: fieldPosts(GYM_KINDS, 3, LAYOUT_A, 0, 645, 220) },
+  { id: "gym-5", field: "gym", name: "ليموني وفحمي", mood: "جريء وعصري",
+    colors: { bg: "#C6F432", ink: "#101010", accent: "#101010", soft: "#E4FF8A" }, deco: "geo", frame: "none", font: "Tajawal",
+    photo: "bold gym, lime and charcoal, studio", posts: fieldPosts(GYM_KINDS, 4, LAYOUT_B, 0, 645, 220) },
+  { id: "gym-6", field: "gym", name: "أحمر وأسود", mood: "قوة وتحدي",
+    colors: { bg: "#0F0F0F", ink: "#FFFFFF", accent: "#E5213A", soft: "#1C1C1C" }, deco: "lines", frame: "none", font: "Cairo",
+    photo: "powerful gym, black and red", posts: fieldPosts(GYM_KINDS, 5, LAYOUT_A, 0, 645, 220) },
+  { id: "gym-7", field: "gym", name: "رملي ونعناعي", mood: "هادئ ولياقة صحية",
+    colors: { bg: "#EFE9DD", ink: "#1F3A34", accent: "#2E8B74", soft: "#FFFFFF" }, deco: "blob", frame: "rounded", font: "Almarai",
+    photo: "calm wellness studio, sand and mint, natural light", posts: fieldPosts(GYM_KINDS, 6, LAYOUT_B, 0, 645, 220) },
+  { id: "gym-8", field: "gym", name: "كحلي وأصفر", mood: "رياضي كلاسيكي",
+    colors: { bg: "#0B1F4B", ink: "#FFFFFF", accent: "#FFC21A", soft: "#12306F" }, deco: "circles", frame: "none", font: "Tajawal",
+    photo: "sports club, navy and yellow", posts: fieldPosts(GYM_KINDS, 7, LAYOUT_A, 0, 645, 220) },
+  { id: "gym-9", field: "gym", name: "بنفسجي وليموني", mood: "عصري ومميز",
+    colors: { bg: "#2A1458", ink: "#FFFFFF", accent: "#D2F24A", soft: "#3A2078" }, deco: "sparkle", frame: "none", font: "Changa",
+    photo: "modern fitness studio, purple and lime", posts: fieldPosts(GYM_KINDS, 8, LAYOUT_B, 0, 645, 220) },
+  { id: "gym-10", field: "gym", name: "رمادي وتركوازي", mood: "نظيف واحترافي",
+    colors: { bg: "#ECEFF1", ink: "#12232B", accent: "#0FA3B1", soft: "#FFFFFF" }, deco: "grid", frame: "none", font: "Cairo",
+    photo: "clean professional fitness center, grey and teal", posts: fieldPosts(GYM_KINDS, 9, LAYOUT_A, 0, 645, 220) },
 ];
 
 export const identitiesOf = (field: string) => FIELD_IDENTITIES.filter((x) => x.field === field);
