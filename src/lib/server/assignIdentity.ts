@@ -1,7 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { industryById, customField } from "@/design/industries";
 import { guessIndustry } from "@/lib/server/guessIndustry";
-import { identitiesOf, identityById } from "@/design/fieldIdentities";
+import { libraryOf, identityById } from "@/design/fieldIdentities";
 
 /** The field of a brand kit as a library id: from the list, or the nearest one to what the customer typed. */
 export async function fieldOf(raw?: string | null): Promise<string | undefined> {
@@ -13,11 +13,11 @@ export async function fieldOf(raw?: string | null): Promise<string | undefined> 
 export async function assignFieldIdentity(userId: string, rawField?: string | null) {
   try {
     const field = await fieldOf(rawField);
-    const list = field ? identitiesOf(field) : [];
+    const list = field ? libraryOf(field) : [];
     const db = createAdminClient();
     if (!list.length) { await db.from("brand_kits").update({ field_identity: null }).eq("user_id", userId); return; }
     const { data: mine } = await db.from("brand_kits").select("field_identity").eq("user_id", userId).maybeSingle();
-    if (identityById(mine?.field_identity as string | undefined)?.field === field) return;
+    if (list.some((x) => x.id === mine?.field_identity)) return;
     const use: Record<string, number> = {};
     for (const x of list) {
       const { count } = await db.from("brand_kits").select("user_id", { count: "exact", head: true }).eq("field_identity", x.id);

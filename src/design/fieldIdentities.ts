@@ -226,4 +226,9 @@ export const FIELD_IDENTITIES: FieldIdentity[] = [
 ];
 
 export const identitiesOf = (field: string) => FIELD_IDENTITIES.filter((x) => x.field === field);
+
+/** Umbrella: a field with no library of its own borrows the library of the closest field that has one. */
+export const UMBRELLA: Record<string, string> = { education: "coach", teacher: "coach", driving: "coach", nutrition: "gym" };
+/** The library a field really uses: its own, else its umbrella's, else none. */
+export const libraryOf = (field: string) => { const own = identitiesOf(field); if (own.length) return own; const up = UMBRELLA[field]; return up ? identitiesOf(up) : []; };
 export const identityById = (id?: string | null) => FIELD_IDENTITIES.find((x) => x.id === id);

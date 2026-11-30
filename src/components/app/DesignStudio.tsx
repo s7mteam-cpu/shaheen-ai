@@ -35,7 +35,7 @@ import { designPack, styleSuitsField } from "@/design/packs";
 import { INDUSTRIES, industryById } from "@/design/industries";
 import { industryMatches } from "@/design/industrySearch";
 import { saveToDevice } from "@/lib/native";
-import { identityById, identitiesOf } from "@/design/fieldIdentities";
+import { identityById, libraryOf } from "@/design/fieldIdentities";
 import { identityStyles } from "@/design/identityStyles";
 import { stylesFor, applyStyle } from "@/design/styles";
 import { FontPicker } from "./FontPicker";
@@ -645,7 +645,7 @@ function StyleGallery({ spec, onPick, identityId }: { spec: DesignSpec; identity
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   // the whole library of the picked field (every identity of it) comes first
-  const lib: ReturnType<typeof stylesFor> = posts && field !== "all" ? identitiesOf(field).flatMap((x) => identityStyles(x)) : [];
+  const lib: ReturnType<typeof stylesFor> = posts && field !== "all" ? libraryOf(field).flatMap((x) => identityStyles(x)) : [];
   const list = posts ? [...lib, ...all.filter((x) => field === "all" || styleSuitsField(x, field))] : all.filter((x) => group === "all" || key(x) === group);
   if (all.length === 0) return null;
   return (
