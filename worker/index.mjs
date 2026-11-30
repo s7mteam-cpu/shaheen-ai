@@ -1759,7 +1759,9 @@ const REF_FALLBACK = { education: "coach", teacher: "coach", driving: "coach" };
 async function fieldRefs(userId, n = 3) {
   try {
     const { data } = await db.from("brand_kits").select("industry").eq("user_id", userId).maybeSingle();
-    const f = String(data?.industry ?? "");
+    let f = String(data?.industry ?? "");
+    // a field the customer typed himself («custom:مدرب تطوير») goes to the library it sounds like
+    if (f.startsWith("custom:") && /مدرب|مدربة|كوتش|تدريب|تطوير|دورة|دورات|محاضر|استشار|ورشة|ورش/.test(f)) f = "coach";
     const dir = (x) => join(here, "refs", x);
     const d = /^[a-z]+$/.test(f) && existsSync(dir(f)) ? f : REF_FALLBACK[f];
     if (!d || !existsSync(dir(d))) { console.log(`[refs] field="${f}" has no reference folder: none used`); return []; }
