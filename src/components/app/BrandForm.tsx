@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { resetBrand, saveBrand } from "@/app/app/brand/actions";
 
 import { FontPicker } from "./FontPicker";
+import { BrandColors } from "./BrandColors";
 import { libFont } from "@/lib/fonts";
 import { industryById, customField, CUSTOM_FIELD, INDUSTRIES } from "@/design/industries";
 import { IndustryList } from "./IndustryPicker";
@@ -98,18 +99,7 @@ export function BrandForm({ initial }: { initial: { business_name: string; logo_
           <label className="btn btn-outline cursor-pointer px-4 py-2.5 text-sm">{L("رفع شعار")}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => upload(e.target.files?.[0])} /></label>
         </div>
       </div>
-      <div className="flex flex-col gap-2">
-        <span className="label">{L("ألوان الهوية")}</span>
-        <div className="flex flex-wrap gap-3">
-          {colors.map((c, i) => (
-            <label key={i} className="flex items-center gap-2 rounded-xl border border-field px-2 py-1.5">
-              <input type="color" value={c} onChange={(e) => setColors(colors.map((x, j) => (j === i ? e.target.value : x)))} className="h-8 w-8 cursor-pointer border-0 bg-transparent" aria-label={LT(`اللون ${i + 1}`, `Color ${i + 1}`)} />
-              <span dir="ltr" className="font-latin text-sm">{c}</span>
-            </label>
-          ))}
-          {colors.length < 5 && <button type="button" onClick={() => setColors([...colors, "#999999"])} className="btn btn-outline px-3 text-sm">{L("+ لون")}</button>}
-        </div>
-      </div>
+      <BrandColors colors={colors} setColors={setColors} />
       <div className="flex flex-col gap-3">
         <span className="label">{L("بيانات التواصل")}</span>
         <div className="grid gap-3 sm:grid-cols-2">
