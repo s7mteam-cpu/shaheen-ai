@@ -1201,7 +1201,7 @@ function RcpVisual({ c, r, box, shape, quiet }: { c: Ctx; r: Rect; box: Rect; sh
   const m = Math.min(box.w, box.h);
   const fs = Math.max(22, Math.min(46, m * 0.075));
   return (
-    <div data-chk="photo" style={{ ...st, background: rgba(c.accent, 0.1), border: `${Math.max(3, m * 0.006)}px dashed ${rgba(c.accent, 0.55)}`, boxSizing: "border-box" }}>
+    <div data-chk="photo" style={{ ...st, background: mix(c.accent, c.bg, 0.9), border: `${Math.max(3, m * 0.006)}px dashed ${rgba(c.accent, 0.55)}`, boxSizing: "border-box" }}>
       {!quiet && (
         <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: fs * 0.5, color: rgba(c.accent, 0.9) }}>
           <DIcon name="image" size={Math.max(40, m * 0.2)} color={rgba(c.accent, 0.85)} stroke={1.6} />
@@ -1449,11 +1449,11 @@ function RecipeLayout(c: Ctx) {
           <div style={{ position: "absolute", inset: 0, background: `linear-gradient(${r.po === "t" ? 180 : 0}deg, rgba(8,8,8,.78) 0%, rgba(8,8,8,.52) 45%, rgba(8,8,8,.2) 100%)` }} />
         </>
       )}
-      {photo && !full && <RcpVisual c={c} r={txt} box={photo} shape={shape} />}
       {r.dv === "corner" && !full && <div style={{ position: "absolute", right: 0, top: 0, width: 220 * k, height: 220 * k, background: c.accent, borderBottomLeftRadius: 220 * k, opacity: photo && photo.t === 0 && photo.l === 0 && photo.w === W ? 0 : 1 }} />}
       {r.dv === "ring" && !full && <div style={{ position: "absolute", left: -W * 0.16, bottom: -W * 0.16, width: W * 0.52, height: W * 0.52, borderRadius: "50%", border: `${14 * k}px solid ${rgba(c.accent, 0.35)}` }} />}
       {r.dv === "dots" && !full && <div style={{ position: "absolute", right: 40 * k, bottom: 40 * k, width: 240 * k, height: 240 * k, opacity: 0.35, backgroundImage: `radial-gradient(${c.accent} 4px, transparent 4.5px)`, backgroundSize: `${34 * k}px ${34 * k}px` }} />}
       {r.dv === "line" && !full && <div style={{ position: "absolute", inset: 30 * k, border: `2px solid ${c.line}`, pointerEvents: "none" }} />}
+      {photo && !full && <RcpVisual c={c} r={txt} box={photo} shape={shape} />}
       {head ? (
         <>
           {box(head, heading, "flex-end", { paddingBottom: P * 0.4 })}
