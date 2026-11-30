@@ -1762,8 +1762,10 @@ async function fieldRefs(userId, n = 3) {
     const f = String(data?.industry ?? "");
     const dir = (x) => join(here, "refs", x);
     const d = /^[a-z]+$/.test(f) && existsSync(dir(f)) ? f : REF_FALLBACK[f];
-    if (!d || !existsSync(dir(d))) return [];
-    return readdirSync(dir(d)).filter((x) => x.endsWith(".jpg")).sort(() => Math.random() - 0.5).slice(0, n).map((x) => readFileSync(join(dir(d), x)).toString("base64"));
+    if (!d || !existsSync(dir(d))) { console.log(`[refs] field="${f}" has no reference folder: none used`); return []; }
+    const names = readdirSync(dir(d)).filter((x) => x.endsWith(".jpg")).sort(() => Math.random() - 0.5).slice(0, n);
+    console.log(`[refs] field="${f}" folder=${d} used=${names.join(",")}`);
+    return names.map((x) => readFileSync(join(dir(d), x)).toString("base64"));
   } catch (e) { console.error("field refs skipped", e?.message ?? e); return []; }
 }
 async function postJob(job) {
