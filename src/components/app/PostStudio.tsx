@@ -8,6 +8,8 @@ import { LogoDrag, LogoSize, type LogoBox } from "@/components/app/LogoDrag";
 import { LogoCropper } from "@/components/app/LogoCropper";
 import { uploadImage } from "@/components/app/DesignStart";
 import { FontPicker } from "./FontPicker";
+import { brandVariants } from "@/design/brandVariants";
+import { lum, mix } from "@/design/spec";
 import { RetentionNote } from "@/components/app/RetentionNote";
 
 type El = { hide?: boolean; s: number; x: number; y: number };
@@ -46,7 +48,7 @@ function colorLabels(html: string, colors: string[]): Record<string, [string, st
 const Sub = ({ children }: { children: React.ReactNode }) => <h3 className="text-[15px] font-bold text-navy-900">{children}</h3>;
 
 /** «استوديو البوست المبتكر»: edit the texts, colours and font, put / move the logo, move / resize / hide any element by hand. Saving is free: the same design is drawn again. */
-export function PostStudio({ jobId, data, balance, onQueued, onNew }: { jobId: string; data: PostData; balance: number; onQueued: (job: string) => void; onNew: () => void }) {
+export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors = [] }: { brandColors?: string[]; jobId: string; data: PostData; balance: number; onQueued: (job: string) => void; onNew: () => void }) {
   const [PW, PH] = CSS_SIZE[data.aspect] ?? CSS_SIZE["4:5"];
   const iframe = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -93,6 +95,25 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew }: { jobId: s
   }, [raw, fields, slide, data.slides]);
   const colors = useMemo(() => (raw ? extractColors(raw) : []), [raw]);
   const colorName = useMemo(() => (raw ? colorLabels(raw, colors) : {}), [raw, colors]);
+  // «ألوان هويتك»: 3 looks of the saved identity, mapped onto the colours this design uses (by the name the design gave each one, else by lightness)
+  const variants = useMemo(() => brandVariants(brandColors), [brandColors]);
+  const applyVariant = (v: { bg: string; ink: string; accent: string; soft: string }) => {
+    const next: Record<string, string> = {};
+    for (const c of colors) {
+      const ar = colorName[c]?.[0] ?? "";
+      const l = lum(c);
+      next[c] = /الظل/.test(ar) ? c
+        : /الخطوط/.test(ar) ? mix(v.ink, v.bg, 0.82)
+        : /الثانية|البطاقات/.test(ar) ? v.soft
+        : /^الخلفية/.test(ar) ? v.bg
+        : /النص الخفيف/.test(ar) ? mix(v.ink, v.bg, 0.35)
+        : /النص/.test(ar) ? v.ink
+        : /الثانوي/.test(ar) ? mix(v.accent, v.bg, 0.5)
+        : /المميّز|الأساسي/.test(ar) ? v.accent
+        : l > 0.85 ? v.bg : l < 0.2 ? v.ink : v.accent;
+    }
+    setHex(next); touch();
+  };
   // start from the design as it was last saved (texts, colours, font, moved elements)
   useEffect(() => {
     if (!raw) return;
@@ -245,6 +266,16 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew }: { jobId: s
           </section>
           <section className="card flex flex-col gap-3 p-5">
             <Sub>{L("الألوان")}</Sub>
+            {variants.length > 0 && <>
+              <p className="text-[12.5px] text-subtle">{L("ألوان هويتك (3 أشكال من نفس اللون)")}</p>
+              <div className="flex flex-wrap gap-2">
+                {variants.map((p) => (
+                  <button key={p.name} type="button" onClick={() => applyVariant(p.colors)} className="flex items-center gap-1.5 rounded-full border border-gold-500 bg-white py-1 pe-3 ps-1 text-[13px] font-semibold">
+                    <span className="flex overflow-hidden rounded-full">{[p.colors.bg, p.colors.accent, p.colors.ink].map((c, i) => <span key={i} className="h-6 w-4" style={{ background: c }} />)}</span>{L(p.name)}
+                  </button>
+                ))}
+              </div>
+            </>}
             <div className="flex flex-wrap gap-3">
               {colors.map((c) => (
                 <label key={c} className="flex items-center gap-2 rounded-xl border border-line px-2.5 py-1.5 text-[13px] font-semibold text-navy-900">

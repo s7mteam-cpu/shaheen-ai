@@ -11,7 +11,7 @@ type Done = PostData;
 type State = { status: "queued" | "running"; progress: number } | Done | { status: "failed"; error: string } | { status: "expired" } | null;
 
 /** «بوست / كاروسيل مبتكر»: the idea form, the waiting screen, then the pictures with «edit by words». */
-export function FreePostStart({ tool, costPerSlide, balance, hasKit, hasLogo, imageCost = 0, hasStyle = false }: { imageCost?: number; hasStyle?: boolean; tool: "free-post" | "free-carousel" | "free-ad" | "free-invite" | "free-card" | "free-deck" | "free-cv"; costPerSlide: number; balance: number; hasKit: boolean; hasLogo: boolean }) {
+export function FreePostStart({ tool, costPerSlide, balance, hasKit, hasLogo, imageCost = 0, hasStyle = false, brandColors = [] }: { brandColors?: string[]; imageCost?: number; hasStyle?: boolean; tool: "free-post" | "free-carousel" | "free-ad" | "free-invite" | "free-card" | "free-deck" | "free-cv"; costPerSlide: number; balance: number; hasKit: boolean; hasLogo: boolean }) {
   const router = useRouter();
   const jobId = useSearchParams().get("job");
   const [idea, setIdea] = useState("");
@@ -74,7 +74,7 @@ export function FreePostStart({ tool, costPerSlide, balance, hasKit, hasLogo, im
     if (state.status === "failed") return <div className="card mx-auto flex max-w-xl flex-col items-center gap-3 p-8 text-center"><p className="font-semibold text-red-800">{L(state.error)}</p><button type="button" onClick={() => router.push(`/app/tools/${tool}`)} className="btn btn-primary px-6 py-2.5">{L("جرّب من جديد")}</button></div>;
     if (state.status === "expired") return <p className="card p-6 text-center">{L("انتهت مدة حفظ هذا الملف وتم حذفه")}</p>;
     if (state.status !== "done") return null;
-    return <PostStudio key={`${jobId}:${poll}`} jobId={jobId} data={state} balance={balance}
+    return <PostStudio key={`${jobId}:${poll}`} jobId={jobId} data={state} balance={balance} brandColors={brandColors}
       onQueued={(id) => { if (id === jobId) setPoll((x) => x + 1); else { router.push(`/app/tools/${tool}?job=${id}`); router.refresh(); } }}
       onNew={() => router.push(`/app/tools/${tool}`)} />;
   }
