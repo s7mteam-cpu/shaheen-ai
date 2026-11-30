@@ -8,6 +8,7 @@ import { identityStyles } from "@/design/identityStyles";
 import { pickKindName } from "@/lib/server/pickIdentityPost";
 import { imgStylePrompt, isImgStyle, DEFAULT_IMG_STYLE } from "@/design/imgStyles";
 import { cleanColors } from "@/lib/plan";
+import { kitColors } from "@/design/brandVariants";
 import { NextResponse } from "next/server";
 import { extraPricing } from "@/lib/server/pricing";
 import { safeFetch } from "@/lib/server/safeFetch";
@@ -322,6 +323,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
         const chosen = mineSt ?? anySt ?? identityStyles(idn)[0];
         if (chosen) spec = applyStyle(spec, chosen);
       }
+      // the customer's identity colours (from هويتي) are the colours of his design from the first moment; he can still change them in the studio
+      const own = kit && !body.colors ? kitColors((kit as { colors?: string[] }).colors) : null;
+      if (own) spec = safeColors({ ...spec, colors: own });
       await admin.from("jobs").update({ progress: 60 }).eq("id", job.id);
 
       // AI pictures cost the customer one fixed price each (same as everywhere else); not enough balance → the design is made without them

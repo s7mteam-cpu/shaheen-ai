@@ -38,7 +38,7 @@ import { saveToDevice } from "@/lib/native";
 import { identityById, libraryOf } from "@/design/fieldIdentities";
 import { identityStyles } from "@/design/identityStyles";
 import { stylesFor, applyStyle, roomFor } from "@/design/styles";
-import { brandVariants } from "@/design/brandVariants";
+import { brandVariants, kitColors } from "@/design/brandVariants";
 import { RECIPES } from "@/design/recipes";
 import { FontPicker } from "./FontPicker";
 import { EL_LABELS } from "@/design/Design";
@@ -226,16 +226,7 @@ export function DesignStudio({ jobId, toolId, initial, editCost, picCost = editC
 
   function applyBrand() {
     if (!kit) return;
-    const cs = kit.colors.filter((c) => /^#[0-9a-f]{6}$/i.test(c));
-    let colors = spec.colors;
-    if (cs.length) {
-      const sat = (h: string) => { const n = parseInt(h.slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255]; return (Math.max(...c) - Math.min(...c)) / 255; };
-      const byLum = [...cs].sort((a, b) => lum(a) - lum(b));
-      const accent = [...cs].sort((a, b) => sat(b) - sat(a))[0];
-      const light = lum(spec.colors.bg) > 0.5;
-      const bg = light ? (lum(byLum[byLum.length - 1]) > 0.8 ? byLum[byLum.length - 1] : spec.colors.bg) : byLum[0];
-      colors = { ...spec.colors, bg, accent, ink: light ? (lum(byLum[0]) < 0.3 ? byLum[0] : "#14161A") : "#FFFFFF" };
-    }
+    const colors = kitColors(kit.colors) ?? spec.colors;
     setSpec({ ...spec, colors, font: kit.font || spec.font, brand: { ...spec.brand, name: kit.name || spec.brand.name, handle: kit.handle || spec.brand.handle, logo: kit.logo ?? spec.brand.logo, showLogo: true } });
   }
 
@@ -483,15 +474,15 @@ export function DesignStudio({ jobId, toolId, initial, editCost, picCost = editC
               ))}
             </div>
           </>}
-          <Sub>{L("لوحات جاهزة")}</Sub>
+          {!brandVariants(kit?.colors).length && <><Sub>{L("لوحات جاهزة")}</Sub>
           <div className="flex flex-wrap gap-2">
             {[...(designPack(spec.industry)?.palettes ?? []).map((colors, i) => ({ name: `${L("مجالك")} ${i + 1}`, colors })), ...PALETTES].map((p) => (
               <button key={L(p.name)} type="button" onClick={() => setSpec({ ...spec, colors: p.colors })} title={L(p.name)} className="flex items-center gap-1.5 rounded-full border border-line bg-white py-1 pe-3 ps-1 text-[13px]">
                 <span className="flex overflow-hidden rounded-full">{[p.colors.bg, p.colors.accent, p.colors.ink].map((c) => <span key={c} className="h-6 w-4" style={{ background: c }} />)}</span>{L(p.name)}
               </button>
             ))}
-          </div>
-          {kit && <button type="button" onClick={applyBrand} className="btn btn-outline self-start px-4 py-2 text-sm">{L("✨ طبّق هويتي (ألوان، خط، شعار)")}</button>}
+          </div></>}
+          {kit && <button type="button" onClick={applyBrand} className="btn btn-outline self-start px-4 py-2 text-sm">{L("✨ رجّع هويتي (ألوان، خط، شعار)")}</button>}
           <Sub>{L("لون كل جزء")}</Sub>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {(Object.keys(COLOR_LABELS) as (keyof DColors)[]).map((k) => (
