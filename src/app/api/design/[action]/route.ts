@@ -3,9 +3,9 @@ import { loadLike, likeText } from "@/lib/server/like";
 import { setUsageCtx } from "@/lib/server/usageCtx";
 import { designCatalog } from "@/design/recipes";
 import { applyRecipes, applyStyle } from "@/design/styles";
-import { identityById } from "@/design/fieldIdentities";
+import { identityById, identitiesOf } from "@/design/fieldIdentities";
 import { identityStyles } from "@/design/identityStyles";
-import { pickIdentityPost } from "@/lib/server/pickIdentityPost";
+import { pickKindName } from "@/lib/server/pickIdentityPost";
 import { imgStylePrompt, isImgStyle, DEFAULT_IMG_STYLE } from "@/design/imgStyles";
 import { cleanColors } from "@/lib/plan";
 import { NextResponse } from "next/server";
@@ -297,7 +297,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
       spec = applyRecipes(spec, (raw as { design?: unknown }).design);
       // the customer's field identity (from هويتي): Shaheen picks the post of that identity that fits the description and dresses the design in it
       const idn = kind === "post" || kind === "ads" || kind === "carousel" ? identityById((kit as { field_identity?: string | null } | null)?.field_identity) : undefined;
-      if (idn) { const k = await pickIdentityPost(idn, info); spec = applyStyle(spec, identityStyles(idn)[k]); }
+      // the whole library of his field (every identity): Shaheen picks the kind of post that fits the description, in his own identity's look when it has that kind, otherwise the first identity that does
+      if (idn) {
+        const all = identitiesOf(idn.field);
+        const kinds: { name: string; brief: string }[] = [];
+        for (const x of all) for (const p of x.posts) if (!kinds.some((k) => k.name === p.name)) kinds.push({ name: p.name, brief: p.brief });
+        const name = await pickKindName(kinds, info);
+        const mineSt = identityStyles(idn).find((st) => st.name === name);
+        const anySt = all.flatMap((x) => identityStyles(x)).find((st) => st.name === name);
+        const chosen = mineSt ?? anySt ?? identityStyles(idn)[0];
+        if (chosen) spec = applyStyle(spec, chosen);
+      }
       await admin.from("jobs").update({ progress: 60 }).eq("id", job.id);
 
       // AI pictures cost the customer one fixed price each (same as everywhere else); not enough balance → the design is made without them

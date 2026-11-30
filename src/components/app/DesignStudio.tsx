@@ -35,7 +35,7 @@ import { designPack, styleSuitsField } from "@/design/packs";
 import { INDUSTRIES, industryById } from "@/design/industries";
 import { industryMatches } from "@/design/industrySearch";
 import { saveToDevice } from "@/lib/native";
-import { identityById } from "@/design/fieldIdentities";
+import { identityById, identitiesOf } from "@/design/fieldIdentities";
 import { identityStyles } from "@/design/identityStyles";
 import { stylesFor, applyStyle } from "@/design/styles";
 import { FontPicker } from "./FontPicker";
@@ -635,8 +635,7 @@ export function DesignStudio({ jobId, toolId, initial, editCost, picCost = editC
 function StyleGallery({ spec, onPick, identityId }: { spec: DesignSpec; identityId?: string; onPick: (st: ReturnType<typeof stylesFor>[number]) => void }) {
   const posts = spec.kind !== "bcard" && spec.kind !== "invite";
   // «هويتك»: the posts of the identity this customer was given in his field (same look, one per kind of post)
-  const idn = posts ? identityById(identityId) : undefined;
-  const mine: ReturnType<typeof stylesFor> = idn ? identityStyles(idn) : [];
+  void identityId;
   const all = stylesFor(spec.kind);
   const [n, setN] = useState(12);
   const [group, setGroup] = useState<string>("all");
@@ -645,26 +644,12 @@ function StyleGallery({ spec, onPick, identityId }: { spec: DesignSpec; identity
   const [field, setField] = useState<string>(spec.industry && industryById(spec.industry) && spec.industry !== "other" ? spec.industry : "all");
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  const list = posts ? all.filter((x) => field === "all" || styleSuitsField(x, field)) : all.filter((x) => group === "all" || key(x) === group);
+  // the whole library of the picked field (every identity of it) comes first
+  const lib: ReturnType<typeof stylesFor> = posts && field !== "all" ? identitiesOf(field).flatMap((x) => identityStyles(x)) : [];
+  const list = posts ? [...lib, ...all.filter((x) => field === "all" || styleSuitsField(x, field))] : all.filter((x) => group === "all" || key(x) === group);
   if (all.length === 0) return null;
   return (
     <Card more title={LT(`ستايلات جاهزة (${all.length})`, `Ready styles (${all.length})`)} icon="✨">
-      {idn && (
-        <div className="flex flex-col gap-2 rounded-2xl border border-gold-500/40 bg-tint p-2.5">
-          <span className="text-[13px] font-bold text-navy-900">{L("بوستات هويتك")} · {L(idn.name)} ({mine.length})</span>
-          <div className="grid grid-cols-3 gap-2.5">
-            {mine.map((st) => {
-              const prev = { ...applyStyle(spec, st) }; prev.slides = prev.slides.slice(0, 1);
-              return (
-                <button key={st.id} type="button" onClick={() => onPick(st)} className="group flex flex-col gap-1 rounded-xl border border-line bg-white p-1.5 text-start hover:border-gold-500" title={st.name}>
-                  <div className="pointer-events-none overflow-hidden rounded-lg"><DesignView spec={prev} index={0} /></div>
-                  <span className="truncate px-1 text-[12px] font-semibold">{L(st.name)}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
       <p className="text-[13px] text-subtle">{L("اضغط أي ستايل ويتطبق على نصوصك بالضبط، ونصوصك ما تتغير. تقدر تعدّل كل شي بعدها.")}</p>
       {posts ? (
         <div className="flex flex-col gap-2">

@@ -1197,7 +1197,7 @@ function RcpVisual({ c, r, box, shape, quiet }: { c: Ctx; r: Rect; box: Rect; sh
   const st: React.CSSProperties = { position: "absolute", left: box.l, top: box.t, width: box.w, height: box.h, overflow: "hidden", ...shape };
   void 0;
   if (c.s.photo && !gone(c, "photo")) return <div data-chk="photo" style={st}><Photo img={c.s.photo} c={c} style={{ width: "100%", height: "100%" }} /></div>;
-  if (gone(c, "photo")) return null;
+  if (gone(c, "photo") || c.clear) return null; // a full AI background replaces the empty picture area and the decorations
   const m = Math.min(box.w, box.h);
   const fs = Math.max(22, Math.min(46, m * 0.075));
   return (
@@ -1449,10 +1449,10 @@ function RecipeLayout(c: Ctx) {
           <div style={{ position: "absolute", inset: 0, background: `linear-gradient(${r.po === "t" ? 180 : 0}deg, rgba(8,8,8,.78) 0%, rgba(8,8,8,.52) 45%, rgba(8,8,8,.2) 100%)` }} />
         </>
       )}
-      {r.dv === "corner" && !full && <div style={{ position: "absolute", right: 0, top: 0, width: 220 * k, height: 220 * k, background: c.accent, borderBottomLeftRadius: 220 * k, opacity: photo && photo.t === 0 && photo.l === 0 && photo.w === W ? 0 : 1 }} />}
-      {r.dv === "ring" && !full && <div style={{ position: "absolute", left: -W * 0.16, bottom: -W * 0.16, width: W * 0.52, height: W * 0.52, borderRadius: "50%", border: `${14 * k}px solid ${rgba(c.accent, 0.35)}` }} />}
-      {r.dv === "dots" && !full && <div style={{ position: "absolute", right: 40 * k, bottom: 40 * k, width: 240 * k, height: 240 * k, opacity: 0.35, backgroundImage: `radial-gradient(${c.accent} 4px, transparent 4.5px)`, backgroundSize: `${34 * k}px ${34 * k}px` }} />}
-      {r.dv === "line" && !full && <div style={{ position: "absolute", inset: 30 * k, border: `2px solid ${c.line}`, pointerEvents: "none" }} />}
+      {r.dv === "corner" && !full && !c.clear && <div style={{ position: "absolute", right: 0, top: 0, width: 220 * k, height: 220 * k, background: c.accent, borderBottomLeftRadius: 220 * k, opacity: photo && photo.t === 0 && photo.l === 0 && photo.w === W ? 0 : 1 }} />}
+      {r.dv === "ring" && !full && !c.clear && <div style={{ position: "absolute", left: -W * 0.16, bottom: -W * 0.16, width: W * 0.52, height: W * 0.52, borderRadius: "50%", border: `${14 * k}px solid ${rgba(c.accent, 0.35)}` }} />}
+      {r.dv === "dots" && !full && !c.clear && <div style={{ position: "absolute", right: 40 * k, bottom: 40 * k, width: 240 * k, height: 240 * k, opacity: 0.35, backgroundImage: `radial-gradient(${c.accent} 4px, transparent 4.5px)`, backgroundSize: `${34 * k}px ${34 * k}px` }} />}
+      {r.dv === "line" && !full && !c.clear && <div style={{ position: "absolute", inset: 30 * k, border: `2px solid ${c.line}`, pointerEvents: "none" }} />}
       {photo && !full && <RcpVisual c={c} r={txt} box={photo} shape={shape} />}
       {head ? (
         <>
