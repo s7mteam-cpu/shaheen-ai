@@ -298,6 +298,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
       if (kind === "post" && !raw.slides.length) throw new Error("no slides");
       const brand = { name: (raw.brand as { name?: string })?.name || kit?.business_name || undefined, handle: kit?.handle || kit?.instagram || (raw.brand as { handle?: string })?.handle || undefined, logo: kit?.logo_url ? { path: kit.logo_url, bucket: "uploads" as const, url: "" } : null, showLogo: true };
       let spec = safeColors(normaliseDesign({ ...raw, ...(cleanColors(body.colors) ? { colors: cleanColors(body.colors) as NonNullable<ReturnType<typeof cleanColors>> } : {}), brand, aspect, deco: raw.deco ?? dpick?.pick.deco, frame: ((raw as { frame?: string }).frame ?? dpick?.pick.frame) as DesignSpec["frame"], industry: ind?.id }, { kind, aspect }));
+      // the reviewer: before anything is shown, repeated facts are removed (a name that is both kicker and presenter, a price that is also the big number, a body that repeats the title)
+      spec = { ...spec, slides: spec.slides.map((sl) => {
+        const norm = (t?: string) => String(t ?? "").replace(/<[^>]*>/g, "").replace(/(^|\s)(أ\.|د\.|م\.|الأستاذة|الأستاذ|الدكتورة|الدكتور)\s?/g, " ").replace(/\s+/g, "").trim();
+        const o = { ...sl };
+        if (o.person?.name && o.kicker && (norm(o.kicker).includes(norm(o.person.name)) || norm(o.person.name).includes(norm(o.kicker)))) o.kicker = undefined;
+        if (o.price?.value && o.stat?.value && norm(String(o.price.value)) === norm(String(o.stat.value))) o.stat = undefined;
+        if (o.body && norm(o.body) === norm(o.title)) o.body = undefined;
+        if (o.items && o.items.length > 4) o.items = o.items.slice(0, 4);
+        return o;
+      }) };
       spec = applyRecipes(spec, (raw as { design?: unknown }).design);
       // the customer's field identity (from هويتي): Shaheen picks the post of that identity that fits the description and dresses the design in it
       const idn = kind === "post" || kind === "ads" || kind === "carousel" ? identityById((kit as { field_identity?: string | null } | null)?.field_identity) : undefined;

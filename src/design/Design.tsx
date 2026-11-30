@@ -1425,7 +1425,7 @@ function RecipeLayout(c: Ctx) {
           <div><div style={{ fontSize: 32 * ck.k, fontWeight: 800, color: ck.ink }}>{s.person.name}</div>{s.person.role && <div style={{ fontSize: 24 * ck.k, fontWeight: 600, color: ck.muted }}>{s.person.role}</div>}</div>
         </div>
       )}
-      {s.price && <Price c={ck} />}
+      {s.price && !barBottom && <Price c={ck} />}
       {s.cta && !barBottom && (r.ct === "arrow"
         ? <div {...da("cta")} style={{ display: "flex", alignItems: "center", gap: 14 * ck.k, fontSize: 38 * ck.k, fontWeight: 800, color: ck.accent, borderBottom: `4px solid ${ck.accent}`, paddingBottom: 6, ...eo(ck, "cta") }}>{rich(s.cta)}<ArrowLeft size={40 * ck.k} /></div>
         : <Cta c={ck} />)}
