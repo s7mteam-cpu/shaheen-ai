@@ -263,7 +263,7 @@ export function MontageTimeline({ spec, setSpec, player, tracks = [], sel, setSe
         </div>
       )}
       {open && <div ref={scroller} dir="ltr" className="min-h-0 flex-1 overflow-auto py-1">
-        <div dir="rtl" className="relative select-none" style={{ width: W }} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        <div dir="rtl" className="relative select-none" style={{ width: W, marginLeft: "auto" }} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           {/* ruler */}
           <div ref={rulerEl} className="relative h-5 cursor-pointer border-b border-line/60" style={{ marginRight: G, touchAction: "none" }} {...scrubHandlers}>
             {ticks.map((t) => <span key={t} className="absolute top-0 border-r border-line pr-1 text-[10px] text-subtle" style={{ right: x(t) }}>{fmt(t)}</span>)}
