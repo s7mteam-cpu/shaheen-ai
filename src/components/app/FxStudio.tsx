@@ -178,7 +178,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
     <EditorFrame fill dark bare title={L("استوديو المونتاج المبتكر — شاهين")} actions={
       <div className="flex items-center gap-2">
         <Link href={`/app/tools/free-montage?job=${jobId}`} className="btn btn-outline px-3 py-2 text-[13px]">{L("رجوع")}</Link>
-        <button type="button" disabled={!canExport} onClick={exportNow} className="btn btn-gold px-5 py-2 text-[14px] shadow-lg">{busy ? L("لحظات…") : `🎬 ${L("صدّر الفيديو")}${hasAsk ? ` (${data.editCost} ${L("ريشة")})` : ` (${L("مجاناً")})`}`}</button>
+        <button type="button" disabled={!canExport} title={canExport ? undefined : L("غيّر شي أول (نص، لون، عنصر…) وبعدها يتفعل")} onClick={exportNow} className="btn btn-gold px-5 py-2 text-[14px] shadow-lg">{busy ? L("لحظات…") : `🎬 ${L("صدّر الفيديو")}${hasAsk ? ` (${data.editCost} ${L("ريشة")})` : ` (${L("مجاناً")})`}`}</button>
       </div>}>
     <div className="flex min-h-0 flex-1 flex-col">
     <div className="grid grid-cols-1 lg:min-h-0 lg:flex-1 lg:grid-cols-[74px_250px_minmax(0,1fr)_260px]">
@@ -201,6 +201,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
           <span className="w-[86px] text-end text-[12px] tabular-nums text-[var(--st-muted)]">{mmss(t)} / {mmss(seconds)}</span>
         </div>
         <p className="text-[11px] text-[var(--st-muted)]">{L("المعاينة تقريبية؛ الفيديو المصدَّر هو المرجع. التعديل على المقطع الظاهر الآن.")}</p>
+        {!canExport && !busy && <p className="rounded-lg bg-[var(--st-on-bg)] px-3 py-1.5 text-center text-[12px] font-bold text-[var(--st-gold)]">{hasAsk && balance < data.editCost ? L("رصيدك ما يكفي لطلب الذكاء.") : L("زر التصدير يتفعل بعد ما تغيّر شي: نص، لون، عنصر أو كلمة بالترجمة.")}</p>}
       </div>
 
       <div className="order-3 flex min-w-0 flex-col gap-2.5 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 text-[var(--st-text)] lg:order-2 lg:min-h-0 lg:overflow-y-auto lg:border-l">
