@@ -180,7 +180,8 @@ async function montage(jobId: string, tool: ToolRow, content: Content, toolId = 
   if (data && data.status !== "draft" && toolId !== "video-editing") return <p className="card p-6 text-center">{L("هذا الفيديو انرسل للتصدير، تلقاه في")} <Link href="/app/works" className="font-semibold text-navy-700 underline">{L("أعمالي")}</Link>.</p>;
   // a failed export keeps the whole project: the customer comes back to the same editor and tries again (the credits were already returned)
   if (!data || (data.status !== "draft" && data.status !== "failed") || !spec) return null;
-  const failedReason = data.status === "failed" ? String((data as { error?: string | null }).error ?? "").slice(0, 200) || "unknown" : "";
+  // the technical reason stays in the admin panel (لوحة الإدارة ← الأعمال); the customer only gets a short Arabic note
+  const failedReason = data.status === "failed" ? "1" : "";
   // animated lessons have no source footage
   const { data: signed } = spec.srcPath ? await createAdminClient().storage.from("uploads").createSignedUrl(spec.srcPath, 60 * 60 * 6) : { data: { signedUrl: "" } };
   if (spec.srcPath && !signed?.signedUrl) return <p className="card p-6 text-center">{L("ما لقينا الفيديو الأصلي. ارفعه مرة ثانية.")}</p>;

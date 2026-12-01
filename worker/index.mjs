@@ -570,6 +570,13 @@ async function render(job, compositionId, props, lowMem = false) {
     console.log("rendered", compositionId, job.id, lowMem ? "(low memory)" : "");
   } catch (e) {
     const msg = String(e?.message ?? e);
+    // A sound file the renderer could not download must not kill the whole video: render again without the music (the technical reason stays in the admin log).
+    if (props?.music && /Error while downloading/i.test(msg) && /\.(mp3|m4a|wav|aac|ogg|opus|webm)/i.test(msg)) {
+      console.log("music could not be downloaded, rendering without it", job.id, msg.slice(0, 200));
+      await db.from("jobs").update({ error: `music skipped: ${msg}`.slice(0, 500) }).eq("id", job.id);
+      await rm(dir, { recursive: true, force: true });
+      return render(job, compositionId, { ...props, music: null }, lowMem);
+    }
     // Out of memory: try once more, slower but lean, before giving up and refunding.
     if (!lowMem && /SIGKILL|out of memory|ENOMEM/i.test(msg)) {
       console.log("render ran out of memory, retrying lean", job.id);

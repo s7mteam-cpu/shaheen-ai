@@ -57,7 +57,7 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
   const [busy, setBusy] = useState<string | null>(null);
   const [drawText, setDrawText] = useState("");
   const [drawStyle, setDrawStyle] = useState<string>("");
-  const [error, setError] = useState<string | null>(failedReason ? `${L("فشل التصدير السابق، وتم إرجاع الريش. مشروعك محفوظ كامل، اضغط تصدير من جديد.")} (${failedReason})` : null);
+  const [error, setError] = useState<string | null>(failedReason ? L("ما اكتمل التصدير السابق، ورجّعنا لك الريش. مشروعك محفوظ كامل، اضغط تصدير من جديد. وإذا تكرر الفشل راسلنا وبنراجعه.") : null);
   const [instruction, setInstruction] = useState("");
   const [sent, setSent] = useState(false);
   const [perScene, setPerScene] = useState(false);
@@ -134,7 +134,7 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
       const d = await r.json();
       if (!r.ok) throw new Error(d.error ?? L("صار خطأ، حاول مرة ثانية."));
       return d as T;
-    } catch (e) { setError((e as Error).message); return null; } finally { setBusy(null); }
+    } catch (e) { const m = (e as Error).message ?? ""; setError(/[\u0600-\u06FF]/.test(m) ? m : L("صار خطأ، حاول مرة ثانية.")); return null; } finally { setBusy(null); }
   }
 
   /** Adds a title at the moment the player is paused on. */

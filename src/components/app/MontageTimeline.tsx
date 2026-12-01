@@ -95,14 +95,39 @@ export function MontageTimeline({ spec, setSpec, player, tracks = [], sel, setSe
   const W = Math.max(320, Math.round(total * zoom)) + G;
   const x = (s: number) => s * zoom;
 
-  // playhead follows the player
+  // The red playhead is moved straight on the screen (no React re-draw per frame), so it stays smooth even while the video is heavy.
+  const headRef = useRef(0);
+  const lineEl = useRef<HTMLDivElement>(null);
+  const rulerEl = useRef<HTMLDivElement>(null);
+  const scrub = useRef<{ raf: number; sec: number } | null>(null);
+  const zoomRef = useRef(zoom); zoomRef.current = zoom;
   useEffect(() => {
-    let raf = 0;
-    let last = -1;
-    const tick = () => { const f = player.current?.getCurrentFrame?.() ?? 0; if (f !== last) { last = f; setHead(f / MFPS); } raf = requestAnimationFrame(tick); }; // re-draw only when the frame really changed (no lag on play / pause)
+    let raf = 0; let shown = -99;
+    const tick = () => {
+      const f = player.current?.getCurrentFrame?.() ?? 0;
+      if (!scrub.current) headRef.current = f / MFPS;
+      if (lineEl.current) lineEl.current.style.right = `${headRef.current * zoomRef.current + G - 7}px`;
+      const fr = headRef.current * MFPS;
+      if (Math.abs(fr - shown) >= 5) { shown = fr; setHead(headRef.current); } // the time text updates a few times a second
+      raf = requestAnimationFrame(tick);
+    };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [player]);
+  /** drag on the ruler or on the red line: the line follows the finger at once, the video catches up on every screen refresh */
+  const scrubTo = (clientX: number) => {
+    const r = rulerEl.current?.getBoundingClientRect(); if (!r || !scrub.current) return;
+    const sec = clamp((r.right - clientX) / zoomRef.current, 0, total);
+    headRef.current = sec; scrub.current.sec = sec;
+    if (lineEl.current) lineEl.current.style.right = `${sec * zoomRef.current + G - 7}px`;
+    if (!scrub.current.raf) scrub.current.raf = requestAnimationFrame(() => { if (scrub.current) { scrub.current.raf = 0; player.current?.seekTo(Math.round(scrub.current.sec * MFPS)); } });
+  };
+  const scrubHandlers = {
+    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); e.stopPropagation(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); player.current?.pause(); scrub.current = { raf: 0, sec: 0 }; scrubTo(e.clientX); },
+    onPointerMove: (e: React.PointerEvent) => { if (scrub.current) scrubTo(e.clientX); },
+    onPointerUp: () => { if (scrub.current?.raf) cancelAnimationFrame(scrub.current.raf); if (scrub.current) player.current?.seekTo(Math.round(scrub.current.sec * MFPS)); scrub.current = null; },
+    onPointerCancel: () => { scrub.current = null; },
+  };
 
   const seek = (sec: number) => { player.current?.seekTo(Math.round(clamp(sec, 0, total) * MFPS)); };
   const lists = useMemo(() => Object.fromEntries(TRACKS.map((t) => [t.key, ((spec as unknown as Record<string, Item[] | undefined>)[t.key] ?? []) as Item[]])) as Record<Key, Item[]>, [spec]);
@@ -118,7 +143,7 @@ export function MontageTimeline({ spec, setSpec, player, tracks = [], sel, setSe
   const locked = !!spec.vo?.on; // the voice-over is timed to the cuts, so the cuts stay put while it is on
   const srcMax = Math.max(0, ...spec.segments.map((g) => g.e), ...spec.words.map((w) => w.e));
   const splitHere = () => {
-    const v = head - intro; if (locked) return;
+    const v = headRef.current - intro; if (locked) return;
     let off = 0;
     for (let i = 0; i < spec.segments.length; i++) {
       const g = spec.segments[i]; const L = g.e - g.s;
@@ -238,7 +263,7 @@ export function MontageTimeline({ spec, setSpec, player, tracks = [], sel, setSe
       {open && <div className="min-h-0 flex-1 overflow-auto py-1">
         <div className="relative select-none" style={{ width: W }} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           {/* ruler */}
-          <div className="relative h-5 cursor-pointer border-b border-line/60" style={{ marginRight: G }} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); seek((r.right - e.clientX) / zoom); }}>
+          <div ref={rulerEl} className="relative h-5 cursor-pointer border-b border-line/60" style={{ marginRight: G, touchAction: "none" }} {...scrubHandlers}>
             {ticks.map((t) => <span key={t} className="absolute top-0 border-r border-line pr-1 text-[10px] text-subtle" style={{ right: x(t) }}>{fmt(t)}</span>)}
           </div>
           {/* video, voice, music */}
@@ -303,8 +328,8 @@ export function MontageTimeline({ spec, setSpec, player, tracks = [], sel, setSe
             );
           })}
           {rows.length === 0 && <p className="py-3 text-center text-[12px] text-subtle">{L("لسا ما فيه عناوين أو رسوم. أضفها من اللوحات تحت وتظهر هنا.")}</p>}
-          {/* playhead */}
-          <div className="pointer-events-none absolute top-0 bottom-0 w-px bg-red-500" style={{ right: x(head) + G }}><span className="absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-red-500" /></div>
+          {/* playhead: grab the red line anywhere to scrub */}
+          <div ref={lineEl} {...scrubHandlers} className="absolute bottom-0 top-0 z-10 flex w-[15px] cursor-ew-resize justify-center" style={{ right: headRef.current * zoom + G - 7, touchAction: "none" }}><span className="pointer-events-none h-full w-px bg-red-500" /><span className="pointer-events-none absolute -top-0.5 h-2.5 w-2.5 rounded-full bg-red-500" /></div>
         </div>
       </div>}
     </div>
