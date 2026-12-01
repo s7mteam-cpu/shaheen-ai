@@ -126,7 +126,7 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
   }
 
   return (
-    <EditorFrame fill title={L("استوديو الموشن")}>
+    <EditorFrame fill dark title={L("استوديو الموشن")}>
     {cropFile && <LogoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadLogo(f); }} />}
     <div className="flex min-h-0 flex-1 flex-col gap-2">
     <div className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_420px]">

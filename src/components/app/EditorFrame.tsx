@@ -9,7 +9,7 @@ import { L } from "@/lib/i18n/ui";
  * dark = the studio look: close, the studio name and the main action sit INSIDE the site header (next to the logo, balance, day/night and notifications), so there is one bar, not two.
  * Without that header (demo pages) the editor draws its own slim bar. fill = the children fill the height; otherwise the body scrolls.
  */
-export function EditorFrame({ title, children, fill = false, dark = false, actions }: { title: string; children: React.ReactNode; fill?: boolean; dark?: boolean; actions?: React.ReactNode }) {
+export function EditorFrame({ title, children, fill = false, dark = false, bare = false, actions }: { title: string; children: React.ReactNode; fill?: boolean; dark?: boolean; bare?: boolean; actions?: React.ReactNode }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [top, setTop] = useState(0);
   useEffect(() => {
@@ -28,7 +28,7 @@ export function EditorFrame({ title, children, fill = false, dark = false, actio
   const inHeader = dark && !!slot;
   const closeCls = "shrink-0 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-white/10";
   return (
-    <div className={`fixed inset-x-0 bottom-0 ${inHeader ? "z-[25]" : "z-[60]"} flex flex-col ${dark ? "studio bg-[var(--st-bg)]" : "bg-[#f3f4f7]"}`} style={{ top: inHeader ? top : 0 }}>
+    <div className={`fixed inset-x-0 bottom-0 ${inHeader ? "z-[25]" : "z-[60]"} flex flex-col ${dark ? `studio ${bare ? "studio-compact" : ""} bg-[var(--st-bg)]` : "bg-[#f3f4f7]"}`} style={{ top: inHeader ? top : 0 }}>
       {inHeader && slot && createPortal(
         <>
           <Link href="/app/works" className={closeCls}>✕ {L("إغلاق")}</Link>
@@ -44,7 +44,7 @@ export function EditorFrame({ title, children, fill = false, dark = false, actio
           {actions && <div className="shrink-0">{actions}</div>}
         </div>
       )}
-      <div className={fill ? `flex min-h-0 flex-1 flex-col ${dark ? "" : "p-3"}` : `min-h-0 flex-1 overflow-auto ${dark ? "" : "p-3"}`}>{children}</div>
+      <div className={fill ? `flex min-h-0 flex-1 flex-col ${bare ? "" : "p-3"}` : `min-h-0 flex-1 overflow-auto ${bare ? "" : "p-3"}`}>{children}</div>
     </div>
   );
 }

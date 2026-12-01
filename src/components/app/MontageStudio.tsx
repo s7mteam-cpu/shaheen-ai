@@ -296,7 +296,7 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
   return (
     <>
     {cropFile && <LogoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); addLogo(f); }} />}
-    <EditorFrame fill dark title={L("استوديو المونتاج — شاهين")} actions={
+    <EditorFrame fill dark bare title={L("استوديو المونتاج — شاهين")} actions={
       <button type="button" disabled={!!busy} className="btn btn-gold px-5 py-2 text-[14px] shadow-lg"
         onClick={async () => { const d = await call<{ ok: true }>("export", { spec: { ...spec, src: "" } }); if (d) { try { localStorage.removeItem(key); } catch {} setSent(true); } }}>
         {busy === "export" ? L("جاري الإرسال…") : L("⬇️ تصدير الفيديو (MP4)")}

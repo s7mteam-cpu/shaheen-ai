@@ -96,6 +96,8 @@ export function MontageTimeline({ spec, setSpec, player, tracks = [], sel, setSe
   const x = (s: number) => s * zoom;
 
   // The red playhead is moved straight on the screen (no React re-draw per frame), so it stays smooth even while the video is heavy.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => { const el = scroller.current; if (el) el.scrollLeft = el.scrollWidth; }, [open]); // the scroll bar sits on the right; the timeline starts at its right end
   const headRef = useRef(0);
   const lineEl = useRef<HTMLDivElement>(null);
   const rulerEl = useRef<HTMLDivElement>(null);
@@ -260,8 +262,8 @@ export function MontageTimeline({ spec, setSpec, player, tracks = [], sel, setSe
           {err && <p role="alert" className="px-3 text-red-700">{err}</p>}
         </div>
       )}
-      {open && <div className="min-h-0 flex-1 overflow-auto py-1">
-        <div className="relative select-none" style={{ width: W }} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      {open && <div ref={scroller} dir="ltr" className="min-h-0 flex-1 overflow-auto py-1">
+        <div dir="rtl" className="relative select-none" style={{ width: W }} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           {/* ruler */}
           <div ref={rulerEl} className="relative h-5 cursor-pointer border-b border-line/60" style={{ marginRight: G, touchAction: "none" }} {...scrubHandlers}>
             {ticks.map((t) => <span key={t} className="absolute top-0 border-r border-line pr-1 text-[10px] text-subtle" style={{ right: x(t) }}>{fmt(t)}</span>)}

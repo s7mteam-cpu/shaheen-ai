@@ -174,7 +174,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const canExport = (dirty || hasAsk) && !busy && (!hasAsk || balance >= data.editCost);
 
   return (
-    <EditorFrame fill title={L("استوديو المونتاج المبتكر")}><div className="flex min-h-0 flex-1 flex-col gap-2">
+    <EditorFrame fill dark title={L("استوديو المونتاج المبتكر")}><div className="flex min-h-0 flex-1 flex-col gap-2">
     <div className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_420px]">
       <div className="flex min-h-0 min-w-0 flex-col gap-2">
 <div className="flex min-h-0 items-center justify-center" style={{ flex: "1 1 0", containerType: "size" }}>

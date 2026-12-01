@@ -129,8 +129,10 @@ html[dir="ltr"] svg[data-icon="arrow"] { transform: scaleX(-1); }
 /* ───────────── Editor studios: follow the site theme (light by day, dark at night) ───────────── */
 .studio { --st-bg: #F3F4F7; --st-head: #FFFFFF; --st-rail: #FFFFFF; --st-panel: #FFFFFF; --st-card: #F5F7FA; --st-tl: #FFFFFF; --st-line: #E1E7EF; --st-gold: #8A6A2A; --st-text: #0A1E36; --st-muted: #5A6679; --st-on-b: rgba(201,164,92,.55); --st-on-bg: rgba(201,164,92,.16); --st-stage: radial-gradient(circle at center, #F8FAFD 0%, #DCE4EF 100%); }
 html.dark .studio { --st-bg: #070E18; --st-head: #0A1E36; --st-rail: #0A1E36; --st-panel: #0D192B; --st-card: #12223A; --st-tl: #091322; --st-line: rgba(201,164,92,.22); --st-gold: #E5C787; --st-text: #F8FAFC; --st-muted: #94A3B8; --st-on-b: rgba(201,164,92,.4); --st-on-bg: rgba(201,164,92,.14); --st-stage: radial-gradient(circle at center, #0E1D33 0%, #060C15 100%); }
-.studio section.card { padding: .75rem; gap: .75rem; border-radius: .9rem; background: var(--st-card); }
-.studio section.card > button, .studio section.card > h2 { font-size: 13px; font-weight: 800; color: var(--st-text); }
-.studio .field { font-size: 12px; padding: 8px 10px; border-radius: 10px; }
-.studio .chip { font-size: 12px; padding: .4rem .8rem; }
-.studio section.card label span { font-size: 12px; }
+.studio.studio-compact section.card { padding: .75rem; gap: .75rem; border-radius: .9rem; background: var(--st-card); }
+.studio.studio-compact section.card > button, .studio.studio-compact section.card > h2 { font-size: 13px; font-weight: 800; color: var(--st-text); }
+.studio.studio-compact .field { font-size: 12px; padding: 8px 10px; border-radius: 10px; }
+.studio.studio-compact .chip { font-size: 12px; padding: .4rem .8rem; }
+.studio.studio-compact section.card label span { font-size: 12px; }
+/* the floating «كلّم شاهين» button would sit on top of the editor's timeline */
+body:has(.studio) .shc-launch { display: none; }
