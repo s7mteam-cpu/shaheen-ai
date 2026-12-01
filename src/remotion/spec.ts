@@ -3,13 +3,15 @@ import { FONT_LIBRARY } from "../lib/fonts";
 export const ICONS = ["check", "x", "leaf", "bread", "bowl", "heart", "star", "bolt", "clock", "phone", "chat", "gift", "cart", "tag", "chart", "shield", "sparkle", "pin", "users", "drop", "book", "bulb", "video", "camera", "mic", "money", "rocket", "target", "brain", "scissors", "play", "question", "trophy", "calendar", "laptop", "grad", "eye", "lock", "whatsapp", "instagram", "mail", "web"] as const;
 export type IconName = (typeof ICONS)[number];
 
-export type Scene =
+/** w = how long this scene stays relative to the others (the customer drags its edge in the timeline); empty = the usual length for its kind */
+export type Scene = (
   | { type: "intro"; icon?: IconName; kicker?: string; title: string; subtitle?: string }
   | { type: "statement"; text: string }
   | { type: "myth"; myth: string; fact: string }
   | { type: "points"; title: string; items: { icon: IconName; label: string }[] }
   | { type: "stat"; value: number; suffix?: string; label: string }
-  | { type: "cta"; title: string; subtitle?: string; button?: string };
+  | { type: "cta"; title: string; subtitle?: string; button?: string }
+) & { w?: number };
 
 export type Colors = { bg: string; bg2: string; text: string; accent: string; accent2: string };
 export type Aspect = "9:16" | "1:1" | "16:9" | "4:5";
@@ -57,14 +59,15 @@ export function dimensions(a: Aspect) {
 }
 
 const weight: Record<Scene["type"], number> = { intro: 1, statement: 1, myth: 1.5, points: 1.4, stat: 1, cta: 1 };
+export const sceneWeight = (s: Scene) => (typeof s.w === "number" && s.w > 0 ? Math.min(6, Math.max(0.4, s.w)) : weight[s.type]);
 
 /** Frame ranges for each scene, filling the chosen length exactly. */
 export function timeline(spec: MotionSpec) {
   const total = Math.round(spec.seconds * FPS);
-  const sum = spec.scenes.reduce((s, x) => s + weight[x.type], 0) || 1;
+  const sum = spec.scenes.reduce((s, x) => s + sceneWeight(x), 0) || 1;
   let from = 0;
   return spec.scenes.map((scene, i) => {
-    const len = i === spec.scenes.length - 1 ? total - from : Math.round((weight[scene.type] / sum) * total);
+    const len = i === spec.scenes.length - 1 ? total - from : Math.round((sceneWeight(scene) / sum) * total);
     const r = { scene, from, len };
     from += len;
     return r;
@@ -123,14 +126,15 @@ export function normalise(raw: Partial<MotionSpec>, base: Pick<MotionSpec, "aspe
   const c = (raw.colors ?? {}) as Partial<Colors>;
   const icon = (v: unknown): IconName => (ICONS as readonly string[]).includes(String(v)) ? (v as IconName) : "sparkle";
   const scenes = (Array.isArray(raw.scenes) ? raw.scenes : []).slice(0, 8).flatMap((s): Scene[] => {
+    const w = typeof s?.w === "number" && s.w > 0 ? { w: Math.min(6, Math.max(0.4, Math.round(s.w * 100) / 100)) } : {};
     const t = (v: unknown, max = 90) => String(v ?? "").slice(0, max);
     switch (s?.type) {
-      case "intro": return [{ type: "intro", icon: icon(s.icon), kicker: s.kicker ? t(s.kicker, 40) : undefined, title: t(s.title), subtitle: s.subtitle ? t(s.subtitle) : undefined }];
-      case "statement": return [{ type: "statement", text: t(s.text, 120) }];
-      case "myth": return [{ type: "myth", myth: t(s.myth), fact: t(s.fact, 110) }];
-      case "points": return [{ type: "points", title: t(s.title), items: (s.items ?? []).slice(0, 4).map((x) => ({ icon: icon(x.icon), label: t(x.label, 24) })) }];
-      case "stat": return [{ type: "stat", value: Math.max(0, Math.round(Number(s.value) || 0)), suffix: s.suffix ? t(s.suffix, 6) : undefined, label: t(s.label) }];
-      case "cta": return [{ type: "cta", title: t(s.title), subtitle: s.subtitle ? t(s.subtitle, 50) : undefined, button: s.button ? t(s.button, 24) : undefined }];
+      case "intro": return [{ type: "intro", icon: icon(s.icon), kicker: s.kicker ? t(s.kicker, 40) : undefined, title: t(s.title), subtitle: s.subtitle ? t(s.subtitle) : undefined , ...w }];
+      case "statement": return [{ type: "statement", text: t(s.text, 120) , ...w }];
+      case "myth": return [{ type: "myth", myth: t(s.myth), fact: t(s.fact, 110) , ...w }];
+      case "points": return [{ type: "points", title: t(s.title), items: (s.items ?? []).slice(0, 4).map((x) => ({ icon: icon(x.icon), label: t(x.label, 24) })) , ...w }];
+      case "stat": return [{ type: "stat", value: Math.max(0, Math.round(Number(s.value) || 0)), suffix: s.suffix ? t(s.suffix, 6) : undefined, label: t(s.label) , ...w }];
+      case "cta": return [{ type: "cta", title: t(s.title), subtitle: s.subtitle ? t(s.subtitle, 50) : undefined, button: s.button ? t(s.button, 24) : undefined , ...w }];
       default: return [];
     }
   });

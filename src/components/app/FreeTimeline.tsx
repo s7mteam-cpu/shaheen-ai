@@ -18,7 +18,8 @@ function useDrag(pps: number, onMove: (dSec: number) => void, onEnd?: () => void
  * The studio timeline: ruler + video (with start/end handles) + voice + music + the customer's own sound (drag to move).
  * Always drawn left-to-right like every video editor.
  */
-export function FreeTimeline({ total, playhead, trim, onTrim, voice, music, own, onOwnMove, onSeek, disabled, compact }: {
+export function FreeTimeline({ total, playhead, trim, onTrim, voice, music, own, onOwnMove, onSeek, disabled, compact, beats }: {
+  beats?: { text: string; start: number; end: number }[];
   total: number; playhead: number; trim: Trim; onTrim: (t: Trim) => void;
   voice: { at: number; dur: number } | null; music: boolean; own: { at: number; len: number; name: string } | null;
   onOwnMove: (at: number) => void; onSeek: (sec: number) => void; disabled?: boolean; compact?: boolean;
@@ -56,6 +57,7 @@ export function FreeTimeline({ total, playhead, trim, onTrim, voice, music, own,
             <div {...(disabled ? {} : dStart)} className={`absolute top-0 h-8 w-3 cursor-ew-resize rounded-sm bg-gold-600 ${disabled ? "opacity-40" : ""}`} style={{ left: x(trim.start) - 6, touchAction: "none" }} aria-label={L("بداية المقطع")} />
             <div {...(disabled ? {} : dEnd)} className={`absolute top-0 h-8 w-3 cursor-ew-resize rounded-sm bg-gold-600 ${disabled ? "opacity-40" : ""}`} style={{ left: x(trim.end) - 6, touchAction: "none" }} aria-label={L("نهاية المقطع")} />
           </div>
+          {beats && beats.length > 0 && <div className={row} title={L("المشاهد")}>{beats.map((b, i) => <div key={i} onClick={() => onSeek(b.start)} className={`${bar} cursor-pointer border border-white/70 bg-amber-200 text-amber-950`} style={{ left: x(b.start), width: Math.max(14, x(b.end - b.start)) }} title={b.text}>{i + 1}. {b.text}</div>)}</div>}
           {voice && <div className={row}><div className={`${bar} bg-emerald-200 text-emerald-900`} style={{ left: x(voice.at), width: x(voice.dur) }}>{L("🎙️ التعليق")}</div></div>}
           {music && <div className={row}><div className={`${bar} bg-sky-200 text-sky-900`} style={{ left: 0, width: x(total) }}>{L("🎵 الموسيقى")}</div></div>}
           {own && <div className={row}><div {...(disabled ? {} : dOwn)} className={`${bar} cursor-grab bg-violet-200 text-violet-900`} style={{ left: x(own.at), width: Math.max(30, x(own.len)), touchAction: "none" }}>{"🎧 "}{own.name}</div></div>}

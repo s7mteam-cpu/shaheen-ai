@@ -212,7 +212,7 @@ export function FreeStudio({ jobId, data, busy, kitLogo, editCost, balance, onRe
         {data.voiceUrl && <audio ref={voice} src={data.voiceUrl} preload="auto" />}
         {data.musicUrl && <audio ref={music} src={data.musicUrl} preload="auto" loop />}
         {own?.url && <audio ref={ownRef} src={own.url} preload="auto" />}
-        <FreeTimeline total={data.cseconds} playhead={frame / 30} trim={trim} onTrim={setTrim} disabled={!!busy}
+        <FreeTimeline beats={data.beats} total={data.cseconds} playhead={frame / 30} trim={trim} onTrim={setTrim} disabled={!!busy}
           voice={data.voiceUrl ? { at: OFFSET, dur: Math.max(1, data.cseconds - OFFSET - 1.2) } : null} music={!!data.musicUrl && musicOn}
           own={own ? { at: own.at ?? 0, len: (own.end ?? own.dur ?? 3) - (own.start ?? 0), name: own.name } : null}
           onOwnMove={(at) => setOwn((p) => (p ? { ...p, at: +at.toFixed(2) } : p))} onSeek={(sec) => seek(Math.round(sec * 30))} />

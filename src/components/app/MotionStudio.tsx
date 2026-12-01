@@ -21,6 +21,7 @@ import { ElBar, ElPicker, type Picked } from "@/components/app/ElPicker";
 import { LogoCropper } from "@/components/app/LogoCropper";
 import { uploadImage } from "@/components/app/DesignStart";
 import { FontPicker } from "./FontPicker";
+import { SceneTimeline } from "@/components/app/SceneTimeline";
 import { COLOR_LABELS, FPS, dimensions, narration, setText, textFields, type Colors, type MotionSpec } from "@/remotion/spec";
 
 type Track = { name: string; mood?: string; url: string };
@@ -70,6 +71,7 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
   const { width, height } = dimensions(spec.aspect);
   const fields = useMemo(() => textFields(spec), [spec]);
   const player = useRef<PlayerRef>(null);
+  const [sel, setSel] = useState<number | null>(null);
   const [pick, setPick] = useState(false);
   const [picked, setPicked] = useState<Picked>(null);
   const setEls = (els: MotionSpec["els"]) => setSpec((p) => ({ ...p, els }));
@@ -127,7 +129,7 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
     {cropFile && <LogoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadLogo(f); }} />}
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,520px)_minmax(0,1fr)] lg:items-start">
       {/* Live preview */}
-      <div className="flex flex-col gap-3 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pb-4 [&>*]:shrink-0">
+      <div className="flex flex-col gap-3 lg:sticky lg:top-24 lg:max-h-[calc(100vh-24rem)] lg:overflow-y-auto lg:pb-4 [&>*]:shrink-0">
         <div className="flex items-center justify-between">
           <h2 className="text-[17px] font-bold text-navy-900">{L("معاينة مباشرة")}</h2>
           <span className="rounded-full bg-tint px-3 py-1 text-[13px] text-subtle">{spec.seconds} {L("ثانية")}</span>
@@ -251,11 +253,17 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
 
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-800">{L(error)}</p>}
 
-        <button type="button" disabled={!!busy} className="btn btn-gold sticky bottom-3 z-30 w-full py-4 text-[17px] shadow-lg"
+      </div>
+    </div>
+    <div className="sticky bottom-0 z-40 mt-4 flex flex-col gap-2 bg-gradient-to-t from-white via-white/95 to-transparent pb-2 pt-3">
+      <label className="flex items-center gap-3 rounded-xl border border-line bg-white px-3 py-2 text-[13px] text-subtle">{L("مدة الفيديو")}
+        <input type="range" min={10} max={90} step={1} value={spec.seconds} onChange={(e) => setSpec({ ...spec, seconds: Number(e.target.value) })} className="flex-1 accent-navy-700" aria-label={L("مدة الفيديو")} />
+        <span className="w-12 text-end tabular-nums text-navy-900">{spec.seconds} {L("ث")}</span></label>
+      <SceneTimeline spec={spec} setSpec={setSpec} player={player} sel={sel} setSel={setSel} />
+      <button type="button" disabled={!!busy} className="btn btn-gold w-full py-3 text-[16px] shadow-lg"
           onClick={async () => { const d = await call<{ ok: true }>("export", { spec }, "export"); if (d) { try { localStorage.removeItem(key); } catch {} setSent(true); } }}>
           {busy === "export" ? L("جاري الإرسال…") : L("⬇️ تصدير الفيديو (MP4)")}
         </button>
-      </div>
     </div>
     </>
   );
