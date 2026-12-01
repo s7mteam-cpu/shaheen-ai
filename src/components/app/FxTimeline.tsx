@@ -10,6 +10,7 @@ export function FxTimeline({ total, t, playing, onToggle, onSeek, pages, idx, wo
   pages: { a: number; b: number }[]; idx: number; words: { t: string; s: number; e?: number }[]; hasMusic: boolean; hasSfx: boolean; hasMatte: boolean;
   onWord: (i: number) => void; edits: Record<number, number>;
 }) {
+  const [open, setOpen] = useState(true);
   const [zoom, setZoom] = useState(20);
   const W = Math.max(280, Math.round(total * zoom));
   const x = (s: number) => s * zoom;
@@ -21,10 +22,11 @@ export function FxTimeline({ total, t, playing, onToggle, onSeek, pages, idx, wo
     <div dir="ltr" className="sticky bottom-0 z-40 mt-4 w-full rounded-2xl border border-line bg-white p-3 shadow-xl">
       <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px] text-subtle">
         <button type="button" onClick={onToggle} className="rounded-lg bg-navy-800 px-3 py-1.5 text-[13px] font-semibold text-white">{playing ? "❚❚" : "▶"}</button>
+        <button type="button" onClick={() => setOpen(!open)} className="font-semibold text-navy-900" aria-expanded={open}>{open ? "▾" : "▸"} {L("الخط الزمني")}</button>
         <span className="tabular-nums">{fmt(t)} / {fmt(total)}</span>
         <label className="ms-auto flex items-center gap-2">{L("تكبير")}<input type="range" min={8} max={60} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-24 accent-navy-700" aria-label={L("تكبير")} /></label>
       </div>
-      <div className="overflow-x-auto pb-1">
+      {open && <div className="max-h-[26vh] overflow-auto pb-1">
         <div className="relative select-none" style={{ width: W }}>
           <div className="relative h-5 cursor-pointer" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onSeek((e.clientX - r.left) / zoom); }}>
             {ticks.map((s) => <span key={s} className="absolute top-0 text-[10px] text-subtle" style={{ left: x(s) }}>{fmt(s)}</span>)}
@@ -45,8 +47,8 @@ export function FxTimeline({ total, t, playing, onToggle, onSeek, pages, idx, wo
           {hasMusic && <div className={row}><div className={`${bar} bg-sky-200 text-sky-900`} style={{ left: 0, width: x(total) }}>🎵 {L("الموسيقى")}</div></div>}
           <div className="pointer-events-none absolute top-0 h-full w-px bg-red-500" style={{ left: x(t) }} />
         </div>
-      </div>
-      <p className="mt-1 text-[12px] text-subtle" dir="rtl">{L("اضغط المسطرة للتنقل، ومقطع الرسوم لتحديده وتعديله، وأي كلمة بالترجمة لتصحيحها.")}</p>
+      </div>}
+      {open && <p className="mt-1 text-[12px] text-subtle" dir="rtl">{L("اضغط المسطرة للتنقل، ومقطع الرسوم لتحديده وتعديله، وأي كلمة بالترجمة لتصحيحها.")}</p>}
     </div>
   );
 }

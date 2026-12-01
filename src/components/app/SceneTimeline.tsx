@@ -30,6 +30,7 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).p
 export function SceneTimeline({ spec, setSpec, player, sel, setSel }: {
   spec: MotionSpec; setSpec: (f: (p: MotionSpec) => MotionSpec) => void; player: React.RefObject<PlayerRef | null>; sel: number | null; setSel: (i: number | null) => void;
 }) {
+  const [open, setOpen] = useState(true);
   const [zoom, setZoom] = useState(22); // px per second
   const [frame, setFrame] = useState(0);
   const [drag, setDrag] = useState<{ i: number; dw: number } | null>(null);
@@ -84,6 +85,7 @@ export function SceneTimeline({ spec, setSpec, player, sel, setSel }: {
     <div dir="ltr" className="w-full rounded-2xl border border-line bg-white p-3 shadow-md">
       <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px] text-subtle">
         <button type="button" className="rounded-lg bg-navy-800 px-3 py-1.5 text-[13px] font-semibold text-white" onClick={() => { const p = player.current; if (!p) return; p.isPlaying() ? p.pause() : p.play(); }}>▶ / ❚❚</button>
+        <button type="button" onClick={() => setOpen(!open)} className="font-semibold text-navy-900" aria-expanded={open}>{open ? "▾" : "▸"} {L("الخط الزمني")}</button>
         <span className="tabular-nums">{fmt(frame / FPS)} / {fmt(total)}</span>
         <span className="mx-1 h-4 w-px bg-line" />
         <div className="relative">
@@ -104,7 +106,7 @@ export function SceneTimeline({ spec, setSpec, player, sel, setSel }: {
         )}
         <label className="ms-auto flex items-center gap-2">{L("تكبير")}<input type="range" min={10} max={60} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-24 accent-navy-700" aria-label={L("تكبير")} /></label>
       </div>
-      <div className="overflow-x-auto pb-1">
+      {open && <div className="max-h-[26vh] overflow-auto pb-1">
         <div className="relative select-none" style={{ width: W }}>
           <div className="relative h-5 cursor-pointer" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); seek((e.clientX - r.left) / zoom); }}>
             {ticks.map((t) => <span key={t} className="absolute top-0 text-[10px] text-subtle" style={{ left: x(t) }}>{fmt(t)}</span>)}
@@ -130,8 +132,8 @@ export function SceneTimeline({ spec, setSpec, player, sel, setSel }: {
           {spec.music?.url && <div className={row}><div className="absolute top-1 h-7 overflow-hidden rounded-md bg-sky-200 px-2 text-[11px] leading-7 text-sky-900" style={{ left: 0, width: x(total) }}>🎵 {spec.music.name}</div></div>}
           <div className="pointer-events-none absolute top-0 h-full w-px bg-red-500" style={{ left: x(frame / FPS) }} />
         </div>
-      </div>
-      <p className="mt-1 text-[12px] text-subtle" dir="rtl">{L("اضغط على المشهد لتحديده. اسحب طرفه الأيمن لتغيير مدته، وبالأزرار فوق قدّمه أو أخّره أو انسخه أو احذفه. «+ مشهد» يضيف مشهد جديد.")}</p>
+      </div>}
+      {open && <p className="mt-1 text-[12px] text-subtle" dir="rtl">{L("اضغط على المشهد لتحديده. اسحب طرفه الأيمن لتغيير مدته، وبالأزرار فوق قدّمه أو أخّره أو انسخه أو احذفه. «+ مشهد» يضيف مشهد جديد.")}</p>}
     </div>
   );
 }
