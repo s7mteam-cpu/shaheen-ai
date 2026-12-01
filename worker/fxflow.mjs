@@ -466,7 +466,7 @@ export async function fxJob(job, d) {
     let frames = await d.countFrames(norm).catch(() => 0) || Math.floor((await d.probe(norm)).duration * FPS); let seconds = frames / FPS;
     if (seconds < 3) throw new Error("FX_NO_VIDEO");
     // SYNC GUARD 1: the prepared video must be exactly as long as the uploaded one. If seconds of picture went missing, stop here (before any paid step) and say the numbers.
-    const srcLen = Math.max(vs, as), rawFrames = await d.countFrames(raw).catch(() => 0);
+    const srcLen = lim ? Math.min(Math.max(vs, as), lim) : Math.max(vs, as), rawFrames = await d.countFrames(raw).catch(() => 0);
     await rm(raw, { force: true });
     if (Math.abs(seconds - srcLen) > 0.5) throw new Error(`FX_SYNC|prepare|src=${srcLen.toFixed(2)}s v=${vs.toFixed(2)} a=${as.toFixed(2)} f=${rawFrames}|base=${seconds.toFixed(2)}s f=${frames}|size=${rawSize}`);
     lap("prepare");
@@ -744,18 +744,19 @@ async function fxExport(job, d) {
     // The prepared video (with the same cuts and zooms as the first run) is built only when a piece really has to be drawn again.
     const prepare = async () => {
       if (prepared) return prepared;
+      const lim = Math.max(0, Number(src.input.limit) || 0); // the length the customer chose the first time: the same cut again
       const raw = join(dir, "raw.mp4");
       try { await fetchUpload(db, src.input.video, raw); } catch { throw new Error("FX_SOURCE_GONE"); } // the uploaded video is kept for a limited time
       const [vs, as] = await Promise.all([d.streamSeconds(raw, "v:0"), d.streamSeconds(raw, "a:0")]);
       // a picture much shorter than its sound is a damaged file (a bad shrink before upload drops seconds of picture, and the lips then run ahead of the voice): never built on, the customer uploads it again
       if (vs > 0 && as - vs > 2) throw new Error("FX_BAD_FILE");
       const hold = vs > 0 && as - vs > 0.15 ? as - vs : 0;
-      await d.ff(["-i", raw, "-vf", `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=${FPS}${hold ? `,tpad=stop_mode=clone:stop_duration=${hold.toFixed(2)}` : ""},format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2", "-t", String(FX_HARD + 3), "-movflags", "+faststart", norm]); // the sound starts at 0 too (silence is added if it began late), so the word times match the final video
+      await d.ff(["-i", raw, "-vf", `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=${FPS}${hold ? `,tpad=stop_mode=clone:stop_duration=${hold.toFixed(2)}` : ""},format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2", "-t", String(lim || FX_HARD + 3), "-movflags", "+faststart", norm]); // the sound starts at 0 too (silence is added if it began late), so the word times match the final video
       const rawSize = (await stat(raw)).size;
       let f = await d.countFrames(norm).catch(() => 0) || Math.floor((await d.probe(norm)).duration * FPS);
       if (f / FPS < 3) throw new Error("FX_NO_VIDEO");
       // SYNC GUARD 1: the prepared video must be exactly as long as the uploaded one. If seconds of picture went missing, stop here and say the numbers.
-      const srcLen = Math.max(vs, as), rawFrames = await d.countFrames(raw).catch(() => 0);
+      const srcLen = lim ? Math.min(Math.max(vs, as), lim) : Math.max(vs, as), rawFrames = await d.countFrames(raw).catch(() => 0);
       await rm(raw, { force: true });
       if (Math.abs(f / FPS - srcLen) > 0.5) throw new Error(`FX_SYNC|prepare|src=${srcLen.toFixed(2)}s v=${vs.toFixed(2)} a=${as.toFixed(2)} f=${rawFrames}|base=${(f / FPS).toFixed(2)}s f=${f}|size=${rawSize}`);
       let cur = norm;
