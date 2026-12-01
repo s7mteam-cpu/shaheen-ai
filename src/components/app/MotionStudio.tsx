@@ -22,11 +22,15 @@ import { LogoCropper } from "@/components/app/LogoCropper";
 import { uploadImage } from "@/components/app/DesignStart";
 import { FontPicker } from "./FontPicker";
 import { EditorFrame } from "@/components/app/EditorFrame";
-import { SceneTimeline } from "@/components/app/SceneTimeline";
-import { COLOR_LABELS, FPS, dimensions, narration, setText, textFields, type Colors, type MotionSpec } from "@/remotion/spec";
+import { SCENE_NAMES, SceneTimeline } from "@/components/app/SceneTimeline";
+import { COLOR_LABELS, FPS, dimensions, narration, sceneWeight, setText, textFields, type Colors, type MotionSpec } from "@/remotion/spec";
 
 type Track = { name: string; mood?: string; url: string };
 type Voice = { id: string; name: string; note?: string };
+type Rail = "brand" | "texts" | "audio" | "ai";
+const RAIL: [Rail, string, string][] = [["brand", "🏷️", "الهوية"], ["texts", "✍️", "النصوص"], ["audio", "🎵", "الصوت"], ["ai", "🪄", "بالوصف"]];
+const PREVIEW_BOX: Record<string, [number, number]> = { "9:16": [225, 365], "1:1": [310, 310], "16:9": [440, 250], "4:5": [290, 365] };
+const G = ({ on, children }: { on: boolean; children: React.ReactNode }) => <div className={on ? "flex flex-col gap-4" : "hidden"}>{children}</div>;
 
 
 export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = false, kitLogo, newHref = "/app/tools/motion-video" }: {
@@ -35,6 +39,7 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
 }) {
   const [spec, setSpec] = useState<MotionSpec>(initial);
   const [tab, setTab] = useState<"lib" | "ai">("lib");
+  const [rail, setRail] = useState<Rail>("texts");
   const [instruction, setInstruction] = useState("");
   const [musicPrompt, setMusicPrompt] = useState("");
   const [voiceText, setVoiceText] = useState(() => initial.voice?.text ?? narration(initial));
@@ -126,45 +131,52 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
   }
 
   return (
-    <EditorFrame fill dark title={L("استوديو الموشن")}>
+    <>
     {cropFile && <LogoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadLogo(f); }} />}
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
-    <div className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_420px]">
-      {/* Live preview */}
-      <div className="flex min-h-0 flex-col gap-2 [&>*]:shrink-0">
-        <div className="flex items-center justify-between">
-          <h2 className="text-[17px] font-bold text-navy-900">{L("معاينة مباشرة")}</h2>
-          <span className="rounded-full bg-tint px-3 py-1 text-[13px] text-subtle">{spec.seconds} {L("ثانية")}</span>
+    <EditorFrame fill dark bare title={L("استوديو الموشن — شاهين")} actions={
+      <button type="button" disabled={!!busy} className="btn btn-gold px-5 py-2 text-[14px] shadow-lg"
+        onClick={async () => { const d = await call<{ ok: true }>("export", { spec }, "export"); if (d) { try { localStorage.removeItem(key); } catch {} setSent(true); } }}>
+        {busy === "export" ? L("جاري الإرسال…") : L("⬇️ تصدير الفيديو (MP4)")}
+      </button>}>
+    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="grid grid-cols-1 lg:min-h-0 lg:flex-1 lg:grid-cols-[74px_250px_minmax(0,1fr)_260px]">
+      <nav aria-label={L("الأدوات")} className="order-2 flex items-center gap-1.5 overflow-x-auto border-[var(--st-line)] bg-[var(--st-rail)] px-1 py-2.5 [scrollbar-width:none] max-lg:border-t lg:order-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-l">
+        {RAIL.map(([id, ic, lb]) => <button key={id} type="button" aria-pressed={rail === id} onClick={() => setRail(id)} className={`flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold ${rail === id ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-transparent text-[var(--st-muted)] hover:bg-white/5"}`}><span className="text-[18px]" aria-hidden>{ic}</span>{L(lb)}</button>)}
+      </nav>
+      <div className="order-1 flex min-h-0 flex-col items-center gap-2.5 overflow-hidden [background:var(--st-stage)] p-3.5 lg:order-3 [&>*]:shrink-0">
+        <div className="flex w-full max-w-md items-center gap-3 rounded-xl border border-[var(--st-line)] bg-[var(--st-card)] px-3 py-1.5 text-[12px] text-[var(--st-muted)]">{L("مدة الفيديو")}
+          <input type="range" min={10} max={90} step={1} value={spec.seconds} onChange={(e) => setSpec({ ...spec, seconds: Number(e.target.value) })} className="flex-1 accent-[#C9A45C]" aria-label={L("مدة الفيديو")} />
+          <span className="w-12 text-end tabular-nums text-[var(--st-text)]" dir="ltr">{spec.seconds}s</span></div>
+        <div className="flex min-h-0 w-full items-center justify-center" style={{ flex: "1 1 0", containerType: "size" }}>
+          <div dir="ltr" className="relative shrink-0 overflow-hidden rounded-3xl border-2 border-[#C9A45C] bg-black shadow-[0_18px_45px_rgba(0,0,0,.65)]" style={{ width: `min(${PREVIEW_BOX[spec.aspect]?.[0] ?? 310}px, calc(${PREVIEW_BOX[spec.aspect]?.[1] ?? 365}px * ${width / height}), 100cqw, calc(100cqh * ${width / height}))`, aspectRatio: `${width} / ${height}` }}>
+            {mounted ? <Player
+              ref={player}
+              component={MotionVideo}
+              inputProps={spec}
+              durationInFrames={Math.round(spec.seconds * FPS)}
+              fps={FPS}
+              compositionWidth={width}
+              compositionHeight={height}
+              style={{ width: "100%" }}
+              controls
+              loop
+              autoPlay
+              acknowledgeRemotionLicense
+            /> : <div style={{ aspectRatio: `${width} / ${height}` }} />}
+            {pick && mounted && <ElPicker els={spec.els ?? []} picked={picked} onPick={setPicked} onChange={setEls} />}
+            {spec.logo?.on && !pick && (
+              <div className="pointer-events-none absolute inset-x-0 top-0" style={{ aspectRatio: `${width} / ${height}` }}>
+                <LogoDrag box={spec.logo.box} onChange={(b) => setSpec((p) => (p.logo ? { ...p, logo: { ...p.logo, box: b } } : p))} />
+              </div>
+            )}
+          </div>
         </div>
-<div className="flex min-h-0 items-center justify-center" style={{ flex: "1 1 0", containerType: "size" }}>
-        <div dir="ltr" className="relative shrink-0 overflow-hidden rounded-3xl bg-navy-900 shadow-lg" style={{ width: `min(100cqw, calc(100cqh * ${width / height}))`, aspectRatio: `${width} / ${height}` }}>
-          {mounted ? <Player
-            ref={player}
-            component={MotionVideo}
-            inputProps={spec}
-            durationInFrames={Math.round(spec.seconds * FPS)}
-            fps={FPS}
-            compositionWidth={width}
-            compositionHeight={height}
-            style={{ width: "100%" }}
-            controls
-            loop
-            autoPlay
-            acknowledgeRemotionLicense
-          /> : <div style={{ aspectRatio: `${width} / ${height}` }} />}
-          {pick && mounted && <ElPicker els={spec.els ?? []} picked={picked} onPick={setPicked} onChange={setEls} />}
-          {spec.logo?.on && !pick && (
-            <div className="pointer-events-none absolute inset-x-0 top-0" style={{ aspectRatio: `${width} / ${height}` }}>
-              <LogoDrag box={spec.logo.box} onChange={(b) => setSpec((p) => (p.logo ? { ...p, logo: { ...p.logo, box: b } } : p))} />
-            </div>
-          )}
-        </div>
-        <ElBar on={pick} onToggle={() => { if (pick) setPicked(null); else player.current?.pause(); setPick(!pick); }} els={spec.els ?? []} picked={picked} onPick={setPicked} onChange={setEls} />
       </div>
-</div>
 
-      <div className="flex min-w-0 flex-col gap-4 lg:min-h-0 lg:overflow-y-auto lg:pe-1">
-        <Card more title={L("الشعار")} icon="🏷️">
+      <div className="order-3 flex min-w-0 flex-col gap-2.5 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 lg:order-2 lg:min-h-0 lg:overflow-y-auto lg:border-l">
+        <h3 className="mb-1 text-[14px] font-black text-[var(--st-gold)]">{L(RAIL.find((r) => r[0] === rail)?.[2] ?? "")}</h3>
+        <G on={rail === "brand"}>
+        <Card more open title={L("الشعار")} icon="🏷️">
           <div className="flex flex-wrap items-center gap-3">
             {spec.logo?.url && <img src={spec.logo.url} alt={L("الشعار")} className="h-12 max-w-[120px] rounded-lg bg-tint object-contain p-1" />}
             <label className="btn btn-outline cursor-pointer px-4 py-2 text-sm">{spec.logo ? L("تغيير الشعار") : L("⬆️ ارفع شعارك")}
@@ -176,18 +188,27 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
           {busy === "logo" && <p className="text-[14px] text-subtle">{L("جاري الرفع…")}</p>}
         </Card>
 
-        <Card more title={L("تعديل الألوان")} icon="🎨">
+        <Card more open title={L("تعديل الألوان")} icon="🎨">
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             {(Object.keys(COLOR_LABELS) as (keyof Colors)[]).map((k) => (
-              <label key={k} className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-line bg-white px-3 py-2.5 text-[14px]">
-                {COLOR_LABELS[k]}
-                <input type="color" value={spec.colors[k]} onChange={(e) => setColor(k, e.target.value)} aria-label={COLOR_LABELS[k]} className="h-7 w-9 cursor-pointer rounded border-0 bg-transparent p-0" />
+              <label key={k} className="flex cursor-pointer flex-col gap-1.5 rounded-xl border border-line bg-white px-3 py-2.5 text-[13px]">
+                <span className="font-semibold">{COLOR_LABELS[k]}</span>
+                <span className="relative flex h-10 items-center justify-center rounded-xl border border-line text-[11px] font-bold" dir="ltr" style={{ background: spec.colors[k], color: "#fff", textShadow: "0 1px 2px rgba(0,0,0,.6)" }}>
+                  {spec.colors[k].toUpperCase()}
+                  <input type="color" value={spec.colors[k]} onChange={(e) => setColor(k, e.target.value)} aria-label={COLOR_LABELS[k]} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+                </span>
               </label>
             ))}
           </div>
         </Card>
 
-        <Card more title={L("تعديل النصوص")} icon="✍️">
+        <Card more open title={L("تغيير الخط")} icon="🔤">
+          <FontPicker value={spec.font} onChange={(id) => setSpec({ ...spec, font: id })} />
+        </Card>
+
+        </G>
+        <G on={rail === "texts"}>
+        <Card more open title={L("تعديل النصوص")} icon="✍️">
           <div className="flex flex-col gap-2.5">
             {fields.map((f) => (
               <label key={f.key} className="flex flex-col gap-1">
@@ -198,19 +219,9 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
           </div>
         </Card>
 
-        <Card more title={L("تغيير الخط")} icon="🔤">
-          <FontPicker value={spec.font} onChange={(id) => setSpec({ ...spec, font: id })} />
-        </Card>
-
-        <Card more title={L("تعديل متقدّم (بالوصف)")} icon="✨">
-              <textarea value={instruction} onChange={(e) => setInstruction(e.target.value)} rows={3} className="field" placeholder={L("مثال: خلّ الألوان أهدى، وزيد مشهد عن السكر قبل الأخير")} />
-              <button type="button" disabled={!instruction.trim() || !!busy} className="btn btn-primary self-start px-5 py-2.5"
-                onClick={async () => { const d = await call<{ spec: MotionSpec }>("revise", { spec, instruction }, "revise"); if (d) { setSpec(d.spec); setInstruction(""); } }}>
-                {busy === "revise" ? L("جاري التعديل…") : LT(`طبّق التعديل (${editCost} ريشة)`, `Apply edit (${editCost} credits)`)}
-              </button>
-        </Card>
-
-        <Card more title={L("موسيقى خلفية")} icon="🎵">
+        </G>
+        <G on={rail === "audio"}>
+        <Card more open title={L("موسيقى خلفية")} icon="🎵">
           <div className="flex gap-2">
             <button type="button" onClick={() => setTab("lib")} className={`rounded-xl px-4 py-2 text-[14px] font-semibold ${tab === "lib" ? "bg-navy-800 text-white" : "text-muted"}`}>{L("المكتبة")}</button>
           </div>
@@ -241,7 +252,7 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
           {spec.music && <p className="text-[13px] text-subtle">{L("الموسيقى الحالية:")} {spec.music.name} · <button type="button" className="text-red-700 underline" onClick={() => setSpec({ ...spec, music: null })}>{L("إزالة")}</button></p>}
         </Card>
 
-        <Card more title={L("تعليق صوتي")} icon="🎙️">
+        <Card more open title={L("تعليق صوتي")} icon="🎙️">
           <label className="flex flex-col gap-1"><span className="text-[12px] text-subtle">{L("نص التعليق")}</span>
             <textarea value={voiceText} onChange={(e) => setVoiceText(e.target.value)} rows={4} className="field" /></label>
           {voices.length > 0 && (
@@ -255,21 +266,47 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
           {spec.voice && <p className="text-[13px] text-subtle">{L("✓ التعليق مضاف للفيديو ·")} <button type="button" className="text-red-700 underline" onClick={() => setSpec({ ...spec, voice: null })}>{L("إزالة")}</button></p>}
         </Card>
 
-        {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-800">{L(error)}</p>}
+        </G>
+        <G on={rail === "ai"}>
+        <Card more open title={L("تعديل متقدّم (بالوصف)")} icon="✨">
+              <textarea value={instruction} onChange={(e) => setInstruction(e.target.value)} rows={3} className="field" placeholder={L("مثال: خلّ الألوان أهدى، وزيد مشهد عن السكر قبل الأخير")} />
+              <button type="button" disabled={!instruction.trim() || !!busy} className="btn btn-primary self-start px-5 py-2.5"
+                onClick={async () => { const d = await call<{ spec: MotionSpec }>("revise", { spec, instruction }, "revise"); if (d) { setSpec(d.spec); setInstruction(""); } }}>
+                {busy === "revise" ? L("جاري التعديل…") : LT(`طبّق التعديل (${editCost} ريشة)`, `Apply edit (${editCost} credits)`)}
+              </button>
+        </Card>
 
+        </G>
+        {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-800">{L(error)}</p>}
       </div>
+      <aside className="order-4 flex min-w-0 flex-col gap-3 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 lg:min-h-0 lg:overflow-y-auto lg:border-r">
+        <h3 className="text-[14px] font-black text-[var(--st-gold)]">{L("خصائص المشهد المحدد")}</h3>
+        {sel !== null && spec.scenes[sel] ? (
+          <div className="flex flex-col gap-2.5">
+            <p className="text-[12px] font-bold text-[var(--st-text)]">{sel + 1}. {L(SCENE_NAMES[spec.scenes[sel].type])}</p>
+            {fields.filter((f) => f.key.startsWith(`${sel}.`)).map((f) => (
+              <label key={f.key} className="flex flex-col gap-1">
+                <span className="text-[12px] text-[var(--st-muted)]">{f.label}</span>
+                <input value={f.value} onChange={(e) => setSpec(setText(spec, f.key, e.target.value))} className="field" />
+              </label>
+            ))}
+            <label className="flex flex-col gap-1">
+              <span className="text-[12px] text-[var(--st-muted)]">{L("مدة المشهد (وزن نسبي)")}</span>
+              <input type="range" min={0.4} max={6} step={0.1} value={sceneWeight(spec.scenes[sel])} onChange={(e) => { const w = Number(e.target.value); setSpec((p) => ({ ...p, scenes: p.scenes.map((sc, k) => (k === sel ? { ...sc, w } : sc)) })); }} className="accent-[#C9A45C]" />
+            </label>
+            <p className="text-[11px] text-[var(--st-muted)]">{L("للنسخ والحذف والتقديم استخدم أزرار الخط الزمني تحت.")}</p>
+          </div>
+        ) : <p className="text-[12px] leading-6 text-[var(--st-muted)]">{L("اضغط على أي مشهد في الخط الزمني تحت لتعدّل نصوصه ومدته، أو انسخه أو احذفه.")}</p>}
+        <div className="mt-2 border-t border-[var(--st-line)] pt-3">
+          <ElBar on={pick} onToggle={() => { if (pick) setPicked(null); else player.current?.pause(); setPick(!pick); }} els={spec.els ?? []} picked={picked} onPick={setPicked} onChange={setEls} />
+        </div>
+      </aside>
     </div>
     <div className="flex shrink-0 flex-col gap-2">
-      <label className="flex items-center gap-3 rounded-xl border border-line bg-white px-3 py-2 text-[13px] text-subtle">{L("مدة الفيديو")}
-        <input type="range" min={10} max={90} step={1} value={spec.seconds} onChange={(e) => setSpec({ ...spec, seconds: Number(e.target.value) })} className="flex-1 accent-navy-700" aria-label={L("مدة الفيديو")} />
-        <span className="w-12 text-end tabular-nums text-navy-900">{spec.seconds} {L("ث")}</span></label>
       <SceneTimeline spec={spec} setSpec={setSpec} player={player} sel={sel} setSel={setSel} />
-      <button type="button" disabled={!!busy} className="btn btn-gold w-full py-2 text-[15px] shadow-lg"
-          onClick={async () => { const d = await call<{ ok: true }>("export", { spec }, "export"); if (d) { try { localStorage.removeItem(key); } catch {} setSent(true); } }}>
-          {busy === "export" ? L("جاري الإرسال…") : L("⬇️ تصدير الفيديو (MP4)")}
-        </button>
     </div>
     </div>
     </EditorFrame>
+    </>
   );
 }
