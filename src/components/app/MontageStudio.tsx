@@ -37,6 +37,8 @@ import { VOICE_TYPES, TONES, voiceDialects } from "@/lib/voiceMatch";
 type Track = { name: string; mood?: string; url: string };
 
 const G = ({ on, children }: { on: boolean; children: React.ReactNode }) => <div className={on ? "flex flex-col gap-4" : "hidden"}>{children}</div>;
+/** the preview box of the design (width × height in px) — the video is fitted inside it */
+const PREVIEW_BOX: Record<string, [number, number]> = { "9:16": [225, 365], "1:1": [310, 310], "16:9": [440, 250], "4:5": [290, 365] };
 type Tab = "texts" | "colors" | "audio" | "images" | "fx" | "ai";
 const RAIL: [Tab, string, string][] = [["texts", "✍️", "النصوص"], ["colors", "🎨", "الألوان"], ["audio", "🎵", "الصوت"], ["images", "🖼️", "الصور"], ["fx", "🎬", "لمسات"], ["ai", "🪄", "بالوصف"]];
 const Sub = ({ children }: { children: React.ReactNode }) => <h3 className="text-[13px] font-semibold text-subtle">{children}</h3>;
@@ -298,21 +300,18 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
       <button type="button" disabled={!!busy} className="btn btn-gold px-5 py-2 text-[14px] shadow-lg"
         onClick={async () => { const d = await call<{ ok: true }>("export", { spec: { ...spec, src: "" } }); if (d) { try { localStorage.removeItem(key); } catch {} setSent(true); } }}>
         {busy === "export" ? L("جاري الإرسال…") : L("⬇️ تصدير الفيديو (MP4)")}
-      </button>}><div className="flex min-h-0 flex-1 flex-col gap-2">
-    <div className="grid grid-cols-1 gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[74px_300px_minmax(0,1fr)_270px]">
-      <nav aria-label={L("الأدوات")} className="order-2 flex gap-1.5 overflow-x-auto rounded-2xl border border-line bg-[#0A1E36] p-2 lg:order-1 lg:flex-col lg:overflow-y-auto">
-        {RAIL.map(([id, ic, lb]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)} className={`flex min-w-[62px] flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[11px] font-bold ${tab === id ? "border-[rgba(201,164,92,.4)] bg-[rgba(201,164,92,.14)] text-[#E5C787]" : "border-transparent text-[#94A3B8] hover:bg-white/5"}`}><span className="text-[20px]" aria-hidden>{ic}</span>{L(lb)}</button>)}
+      </button>}><div className="flex min-h-0 flex-1 flex-col">
+    <div className="grid grid-cols-1 lg:min-h-0 lg:flex-1 lg:grid-cols-[74px_250px_minmax(0,1fr)_260px]">
+      <nav aria-label={L("الأدوات")} className="order-2 flex items-center gap-1.5 overflow-x-auto border-[rgba(201,164,92,.22)] bg-[#0A1E36] px-1 py-2.5 [scrollbar-width:none] max-lg:border-t lg:order-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-l">
+        {RAIL.map(([id, ic, lb]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)} className={`flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold ${tab === id ? "border-[rgba(201,164,92,.4)] bg-[rgba(201,164,92,.14)] text-[#E5C787]" : "border-transparent text-[#94A3B8] hover:bg-white/5"}`}><span className="text-[18px]" aria-hidden>{ic}</span>{L(lb)}</button>)}
       </nav>
-      <div className="order-1 flex min-h-0 flex-col gap-2 lg:order-3 [&>*]:shrink-0">
-        <div className="flex items-center justify-between">
-          <h2 className="text-[17px] font-bold text-navy-900">{L("معاينة مباشرة")}</h2>
-          <div className="flex items-center gap-1.5">
-            {([["9:16", "9:16 ريلز"], ["1:1", "1:1 مربع"], ["16:9", "16:9 يوتيوب"]] as const).map(([a, l]) => <button key={a} type="button" aria-pressed={spec.aspect === a} onClick={() => setSpec((sp) => ({ ...sp, aspect: a }))} className="chip !px-3 !py-1 !text-[12px]">{L(l)}</button>)}
-            <span className="rounded-full bg-tint px-3 py-1 text-[13px] text-subtle">{seconds} {L("ثانية")}</span>
-          </div>
+      <div className="order-1 flex min-h-0 flex-col items-center gap-2.5 overflow-hidden bg-[radial-gradient(circle_at_center,#0E1D33_0%,#060C15_100%)] p-3.5 lg:order-3 [&>*]:shrink-0">
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
+          {([["9:16", "9:16 ريلز"], ["1:1", "1:1 مربع"], ["16:9", "16:9 يوتيوب"]] as const).map(([a, l]) => <button key={a} type="button" aria-pressed={spec.aspect === a} onClick={() => setSpec((sp) => ({ ...sp, aspect: a }))} className="chip !px-3 !py-1 !text-[12px]">{L(l)}</button>)}
+          <span className="px-2 text-[12px] text-subtle" dir="ltr">{seconds}s</span>
         </div>
 <div className="flex min-h-0 items-center justify-center" style={{ flex: "1 1 0", containerType: "size" }}>
-        <div dir="ltr" className="relative shrink-0 overflow-hidden rounded-3xl bg-black shadow-lg" style={{ width: `min(100cqw, calc(100cqh * ${width / height}))`, aspectRatio: `${width} / ${height}` }}>
+        <div dir="ltr" className="relative shrink-0 overflow-hidden rounded-3xl border-2 border-[#C9A45C] bg-black shadow-[0_18px_45px_rgba(0,0,0,.65)]" style={{ width: `min(${PREVIEW_BOX[spec.aspect][0]}px, calc(${PREVIEW_BOX[spec.aspect][1]}px * ${width / height}), 100cqw, calc(100cqh * ${width / height}))`, aspectRatio: `${width} / ${height}` }}>
           {mounted ? (
             <Player ref={player} component={MontageVideo} inputProps={spec} durationInFrames={totalFrames(spec)} fps={MFPS}
               compositionWidth={width} compositionHeight={height} style={{ width: "100%" }} controls acknowledgeRemotionLicense />
@@ -330,11 +329,10 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
           )}
         </div>
 </div>
-        <ElBar on={pick} onToggle={() => { if (pick) setPicked(null); else player.current?.pause(); setPick(!pick); }} els={spec.els ?? []} picked={picked} onPick={setPicked} onChange={setEls} />
-        <p className="text-center text-[13px] text-subtle">{L("شاهين قصّ الفيديو وحط الهوك والعناوين. عدّل اللي تبيه وشوف التغيير على طول.")}</p>
       </div>
 
-      <div className="order-3 flex min-w-0 flex-col gap-4 lg:order-2 lg:min-h-0 lg:overflow-y-auto lg:pe-1">
+      <div className="order-3 flex min-w-0 flex-col gap-2.5 border-[rgba(201,164,92,.22)] bg-[#0D192B] p-3.5 lg:order-2 lg:min-h-0 lg:overflow-y-auto lg:border-l">
+        <h3 className="mb-1 text-[14px] font-black text-[#E5C787]">{L(RAIL.find((r) => r[0] === tab)?.[2] ?? "")}</h3>
         <G on={tab === "texts"}><Card more open title={L("الترجمة")} icon="💬">
           <label className="flex items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3">
             <span className="font-semibold">{L("إظهار الترجمة على الفيديو")}</span>
@@ -732,9 +730,12 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-800">{L(error)}</p>}
 
       </div>
-      <aside className="order-4 flex min-w-0 flex-col gap-3 rounded-2xl border border-line bg-[#0D192B] p-4 lg:min-h-0 lg:overflow-y-auto">
-        <h3 className="text-[14px] font-bold text-[#E5C787]">{L("خصائص العنصر المحدد")}</h3>
+      <aside className="order-4 flex min-w-0 flex-col gap-3 border-[rgba(201,164,92,.22)] bg-[#0D192B] p-3.5 lg:min-h-0 lg:overflow-y-auto lg:border-r">
+        <h3 className="text-[14px] font-black text-[#E5C787]">{L("خصائص العنصر المحدد")}</h3>
         <MontageInspector spec={spec} setSpec={setSpec} sel={tsel} setSel={setTsel} />
+        <div className="mt-2 border-t border-[rgba(201,164,92,.22)] pt-3">
+          <ElBar on={pick} onToggle={() => { if (pick) setPicked(null); else player.current?.pause(); setPick(!pick); }} els={spec.els ?? []} picked={picked} onPick={setPicked} onChange={setEls} />
+        </div>
       </aside>
     </div>
     <div className="flex shrink-0 flex-col gap-2">

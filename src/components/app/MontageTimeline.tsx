@@ -9,15 +9,15 @@ import { audioLength, uploadMusicFile } from "@/components/app/MusicEditor";
 type Key = "titles" | "graphics" | "zooms" | "emojis" | "stickers" | "broll";
 type Item = { at: number; dur: number };
 const TRACKS: { key: Key; label: string; color: string; name: (it: Record<string, unknown>) => string }[] = [
-  { key: "titles", label: "العناوين", color: "#6d4bd1", name: (i) => String(i.text ?? "") },
+  { key: "titles", label: "العناوين", color: "#6D28D9", name: (i) => String(i.text ?? "") },
   { key: "graphics", label: "الرسوم", color: "#0f8b8d", name: (i) => String(i.text ?? i.kind ?? "") },
   { key: "stickers", label: "الستيكرات", color: "#c2410c", name: (i) => String(i.text ?? i.id ?? "") },
   { key: "emojis", label: "الإيموجي", color: "#b45309", name: (i) => String(i.e ?? "") },
   { key: "broll", label: "الصور", color: "#1d4ed8", name: () => "🖼️" },
-  { key: "zooms", label: "الزووم", color: "#475569", name: (i) => `×${Number(i.scale ?? 1).toFixed(2)}` },
+  { key: "zooms", label: "الزووم", color: "#334155", name: (i) => `×${Number(i.scale ?? 1).toFixed(2)}` },
 ];
-const LANE_H = 24;
-const G = 70; // width of the track-name column
+const LANE_H = 26;
+const G = 82; // width of the track-name column
 const MIN_DUR = 0.4;
 const MIN_SEG = 0.3;
 const LISTS: Key[] = ["titles", "graphics", "zooms", "emojis", "stickers", "broll"];
@@ -67,7 +67,7 @@ function lanes(items: Item[]): number[] {
  * Drag a layer to move it, drag its right edge to change its length, click the ruler to jump. Everything edits the same spec the player and the renderer use.
  */
 const Lab = ({ children }: { children: React.ReactNode }) => (
-  <span className="absolute top-0 flex h-full items-center truncate pe-1 text-[11px] font-semibold text-subtle" style={{ left: -G, width: G - 4 }}>{children}</span>
+  <span className="absolute top-0 flex h-full items-center truncate pe-1 text-[11px] font-semibold text-subtle" style={{ right: -G, width: G - 4 }}>{children}</span>
 );
 
 export type TSel = { key: Key | "music" | "seg"; i: number } | null;
@@ -178,20 +178,20 @@ export function MontageTimeline({ spec, setSpec, player, tracks = [], sel, setSe
   };
   const move = (e: React.PointerEvent) => {
     if (sdrag && sstart.current) {
-      const d = (e.clientX - sstart.current.x) / zoom; const g0 = sstart.current;
+      const d = (sstart.current.x - e.clientX) / zoom; const g0 = sstart.current;
       const room = Math.max(0, paid.current + 0.9 - videoSeconds(spec)); // how much longer the video may get
       if (sdrag.edge === "r") { const ne = clamp(g0.e + d, g0.s + MIN_SEG, Math.min(srcMax, g0.e + room)); setSdrag({ ...sdrag, e: ne }); }
       else { const ns = clamp(g0.s + d, Math.max(0, g0.s - room), g0.e - MIN_SEG); setSdrag({ ...sdrag, s: ns }); }
       return;
     }
     if (mdrag && sstart.current && spec.music) {
-      const d = (e.clientX - sstart.current.x) / zoom; const m = spec.music; const cap = m.dur != null ? Math.max(0.5, m.dur - (m.start ?? 0)) : 3600;
+      const d = (sstart.current.x - e.clientX) / zoom; const m = spec.music; const cap = m.dur != null ? Math.max(0.5, m.dur - (m.start ?? 0)) : 3600;
       if (mdrag.mode === "move") setMdrag({ ...mdrag, at: clamp(sstart.current.s + d, 0, Math.max(0, total - 0.5)) });
       else setMdrag({ ...mdrag, end: clamp(sstart.current.e + d, 0.5, Math.min(cap, Math.max(0.5, total - (m.at ?? 0)))) });
       return;
     }
     if (!drag || !start.current) return;
-    const d = (e.clientX - start.current.x) / zoom;
+    const d = (start.current.x - e.clientX) / zoom;
     if (drag.mode === "move") setDrag({ ...drag, at: clamp(start.current.at + d, 0, Math.max(0, vid - start.current.dur)) });
     else setDrag({ ...drag, dur: clamp(start.current.dur + d, MIN_DUR, Math.max(MIN_DUR, vid - start.current.at)) });
   };
@@ -207,8 +207,8 @@ export function MontageTimeline({ spec, setSpec, player, tracks = [], sel, setSe
   for (let t = 0; t <= total; t += step) ticks.push(t);
 
   return (
-    <div dir="ltr" className="w-full rounded-2xl border border-line bg-white p-2 text-navy-900 shadow-lg" ref={box}>
-      <div className={`${open ? "mb-1" : ""} flex flex-wrap items-center justify-between gap-2 text-[12px] text-subtle`}>
+    <div dir="rtl" className="flex w-full shrink-0 flex-col border-t border-[rgba(201,164,92,.22)] bg-[#091322] px-3.5 text-navy-900" style={{ height: open ? 195 : undefined }} ref={box}>
+      <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-white/[.07] text-[12px] text-subtle">
         <button type="button" onClick={() => setOpen(!open)} className="font-semibold text-navy-900" aria-expanded={open}>{open ? "▾" : "▸"} {L("الخط الزمني")}</button>
         <span>{fmt(head)} / {fmt(total)}</span>
         <div className="flex items-center gap-3">
@@ -224,16 +224,16 @@ export function MontageTimeline({ spec, setSpec, player, tracks = [], sel, setSe
           {err && <p role="alert" className="px-3 text-red-700">{err}</p>}
         </div>
       )}
-      {open && <div className="max-h-[26vh] overflow-auto pb-1">
+      {open && <div className="min-h-0 flex-1 overflow-auto py-1">
         <div className="relative select-none" style={{ width: W }} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           {/* ruler */}
-          <div className="relative h-5 cursor-pointer border-b border-line/60" style={{ marginLeft: G }} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); seek((e.clientX - r.left) / zoom); }}>
-            {ticks.map((t) => <span key={t} className="absolute top-0 border-l border-line pl-1 text-[10px] text-subtle" style={{ left: x(t) }}>{fmt(t)}</span>)}
+          <div className="relative h-5 cursor-pointer border-b border-line/60" style={{ marginRight: G }} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); seek((r.right - e.clientX) / zoom); }}>
+            {ticks.map((t) => <span key={t} className="absolute top-0 border-r border-line pr-1 text-[10px] text-subtle" style={{ right: x(t) }}>{fmt(t)}</span>)}
           </div>
           {/* video, voice, music */}
-          <div className="relative h-7 border-b border-line/60" style={{ marginLeft: G }}>
+          <div className="relative h-[26px] border-b border-white/[.05]" style={{ marginRight: G }}>
             <Lab>{L("الفيديو")}</Lab>
-            {spec.intro.on && <div className="absolute top-0.5 h-6 rounded-md bg-gold-400/60 px-2 text-[11px] leading-6" style={{ left: 0, width: x(intro) }}>{L("المقدمة")}</div>}
+            {spec.intro.on && <div className="absolute top-1 h-[18px] rounded-md bg-gold-400/60 px-2 text-[10px] leading-[18px]" style={{ right: 0, width: x(intro) }}>{L("المقدمة")}</div>}
             {(() => {
               let off = 0;
               return spec.segments.map((g, i) => {
@@ -242,30 +242,30 @@ export function MontageTimeline({ spec, setSpec, player, tracks = [], sel, setSe
                 const on = sel?.key === "seg" && sel.i === i;
                 return (
                   <div key={i} onPointerDown={(e) => { e.stopPropagation(); setSel({ key: "seg", i }); seek(intro + (off - (g.e - g.s)) + 0.01); }}
-                    className={`absolute top-1 h-6 overflow-hidden whitespace-nowrap rounded-md px-3 text-[11px] leading-6 text-navy-900 ${i % 2 ? "bg-navy-700/30" : "bg-navy-700/20"} ${on ? "ring-2 ring-gold-500" : ""}`} style={{ left, width: Math.max(10, x(L0)) }}>
+                    className={`absolute top-1 h-[18px] overflow-hidden whitespace-nowrap rounded-md px-3 text-[10px] font-extrabold leading-[18px] text-white ${i % 2 ? "bg-[#1D4ED8]" : "bg-[#2563EB]"} ${on ? "ring-2 ring-gold-500" : ""}`} style={{ right: left, width: Math.max(10, x(L0)) }}>
                     🎬 {i + 1}
-                    <span onPointerDown={(e) => segDown(e, i, "l")} className="absolute left-0 top-0 h-full w-2 cursor-ew-resize bg-navy-900/40" style={{ touchAction: "none" }} aria-label={L("قص من البداية")} />
-                    <span onPointerDown={(e) => segDown(e, i, "r")} className="absolute right-0 top-0 h-full w-2 cursor-ew-resize bg-navy-900/40" style={{ touchAction: "none" }} aria-label={L("قص من النهاية")} />
+                    <span onPointerDown={(e) => segDown(e, i, "l")} className="absolute right-0 top-0 h-full w-2 cursor-ew-resize bg-navy-900/40" style={{ touchAction: "none" }} aria-label={L("قص من البداية")} />
+                    <span onPointerDown={(e) => segDown(e, i, "r")} className="absolute left-0 top-0 h-full w-2 cursor-ew-resize bg-navy-900/40" style={{ touchAction: "none" }} aria-label={L("قص من النهاية")} />
                   </div>
                 );
               });
             })()}
           </div>
-          {spec.vo?.on && <div className="relative h-7 border-b border-line/60" style={{ marginLeft: G }}><Lab>{L("الصوت")}</Lab><div className="absolute top-0.5 h-6 rounded-md bg-emerald-200 px-2 text-[11px] leading-6 text-emerald-900" style={{ left: x(intro), width: x(vid) }}>🎙️ {L("التعليق")}</div></div>}
-          <div className="relative h-7 border-b border-line/60" style={{ marginLeft: G }}>
+          {spec.vo?.on && <div className="relative h-[26px] border-b border-white/[.05]" style={{ marginRight: G }}><Lab>{L("الصوت")}</Lab><div className="absolute top-1 h-[18px] rounded-md bg-emerald-200 px-2 text-[10px] leading-[18px] text-emerald-900" style={{ right: x(intro), width: x(vid) }}>🎙️ {L("التعليق")}</div></div>}
+          <div className="relative h-[26px] border-b border-white/[.05]" style={{ marginRight: G }}>
             <Lab>{L("موسيقى")}</Lab>
             {spec.music ? (() => {
               const m = spec.music; const at = mdrag?.mode === "move" ? mdrag.at : m.at ?? 0; const len = mdrag?.mode === "len" ? mdrag.end : musicLen(m);
               const on = sel?.key === "music";
               return (
-                <div onPointerDown={(e) => mDown(e, "move")} className={`absolute top-0.5 h-6 cursor-grab overflow-hidden whitespace-nowrap rounded-md bg-sky-200 px-2 text-[11px] leading-6 text-sky-900 active:cursor-grabbing ${on ? "ring-2 ring-gold-500" : ""}`} style={{ left: x(at), width: Math.max(14, x(len)), touchAction: "none" }}>
+                <div onPointerDown={(e) => mDown(e, "move")} className={`absolute top-1 h-[18px] cursor-grab overflow-hidden whitespace-nowrap rounded-md bg-[#047857] px-2 text-[10px] font-extrabold leading-[18px] text-white active:cursor-grabbing ${on ? "ring-2 ring-gold-500" : ""}`} style={{ right: x(at), width: Math.max(14, x(len)), touchAction: "none" }}>
                   🎵 {m.name}
-                  <span onPointerDown={(e) => mDown(e, "len")} className="absolute right-0 top-0 h-full w-2 cursor-ew-resize bg-sky-900/30" style={{ touchAction: "none" }} aria-label={L("مدة الموسيقى")} />
+                  <span onPointerDown={(e) => mDown(e, "len")} className="absolute left-0 top-0 h-full w-2 cursor-ew-resize bg-white/40" style={{ touchAction: "none" }} aria-label={L("مدة الموسيقى")} />
                 </div>
               );
             })() : (
-              <div className="absolute top-0.5 h-6" style={{ left: 0 }}>
-                <button type="button" onClick={() => setPick(!pick)} className="h-6 rounded-md border border-dashed border-field px-3 text-[11px] font-semibold text-navy-900">＋ {L("إضافة موسيقى")}</button>
+              <div className="absolute top-1 h-[18px]" style={{ right: 0 }}>
+                <button type="button" onClick={() => setPick(!pick)} className="h-[18px] rounded-md border border-dashed border-field px-3 text-[10px] font-semibold leading-none text-navy-900">＋ {L("إضافة موسيقى")}</button>
               </div>
             )}
           </div>
@@ -280,11 +280,11 @@ export function MontageTimeline({ spec, setSpec, player, tracks = [], sel, setSe
                 {items.map((it, i) => {
                   const on = sel?.key === t.key && sel.i === i;
                   return (
-                    <div key={i} onPointerDown={(e) => down(e, t.key, i, "move")} style={{ left: x(intro + it.at), width: Math.max(14, x(it.dur)), top: 3 + ln[i] * LANE_H, height: LANE_H - 4, background: t.color, touchAction: "none" }}
-                      className={`absolute cursor-grab overflow-hidden whitespace-nowrap rounded-md px-1.5 text-[11px] leading-[22px] text-white active:cursor-grabbing ${on ? "ring-2 ring-gold-500" : ""}`}
+                    <div key={i} onPointerDown={(e) => down(e, t.key, i, "move")} style={{ right: x(intro + it.at), width: Math.max(14, x(it.dur)), top: 4 + ln[i] * LANE_H, height: 18, background: t.color, touchAction: "none" }}
+                      className={`absolute cursor-grab overflow-hidden whitespace-nowrap rounded-md px-1.5 text-[10px] font-extrabold leading-[18px] text-white active:cursor-grabbing ${on ? "ring-2 ring-gold-500" : ""}`}
                       title={`${fmt(it.at)} → ${fmt(it.at + it.dur)}`} aria-label={L(t.label)}>
                       {t.name(it as unknown as Record<string, unknown>)}
-                      <span onPointerDown={(e) => down(e, t.key, i, "len")} className="absolute right-0 top-0 h-full w-2 cursor-ew-resize bg-white/40" style={{ touchAction: "none" }} aria-label={L("مدة الطبقة")} />
+                      <span onPointerDown={(e) => down(e, t.key, i, "len")} className="absolute left-0 top-0 h-full w-2 cursor-ew-resize bg-white/40" style={{ touchAction: "none" }} aria-label={L("مدة الطبقة")} />
                     </div>
                   );
                 })}
@@ -293,7 +293,7 @@ export function MontageTimeline({ spec, setSpec, player, tracks = [], sel, setSe
           })}
           {rows.length === 0 && <p className="py-3 text-center text-[12px] text-subtle">{L("لسا ما فيه عناوين أو رسوم. أضفها من اللوحات تحت وتظهر هنا.")}</p>}
           {/* playhead */}
-          <div className="pointer-events-none absolute top-0 bottom-0 w-px bg-red-500" style={{ left: x(head) + G }}><span className="absolute -top-0.5 -left-1 h-2 w-2 rounded-full bg-red-500" /></div>
+          <div className="pointer-events-none absolute top-0 bottom-0 w-px bg-red-500" style={{ right: x(head) + G }}><span className="absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-red-500" /></div>
         </div>
       </div>}
     </div>

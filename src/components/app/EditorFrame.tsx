@@ -6,14 +6,14 @@ import { L } from "@/lib/i18n/ui";
 export function EditorFrame({ title, children, fill = false, dark = false, actions }: { title: string; children: React.ReactNode; fill?: boolean; dark?: boolean; actions?: React.ReactNode }) {
   return (
     <div className={`fixed inset-0 z-[60] flex flex-col ${dark ? "studio-dark bg-[#070E18]" : "bg-[#f3f4f7]"}`}>
-      <div className={`flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2 ${dark ? "border-[rgba(201,164,92,.22)] bg-[#0A1E36]" : "border-line bg-white"}`}>
+      <div className={`flex shrink-0 items-center justify-between gap-3 border-b ${dark ? "h-14 border-[rgba(201,164,92,.22)] bg-[#0A1E36] px-[18px]" : "border-line bg-white px-4 py-2"}`}>
         <div className="flex min-w-0 items-center gap-3">
           <Link href="/app/works" className={`shrink-0 rounded-lg border px-3 py-1.5 text-[13px] font-semibold ${dark ? "border-white/15 bg-white/5 text-white hover:bg-white/10" : "border-line text-navy-900 hover:bg-tint"}`}>✕ {L("إغلاق")}</Link>
           <h1 className={`truncate text-[15px] font-bold ${dark ? "text-[#E5C787]" : "text-navy-900"}`}>{title}</h1>
         </div>
         {actions && <div className="shrink-0">{actions}</div>}
       </div>
-      <div className={fill ? "flex min-h-0 flex-1 flex-col p-3" : "min-h-0 flex-1 overflow-auto p-3"}>{children}</div>
+      <div className={fill ? `flex min-h-0 flex-1 flex-col ${dark ? "" : "p-3"}` : `min-h-0 flex-1 overflow-auto ${dark ? "" : "p-3"}`}>{children}</div>
     </div>
   );
 }

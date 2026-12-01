@@ -178,3 +178,7 @@ html[dir="ltr"] svg[data-icon="arrow"] { transform: scaleX(-1); }
 .studio-dark .bg-gold-100 { background-color: rgb(201 164 92 / .16); }
 
 
+
+/* the studio drawer: compact cards like the pro editors (not page-sized boxes) */
+.studio-dark section.card { padding: .75rem; gap: .75rem; border-radius: .9rem; background: #12223A; }
+.studio-dark section.card > button, .studio-dark section.card > h2 { font-size: 13px; font-weight: 800; color: #F8FAFC; }
