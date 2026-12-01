@@ -20,6 +20,7 @@ import { ILLUS_STYLES } from "@/remotion/styles";
 import { CaptionDrag } from "@/components/app/CaptionDrag";
 import { ElBar, ElPicker, type Picked } from "@/components/app/ElPicker";
 import { MusicEditor } from "@/components/app/MusicEditor";
+import { MontageTimeline } from "@/components/app/MontageTimeline";
 import { BeatPanel, GrainPicker, StickerPanel, StockSearch } from "@/components/app/MontageExtras";
 import { SITE_GROUPS, SITE_STYLES, lookFor, siteStyleById } from "@/remotion/siteStyles";
 import { BOARD_STYLES, DSTYLES, DSTYLE_BOARD, DARK_BOARDS, CAPTION_STYLES, GRAPHIC_KINDS, LAYOUTS, TRANSITIONS, TITLE_STYLES, EMOJIS, GRADES, MFPS, SUB_LANGS, dimensions, introFrames, montageTexts, setMontageText, totalFrames, videoSeconds, type CaptionPos, type CaptionStyle, type Corner, type GraphicKind, type MontageSpec, type Transition } from "@/remotion/montage";
@@ -287,7 +288,7 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
     <>
     {cropFile && <LogoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); addLogo(f); }} />}
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,520px)_minmax(0,1fr)] lg:items-start">
-      <div className="flex flex-col gap-3 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pb-4 [&>*]:shrink-0">
+      <div className="flex flex-col gap-3 lg:sticky lg:top-24 lg:max-h-[calc(100vh-17rem)] lg:overflow-y-auto lg:pb-4 [&>*]:shrink-0">
         <div className="flex items-center justify-between">
           <h2 className="text-[17px] font-bold text-navy-900">{L("معاينة مباشرة")}</h2>
           <span className="rounded-full bg-tint px-3 py-1 text-[13px] text-subtle">{seconds} {L("ثانية")}</span>
@@ -710,11 +711,14 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
 
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-800">{L(error)}</p>}
 
-        <button type="button" disabled={!!busy} className="btn btn-gold sticky bottom-3 z-30 w-full py-4 text-[17px] shadow-lg"
-          onClick={async () => { const d = await call<{ ok: true }>("export", { spec: { ...spec, src: "" } }); if (d) { try { localStorage.removeItem(key); } catch {} setSent(true); } }}>
-          {busy === "export" ? L("جاري الإرسال…") : L("⬇️ تصدير الفيديو (MP4)")}
-        </button>
       </div>
+    </div>
+    <div className="sticky bottom-0 z-40 mt-4 flex flex-col gap-2 bg-gradient-to-t from-white via-white/95 to-transparent pb-2 pt-3">
+      <MontageTimeline spec={spec} setSpec={setSpec} player={player} />
+      <button type="button" disabled={!!busy} className="btn btn-gold w-full py-3 text-[16px] shadow-lg"
+        onClick={async () => { const d = await call<{ ok: true }>("export", { spec: { ...spec, src: "" } }); if (d) { try { localStorage.removeItem(key); } catch {} setSent(true); } }}>
+        {busy === "export" ? L("جاري الإرسال…") : L("⬇️ تصدير الفيديو (MP4)")}
+      </button>
     </div>
     </>
   );
