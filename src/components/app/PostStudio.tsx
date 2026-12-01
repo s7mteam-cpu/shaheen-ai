@@ -97,7 +97,10 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
   const colorName = useMemo(() => (raw ? colorLabels(raw, colors) : {}), [raw, colors]);
   // «ألوان هويتك»: 3 looks of the saved identity, mapped onto the colours this design uses (by the name the design gave each one, else by lightness)
   const variants = useMemo(() => brandVariants(brandColors), [brandColors]);
-  const applyVariant = (v: { bg: string; ink: string; accent: string; soft: string }) => {
+  const applyVariant = (v: { bg: string; ink: string; accent: string; soft: string }, idx: number) => {
+    // the three looks must differ on the slide itself, and in a design the slide is painted with its MAIN colour:
+    // 0 = the identity as saved (main colour is the surface), 1 = light (a pale tint of it is the surface), 2 = deep (a dark shade is the surface)
+    const primary = idx === 1 ? mix(v.accent, "#FFFFFF", 0.88) : idx === 2 ? mix(v.bg, "#FFFFFF", 0.1) : v.accent;
     const ratio = (a: string, b: string) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
     const role = (k: string) => colorName[k]?.[0] ?? "";
     // structural roles follow the identity; every other colour (an icon, a clock, a highlight, a tint) is "free": it keeps its own colour
@@ -113,14 +116,14 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
       else if (/^الخلفية/.test(ar)) next[c] = v.bg;
       else if (/النص الخفيف/.test(ar)) next[c] = mix(v.ink, v.bg, 0.35);
       else if (/النص/.test(ar)) next[c] = v.ink;
-      else if (/الأساسي/.test(ar)) next[c] = v.accent;
+      else if (/الأساسي/.test(ar)) next[c] = primary;
       else if (!structural(ar) && origBg && c !== origBg && ratio(c, origBg) < 1.25) next[c] = v.bg; // was part of the background
       else { next[c] = c; free.push(c); }
     }
     // the guarantee: two colours that were told apart in the design (an icon on its card, a yellow number on the main colour, white text on a dark panel)
     // must still be told apart after the change. A free colour that would collide gets the clearest colour available.
     const partners = (f: string) => colors.filter((d) => d !== f && !/الظل|الخطوط/.test(role(d)) && ratio(f, d) >= 2);
-    const pool = [...brandColors.filter((x) => /^#[0-9a-f]{6}$/i.test(x)), v.accent, v.ink, v.bg, v.soft, "#FFFFFF", "#14161A"];
+    const pool = [...brandColors.filter((x) => /^#[0-9a-f]{6}$/i.test(x)), primary, v.accent, v.ink, v.bg, v.soft, "#FFFFFF", "#14161A"];
     for (let pass = 0; pass < 2; pass++) {
       for (const f of free) {
         const ps = partners(f);
@@ -128,7 +131,11 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
         const need = (d: string) => Math.min(ratio(f, d), 2.2);
         const worst = (x: string) => Math.min(...ps.map((d) => ratio(x, next[d]) - need(d)));
         if (worst(next[f]) >= -0.15) continue;
-        next[f] = [f, ...pool].reduce((best, x) => (worst(x) > worst(best) + 0.05 ? x : best), next[f]);
+        // first keep the colour's own hue and only make it darker or lighter until it shows (a yellow stays yellow, a green stays green);
+        // only if that is not enough, take the clearest colour of the identity
+        const sameHue = [f, mix(f, "#000000", 0.2), mix(f, "#000000", 0.35), mix(f, "#000000", 0.5), mix(f, "#FFFFFF", 0.3), mix(f, "#FFFFFF", 0.5)];
+        const ok = sameHue.find((x) => worst(x) >= -0.15);
+        next[f] = ok ?? [...sameHue, ...pool].reduce((best, x) => (worst(x) > worst(best) + 0.05 ? x : best), next[f]);
       }
     }
     setHex(next); touch();
@@ -288,8 +295,8 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
             {variants.length > 0 && <>
               <p className="text-[12.5px] text-subtle">{L("ألوان هويتك (3 أشكال من نفس اللون)")}</p>
               <div className="flex flex-wrap gap-2">
-                {variants.map((p) => (
-                  <button key={p.name} type="button" onClick={() => applyVariant(p.colors)} className="flex items-center gap-1.5 rounded-full border border-gold-500 bg-white py-1 pe-3 ps-1 text-[13px] font-semibold">
+                {variants.map((p, vi) => (
+                  <button key={p.name} type="button" onClick={() => applyVariant(p.colors, vi)} className="flex items-center gap-1.5 rounded-full border border-gold-500 bg-white py-1 pe-3 ps-1 text-[13px] font-semibold">
                     <span className="flex overflow-hidden rounded-full">{[p.colors.bg, p.colors.accent, p.colors.ink].map((c, i) => <span key={i} className="h-6 w-4" style={{ background: c }} />)}</span>{L(p.name)}
                   </button>
                 ))}
