@@ -98,24 +98,38 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
   // «ألوان هويتك»: 3 looks of the saved identity, mapped onto the colours this design uses (by the name the design gave each one, else by lightness)
   const variants = useMemo(() => brandVariants(brandColors), [brandColors]);
   const applyVariant = (v: { bg: string; ink: string; accent: string; soft: string }) => {
-    const next: Record<string, string> = {};
     const ratio = (a: string, b: string) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-    const origBg = colors.find((k) => /^الخلفية$/.test(colorName[k]?.[0] ?? ""));
+    const role = (k: string) => colorName[k]?.[0] ?? "";
+    // structural roles follow the identity; every other colour (an icon, a clock, a highlight, a tint) is "free": it keeps its own colour
+    const structural = (ar: string) => /الظل|الخطوط|الثانية|البطاقات|^الخلفية|النص|الأساسي/.test(ar);
+    const origBg = colors.find((k) => /^الخلفية$/.test(role(k)));
+    const next: Record<string, string> = {};
+    const free: string[] = [];
     for (const c of colors) {
-      const ar = colorName[c]?.[0] ?? "";
-      next[c] = /الظل/.test(ar) ? c
-        : /الخطوط/.test(ar) ? mix(v.ink, v.bg, 0.82)
-        : /الثانية|البطاقات/.test(ar) ? v.soft
-        : /^الخلفية/.test(ar) ? v.bg
-        : /النص الخفيف/.test(ar) ? mix(v.ink, v.bg, 0.35)
-        : /النص/.test(ar) ? v.ink
-        : /الثانوي/.test(ar) ? mix(v.accent, v.bg, 0.5)
-        : /المميّز|الأساسي/.test(ar) ? v.accent
-        // a colour the design gave no role (a clock, an icon, a photo tint): keep it as it is, so natural colours stay natural.
-        // Only change it when it was part of the background (it follows the background) or would disappear on the new one.
-        : origBg && ratio(c, origBg) < 1.25 ? v.bg
-        : Math.min(ratio(c, v.bg), ratio(c, v.soft)) >= 2.2 ? c
-        : [v.accent, v.ink, "#FFFFFF", "#14161A"].sort((a, b) => Math.min(ratio(b, v.bg), ratio(b, v.soft)) - Math.min(ratio(a, v.bg), ratio(a, v.soft)))[0];
+      const ar = role(c);
+      if (/الظل/.test(ar)) next[c] = c;
+      else if (/الخطوط/.test(ar)) next[c] = mix(v.ink, v.bg, 0.82);
+      else if (/الثانية|البطاقات/.test(ar)) next[c] = v.soft;
+      else if (/^الخلفية/.test(ar)) next[c] = v.bg;
+      else if (/النص الخفيف/.test(ar)) next[c] = mix(v.ink, v.bg, 0.35);
+      else if (/النص/.test(ar)) next[c] = v.ink;
+      else if (/الأساسي/.test(ar)) next[c] = v.accent;
+      else if (!structural(ar) && origBg && c !== origBg && ratio(c, origBg) < 1.25) next[c] = v.bg; // was part of the background
+      else { next[c] = c; free.push(c); }
+    }
+    // the guarantee: two colours that were told apart in the design (an icon on its card, a yellow number on the main colour, white text on a dark panel)
+    // must still be told apart after the change. A free colour that would collide gets the clearest colour available.
+    const partners = (f: string) => colors.filter((d) => d !== f && !/الظل|الخطوط/.test(role(d)) && ratio(f, d) >= 2);
+    const pool = [...brandColors.filter((x) => /^#[0-9a-f]{6}$/i.test(x)), v.accent, v.ink, v.bg, v.soft, "#FFFFFF", "#14161A"];
+    for (let pass = 0; pass < 2; pass++) {
+      for (const f of free) {
+        const ps = partners(f);
+        if (!ps.length) continue;
+        const need = (d: string) => Math.min(ratio(f, d), 2.2);
+        const worst = (x: string) => Math.min(...ps.map((d) => ratio(x, next[d]) - need(d)));
+        if (worst(next[f]) >= -0.15) continue;
+        next[f] = [f, ...pool].reduce((best, x) => (worst(x) > worst(best) + 0.05 ? x : best), next[f]);
+      }
     }
     setHex(next); touch();
   };
