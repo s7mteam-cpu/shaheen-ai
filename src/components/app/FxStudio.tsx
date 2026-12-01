@@ -173,45 +173,43 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const hasAsk = ask.trim().length >= 4;
   const canExport = (dirty || hasAsk) && !busy && (!hasAsk || balance >= data.editCost);
 
+  const RAILTABS = TABS;
   return (
-    <EditorFrame fill dark title={L("استوديو المونتاج المبتكر")}><div className="flex min-h-0 flex-1 flex-col gap-2">
-    <div className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_420px]">
-      <div className="flex min-h-0 min-w-0 flex-col gap-2">
-<div className="flex min-h-0 items-center justify-center" style={{ flex: "1 1 0", containerType: "size" }}>
-        <div ref={box} dir="ltr" className="relative shrink-0 overflow-hidden rounded-3xl bg-black shadow-lg" style={{ width: `min(100cqw, calc(100cqh * ${w / h}))`, aspectRatio: `${w} / ${h}` }}>
-          <video ref={video} src={data.srcUrl} playsInline preload="auto" className="absolute inset-0 h-full w-full object-cover" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
-          {srcBack && <iframe key={`b${rev}`} ref={iframeBack} title={L("عناصر الخلف")} sandbox="allow-scripts" srcDoc={srcBack} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0", background: "transparent", pointerEvents: pick && pickBack ? "auto" : "none" }} />}
-          {srcBack && data.matteUrl && <video ref={matteV} src={data.matteUrl} muted playsInline preload="auto" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />}
-          {srcDoc && <iframe key={`r${rev}`} ref={iframe} title={L("معاينة مباشرة")} sandbox="allow-scripts" srcDoc={srcDoc} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0", background: "transparent", pointerEvents: pick && !(srcBack && pickBack) ? "auto" : "none" }} />}
-          {!playing && !pick && <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[54px] text-white/85 drop-shadow">▶</span>}
+    <EditorFrame fill dark bare title={L("استوديو المونتاج المبتكر — شاهين")} actions={
+      <div className="flex items-center gap-2">
+        <Link href={`/app/tools/free-montage?job=${jobId}`} className="btn btn-outline px-3 py-2 text-[13px]">{L("رجوع")}</Link>
+        <button type="button" disabled={!canExport} onClick={exportNow} className="btn btn-gold px-5 py-2 text-[14px] shadow-lg">{busy ? L("لحظات…") : `🎬 ${L("صدّر الفيديو")}${hasAsk ? ` (${data.editCost} ${L("ريشة")})` : ` (${L("مجاناً")})`}`}</button>
+      </div>}>
+    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="grid grid-cols-1 lg:min-h-0 lg:flex-1 lg:grid-cols-[74px_250px_minmax(0,1fr)_260px]">
+      <nav aria-label={L("الأدوات")} className="order-2 flex items-center gap-1.5 overflow-x-auto border-[var(--st-line)] bg-[var(--st-rail)] px-1 py-2.5 [scrollbar-width:none] max-lg:border-t lg:order-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-l">
+        {RAILTABS.map(([id, ic, lb]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => { setTab(id); if (id !== "els") setPick(false); }} className={`flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold ${tab === id ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-transparent text-[var(--st-muted)] hover:bg-white/5"}`}><span className="text-[18px]" aria-hidden>{ic}</span>{L(lb)}</button>)}
+      </nav>
+      <div className="order-1 flex min-h-0 min-w-0 flex-col items-center gap-2.5 overflow-hidden [background:var(--st-stage)] p-3.5 lg:order-3 [&>*]:shrink-0">
+        <div className="flex min-h-0 w-full items-center justify-center" style={{ flex: "1 1 0", containerType: "size" }}>
+          <div ref={box} dir="ltr" className="relative shrink-0 overflow-hidden rounded-3xl border-2 border-[#C9A45C] bg-black shadow-[0_18px_45px_rgba(0,0,0,.65)]" style={{ width: `min(${tall ? 330 : 520}px, 100cqw, calc(100cqh * ${w / h}))`, aspectRatio: `${w} / ${h}` }}>
+            <video ref={video} src={data.srcUrl} playsInline preload="auto" className="absolute inset-0 h-full w-full object-cover" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
+            {srcBack && <iframe key={`b${rev}`} ref={iframeBack} title={L("عناصر الخلف")} sandbox="allow-scripts" srcDoc={srcBack} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0", background: "transparent", pointerEvents: pick && pickBack ? "auto" : "none" }} />}
+            {srcBack && data.matteUrl && <video ref={matteV} src={data.matteUrl} muted playsInline preload="auto" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />}
+            {srcDoc && <iframe key={`r${rev}`} ref={iframe} title={L("معاينة مباشرة")} sandbox="allow-scripts" srcDoc={srcDoc} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0", background: "transparent", pointerEvents: pick && !(srcBack && pickBack) ? "auto" : "none" }} />}
+            {!playing && !pick && <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[54px] text-white/85 drop-shadow">▶</span>}
+          </div>
         </div>
-</div>
-        <div className="flex items-center gap-3" dir="ltr">
-          <button type="button" onClick={toggle} className="btn btn-outline px-4 py-2 text-[15px]">{playing ? "⏸" : "▶"}</button>
-          <input type="range" min={0} max={seconds} step={0.05} value={t} onChange={(e) => seek(Number(e.target.value))} className="min-w-0 flex-1" aria-label={L("موضع الفيديو")} />
-          <span className="w-[86px] text-end text-[13px] tabular-nums text-subtle">{mmss(t)} / {mmss(seconds)}</span>
+        <div className="flex w-full max-w-md items-center gap-3" dir="ltr">
+          <button type="button" onClick={toggle} className="rounded-lg bg-[var(--st-gold)] px-3 py-1.5 text-[14px] font-bold text-[var(--st-bg)]">{playing ? "⏸" : "▶"}</button>
+          <input type="range" min={0} max={seconds} step={0.05} value={t} onChange={(e) => seek(Number(e.target.value))} className="min-w-0 flex-1 accent-[#C9A45C]" aria-label={L("موضع الفيديو")} />
+          <span className="w-[86px] text-end text-[12px] tabular-nums text-[var(--st-muted)]">{mmss(t)} / {mmss(seconds)}</span>
         </div>
-        {pages.length > 1 && <div className="flex flex-wrap gap-1.5">{pages.map((p, i) => <button key={i} type="button" onClick={() => seek(p.a + 0.05)} className={`rounded-lg border px-2.5 py-1 text-[12px] ${i === idx ? "border-gold-500 bg-gold-500/10 font-semibold" : "border-line bg-white"}`}>{L("مقطع")} {i + 1} · <span dir="ltr">{mmss(p.a)}</span></button>)}</div>}
-        <p className="text-[12px] text-subtle">{L("المعاينة تقريبية؛ الفيديو المصدَّر هو المرجع. التعديل على المقطع الظاهر الآن.")}</p>
+        <p className="text-[11px] text-[var(--st-muted)]">{L("المعاينة تقريبية؛ الفيديو المصدَّر هو المرجع. التعديل على المقطع الظاهر الآن.")}</p>
       </div>
 
-      <div className="card flex min-w-0 flex-col gap-4 p-4 sm:p-5 lg:min-h-0 lg:overflow-y-auto">
-        <div className="flex flex-wrap gap-1.5">{TABS.map(([id, icon, name]) => <button key={id} type="button" onClick={() => { setTab(id); if (id !== "els") setPick(false); }} className={`rounded-xl border px-3 py-2 text-[14px] ${tab === id ? "border-gold-500 bg-gold-500/10 font-semibold text-navy-900" : "border-line bg-white"}`}>{icon} {L(name)}</button>)}</div>
+      <div className="order-3 flex min-w-0 flex-col gap-2.5 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 text-[var(--st-text)] lg:order-2 lg:min-h-0 lg:overflow-y-auto lg:border-l">
+        <h3 className="mb-1 text-[14px] font-black text-[var(--st-gold)]">{L(RAILTABS.find((r) => r[0] === tab)?.[2] ?? "")}</h3>
 
         {tab === "els" && <div className="flex flex-col gap-3">
           <button type="button" onClick={() => { video.current?.pause(); setPick((x) => !x); if (pick) setSelEl(null); }} className={`btn px-4 py-2.5 text-[15px] ${pick ? "btn-gold" : "btn-outline"}`}>{pick ? `✅ ${L("خلصت التحريك")}` : `🖐️ ${L("اختر وحرّك عنصر")}`}</button>
           {srcBack && <div className="flex gap-2">{([[false, "عناصر الأمام"], [true, "عناصر الخلف (ورا المتحدث)"]] as const).map(([b, name]) => <button key={name} type="button" aria-pressed={pickBack === b} onClick={() => { setPickBack(b); setSelEl(null); }} className={`rounded-lg border px-3 py-1.5 text-[13px] ${pickBack === b ? "border-gold-500 bg-gold-500/10 font-semibold" : "border-line bg-white"}`}>{L(name)}</button>)}</div>}
           <p className="text-[13px] text-subtle">{L("وقّف الفيديو عند العنصر، فعّل الزر، ثم اضغط العنصر بالمعاينة واسحبه لمكانه. اضغط مرة ثانية داخله لاختيار جزء منه.")}</p>
-          {selEl && <div className="rounded-xl border border-line bg-tint p-3">
-            <p className="truncate text-[14px] font-semibold text-navy-900">{selEl.text || L("عنصر مرسوم")}</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" className="btn btn-outline px-3 py-1.5 text-[14px]" onClick={() => setEl((e) => ({ ...e, hide: false, s: Math.min(3, Math.round((e.s + 0.1) * 100) / 100) }))}>➕ {L("كبّر")}</button>
-              <button type="button" className="btn btn-outline px-3 py-1.5 text-[14px]" onClick={() => setEl((e) => ({ ...e, hide: false, s: Math.max(0.3, Math.round((e.s - 0.1) * 100) / 100) }))}>➖ {L("صغّر")}</button>
-              <button type="button" className="btn btn-outline px-3 py-1.5 text-[14px] text-red-700" onClick={() => setEl((e) => ({ ...e, hide: true }))}>🗑️ {L("احذف")}</button>
-              <button type="button" className="btn btn-outline px-3 py-1.5 text-[14px]" onClick={() => setEl(() => null)}>↩️ {L("رجّعه مثل ما كان")}</button>
-            </div>
-            {cur && !cur.hide && <p className="mt-2 text-[12px] text-subtle" dir="ltr">{Math.round(cur.s * 100)}%</p>}
-          </div>}
           {hidden.length > 0 && <div className="flex flex-col gap-1.5"><span className="text-[13px] font-semibold">{L("عناصر محذوفة بهذا المقطع")}</span>{hidden.map(([sel], n) => <button key={sel} type="button" className="rounded-lg border border-line bg-white px-3 py-1.5 text-start text-[13px]" onClick={() => { setEls((p) => { const c = { ...(p[idx] ?? {}) }; delete c[sel]; return { ...p, [idx]: c }; }); setDirty(true); }}>↩️ {L("رجّع العنصر")} {n + 1}</button>)}</div>}
         </div>}
 
@@ -222,7 +220,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
         </div>}
 
         {tab === "colors" && <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-4 gap-3">{colors.map((c) => <label key={c} className="flex flex-col items-center gap-1 text-[12px] text-subtle"><input type="color" value={hex[c] ?? c} onChange={(e) => { const v = e.target.value; setHex((p) => ({ ...p, [c]: v })); setDirty(true); }} className="h-11 w-full cursor-pointer rounded-lg border border-line" /><span dir="ltr">{hex[c] ?? c}</span></label>)}</div>
+          <div className="grid grid-cols-2 gap-2.5">{colors.map((c) => <label key={c} className="flex cursor-pointer flex-col gap-1.5 rounded-xl border border-line bg-white px-3 py-2.5 text-[13px]"><span className="font-semibold">{L("لون")}</span><span className="relative flex h-10 items-center justify-center rounded-xl border border-line text-[11px] font-bold" dir="ltr" style={{ background: hex[c] ?? c, color: "#fff", textShadow: "0 1px 2px rgba(0,0,0,.6)" }}>{(hex[c] ?? c).toUpperCase()}<input type="color" value={hex[c] ?? c} onChange={(e) => { const v = e.target.value; setHex((p) => ({ ...p, [c]: v })); setDirty(true); }} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" aria-label={L("لون")} /></span></label>)}</div>
           <p className="text-[12px] text-subtle">{L("تغيير اللون يطبّق على كل مقاطع الفيديو.")}</p>
           {Object.keys(hex).length > 0 && <button type="button" className="btn btn-outline self-start px-3 py-1.5 text-[14px]" onClick={() => setHex({})}>↩️ {L("رجّع الألوان الأصلية")}</button>}
         </div>}
@@ -250,13 +248,25 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
           {hasAsk && balance < data.editCost && <p className="text-[13px] text-red-700">{L("رصيدك ما يكفي.")}</p>}
         </div>}
 
-        {err && <p className="text-[14px] text-red-700">{err}</p>}
-        <div className="mt-1 flex flex-wrap items-center gap-2 border-t border-line pt-4">
-          <button type="button" disabled={!canExport} onClick={exportNow} className="btn btn-gold px-6 py-3 text-[15px]">{busy ? L("لحظات…") : `🎬 ${L("صدّر الفيديو بالتعديلات")}${hasAsk ? ` (${data.editCost} ${L("ريشة")})` : ` (${L("مجاناً")})`}`}</button>
-          <Link href={`/app/tools/free-montage?job=${jobId}`} className="btn btn-outline px-4 py-3 text-[14px]">{L("رجوع")}</Link>
-        </div>
-        <p className="text-[12px] text-subtle">{L("التصدير يطلع فيديو جديد بـ«أعمالي»، والمونتاج الأصلي يبقى كما هو.")}</p>
+        {err && <p className="text-[14px] text-red-400">{err}</p>}
+        <p className="text-[11px] text-[var(--st-muted)]">{L("التصدير يطلع فيديو جديد بـ«أعمالي»، والمونتاج الأصلي يبقى كما هو.")}</p>
       </div>
+      <aside className="order-4 flex min-w-0 flex-col gap-3 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 text-[var(--st-text)] lg:min-h-0 lg:overflow-y-auto lg:border-r">
+        <h3 className="text-[14px] font-black text-[var(--st-gold)]">{L("خصائص العنصر المحدد")}</h3>
+        {selEl ? (
+          <div className="rounded-xl border border-[var(--st-line)] bg-[var(--st-card)] p-3">
+            <p className="truncate text-[14px] font-semibold text-[var(--st-text)]">{selEl.text || L("عنصر مرسوم")}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" className="btn btn-outline px-3 py-1.5 text-[14px]" onClick={() => setEl((e) => ({ ...e, hide: false, s: Math.min(3, Math.round((e.s + 0.1) * 100) / 100) }))}>➕ {L("كبّر")}</button>
+              <button type="button" className="btn btn-outline px-3 py-1.5 text-[14px]" onClick={() => setEl((e) => ({ ...e, hide: false, s: Math.max(0.3, Math.round((e.s - 0.1) * 100) / 100) }))}>➖ {L("صغّر")}</button>
+              <button type="button" className="btn btn-outline px-3 py-1.5 text-[14px] text-red-700" onClick={() => setEl((e) => ({ ...e, hide: true }))}>🗑️ {L("احذف")}</button>
+              <button type="button" className="btn btn-outline px-3 py-1.5 text-[14px]" onClick={() => setEl(() => null)}>↩️ {L("رجّعه مثل ما كان")}</button>
+            </div>
+            {cur && !cur.hide && <p className="mt-2 text-[12px] text-subtle" dir="ltr">{Math.round(cur.s * 100)}%</p>}
+          </div>
+        ) : <p className="text-[12px] leading-6 text-[var(--st-muted)]">{L("من تبويب «العناصر» فعّل التحريك، ثم اضغط أي عنصر بالمعاينة لتكبّره أو تصغّره أو تحذفه.")}</p>}
+        {pages.length > 1 && <div className="mt-1 flex flex-col gap-1.5 border-t border-[var(--st-line)] pt-3"><span className="text-[12px] font-bold text-[var(--st-muted)]">{L("المقاطع")}</span><div className="flex flex-wrap gap-1.5">{pages.map((p, i) => <button key={i} type="button" onClick={() => seek(p.a + 0.05)} className={`rounded-lg border px-2.5 py-1 text-[12px] ${i === idx ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] font-semibold text-[var(--st-gold)]" : "border-[var(--st-line)] text-[var(--st-muted)]"}`}>{L("مقطع")} {i + 1} · <span dir="ltr">{mmss(p.a)}</span></button>)}</div></div>}
+      </aside>
     </div>
     <div className="shrink-0"><FxTimeline total={seconds} t={t} playing={playing} onToggle={toggle} onSeek={seek} pages={pages} idx={idx} words={data.words ?? []} hasMusic={!!data.sound?.music} hasSfx={!!data.sound?.sfx} hasMatte={!!data.matteUrl}
       edits={Object.fromEntries(Object.entries(els).map(([k, m]) => [Number(k), Object.keys(m).length]))}

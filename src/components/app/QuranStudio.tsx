@@ -11,6 +11,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { QuranVideo } from "@/remotion/QuranVideo";
 import { MAX_AYAT, QFPS, Q_FONTS, Q_STYLES, SURAHS, qDims, qFrames, type QAyah, type QuranSpec, type Reciter } from "@/remotion/quran";
 import { createClient } from "@/lib/supabase/client";
+import { EditorFrame } from "@/components/app/EditorFrame";
+import { QuranTimeline } from "@/components/app/QuranTimeline";
+import type { PlayerRef } from "@remotion/player";
+
+type Rail = "quran" | "bg" | "look";
+const RAIL: [Rail, string, string][] = [["quran", "📖", "السورة"], ["bg", "🌄", "الخلفية"], ["look", "🎨", "الشكل"]];
+const G = ({ on, children }: { on: boolean; children: React.ReactNode }) => <div className={on ? "flex flex-col gap-4" : "hidden"}>{children}</div>;
 
 const BG_PRESETS: [string, string][] = [
   ["ocean waves calm", "🌊 بحر"], ["clouds sky timelapse", "☁️ سماء وغيوم"], ["green forest nature", "🌳 طبيعة خضراء"], ["night sky stars", "✨ نجوم وليل"],
@@ -45,6 +52,8 @@ export function QuranStudio({ costPer30, balance }: { costPer30: number; balance
   const [bgHits, setBgHits] = useState<BgHit[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [job, setJob] = useState<{ id: string; status: string; progress: number; url?: string } | null>(null);
+  const [rail, setRail] = useState<Rail>("quran");
+  const player = useRef<PlayerRef>(null);
   const seq = useRef(0);
   const count = SURAHS[spec.surah - 1][1];
 
@@ -140,11 +149,37 @@ export function QuranStudio({ costPer30, balance }: { costPer30: number; balance
     );
   }
 
+  const exportBtn = (
+    <button type="button" disabled={!spec.ayahs.length || loading || !!busy || balance < cost} className="btn btn-gold px-5 py-2 text-[14px] shadow-lg disabled:opacity-60"
+      onClick={async () => { const d = await post<{ jobId: string }>("export", { spec }); if (d) setJob({ id: d.jobId, status: "queued", progress: 0 }); }}>
+      {busy === "export" ? L("جاري الإرسال…") : LT(`⬇️ صدّر الفيديو (${cost} ريشة)`, `Export video (${cost} credits)`)}
+    </button>
+  );
   return (
-    <div className="grid gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
-      <div className="flex flex-col gap-5">
+    <EditorFrame fill dark bare title={L("استوديو الفيديو القرآني — شاهين")} actions={exportBtn}>
+    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="grid grid-cols-1 lg:min-h-0 lg:flex-1 lg:grid-cols-[74px_250px_minmax(0,1fr)_260px]">
+      <nav aria-label={L("الأدوات")} className="order-2 flex items-center gap-1.5 overflow-x-auto border-[var(--st-line)] bg-[var(--st-rail)] px-1 py-2.5 [scrollbar-width:none] max-lg:border-t lg:order-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-l">
+        {RAIL.map(([id, ic, lb]) => <button key={id} type="button" aria-pressed={rail === id} onClick={() => setRail(id)} className={`flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold ${rail === id ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-transparent text-[var(--st-muted)] hover:bg-white/5"}`}><span className="text-[18px]" aria-hidden>{ic}</span>{L(lb)}</button>)}
+      </nav>
+      <div className="order-1 flex min-h-0 min-w-0 flex-col items-center gap-2.5 overflow-hidden [background:var(--st-stage)] p-3.5 lg:order-3 [&>*]:shrink-0">
+        <div className="flex min-h-0 w-full items-center justify-center" style={{ flex: "1 1 0", containerType: "size" }}>
+          {/* the player measures itself left-to-right: inside an Arabic (RTL) page it slid off-screen and looked black */}
+          <div dir="ltr" className="relative shrink-0 overflow-hidden rounded-3xl border-2 border-[#C9A45C] bg-black shadow-[0_18px_45px_rgba(0,0,0,.65)]" style={{ width: `min(${spec.aspect === "16:9" ? 520 : spec.aspect === "1:1" ? 340 : 300}px, 100cqw, calc(100cqh * ${width / height}))`, aspectRatio: `${width} / ${height}` }}>
+            {spec.ayahs.length > 0 ? (
+              <Player ref={player} component={QuranVideo as unknown as React.FC<Record<string, unknown>>} inputProps={spec as unknown as Record<string, unknown>}
+                durationInFrames={frames} fps={QFPS} compositionWidth={width} compositionHeight={height} controls acknowledgeRemotionLicense
+                initialFrame={Math.round((1.4 + 0.6) * QFPS)} style={{ width: "100%" }} />
+            ) : <div className="flex h-full items-center justify-center p-4 text-center text-white/70">{loading ? L("جاري التجهيز…") : L("اختر السورة والآيات")}</div>}
+          </div>
+        </div>
+      </div>
+
+      <div className="order-3 flex min-w-0 flex-col gap-2.5 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 lg:order-2 lg:min-h-0 lg:overflow-y-auto lg:border-l">
+        <h3 className="mb-1 text-[14px] font-black text-[var(--st-gold)]">{L(RAIL.find((r) => r[0] === rail)?.[2] ?? "")}</h3>
+        <G on={rail === "quran"}>
         <section className="card flex flex-col gap-4 p-5">
-          <h2 className="text-[18px] font-bold text-navy-900">📖 {L("السورة والآيات")}</h2>
+          <h2 className="text-[14px] font-bold">📖 {L("السورة والآيات")}</h2>
           <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
             <label className="flex flex-col gap-1.5"><span className="label">{L("السورة")}</span>
               <select value={spec.surah} onChange={(e) => { const s = +e.target.value; set({ surah: s, from: 1, to: Math.min(SURAHS[s - 1][1], 7) }); }} className="field">
@@ -164,14 +199,11 @@ export function QuranStudio({ costPer30, balance }: { costPer30: number; balance
           )}
           <p className="text-[12px] text-subtle">{LT(`لين ${MAX_AYAT} آية بالفيديو. النص من المصحف بالرسم العثماني (مصدر موثوق)، وما يقدر أحد يعدّله.`, `Up to ${MAX_AYAT} ayat. The text comes from the Uthmani mushaf (a trusted source) and can't be edited.`)}</p>
           {loading && <p className="text-[13px] text-subtle">{L("جاري جلب الآيات…")}</p>}
-          {spec.ayahs.length > 0 && (
-            <ol className="flex max-h-64 flex-col gap-2 overflow-y-auto rounded-xl bg-canvas p-3 text-[19px] leading-9 text-navy-900" style={{ fontFamily: '"Amiri Quran", Amiri, serif' }}>
-              {spec.ayahs.map((a) => <li key={a.n}>{a.text} {a.n > 0 && <span className="text-[#9A7A35]">﴿{a.n}﴾</span>}</li>)}
-            </ol>
-          )}
         </section>
 
-        <Card more title={L("الخلفية")} icon="🌄">
+        </G>
+        <G on={rail === "bg"}>
+        <Card more open title={L("الخلفية")} icon="🌄">
           <div className="flex flex-wrap gap-2">
             <button type="button" aria-pressed={!spec.bg} onClick={() => set({ bg: null })} className="chip">{L("🌙 سماء ليلية (بدون صورة)")}</button>
             {BG_PRESETS.map(([q, l]) => <button key={q} type="button" disabled={!!busy} onClick={async () => { const d = await post<{ videos: BgHit[] }>("bg", { q }); if (d) setBgHits(d.videos); }} className="chip">{L(l)}</button>)}
@@ -201,7 +233,9 @@ export function QuranStudio({ costPer30, balance }: { costPer30: number; balance
           <p className="text-[11px] text-subtle">{L("خلفيات طبيعية هادئة من Pixabay (مجانية للاستخدام التجاري)، ونستبعد اللي فيها أشخاص. الفيديو بدون موسيقى.")}</p>
         </Card>
 
-        <Card more title={L("الشكل")} icon="🎨">
+        </G>
+        <G on={rail === "look"}>
+        <Card more open title={L("الشكل")} icon="🎨">
           <div className="flex flex-wrap gap-2">{Q_STYLES.map(([v, l]) => <button key={v} type="button" aria-pressed={spec.style === v} onClick={() => set({ style: v })} className="chip">{L(l)}</button>)}</div>
           <div className="flex flex-wrap gap-2">{([["9:16", "طولي (ريلز)"], ["1:1", "مربع"], ["16:9", "عرضي (يوتيوب)"]] as const).map(([v, l]) => <button key={v} type="button" aria-pressed={spec.aspect === v} onClick={() => set({ aspect: v })} className="chip">{L(l)}</button>)}</div>
           <div className="flex flex-col gap-1.5">
@@ -228,25 +262,24 @@ export function QuranStudio({ costPer30, balance }: { costPer30: number; balance
               <input type="checkbox" checked={spec.quality === "4k"} onChange={(e) => set({ quality: e.target.checked ? "4k" : "1080" })} className="h-5 w-5" /></label>
           </div>
         </Card>
+        </G>
       </div>
-
-      <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:order-first lg:self-start">
-        {/* the player measures itself left-to-right: inside an Arabic (RTL) page it slid off-screen and looked black */}
-        <div dir="ltr" className="mx-auto w-full overflow-hidden rounded-2xl bg-black shadow-lg" style={{ maxWidth: spec.aspect === "9:16" ? "min(100%, calc((100vh - 11rem) * 0.5625))" : "100%" }}>
-          {spec.ayahs.length > 0 ? (
-            <Player component={QuranVideo as unknown as React.FC<Record<string, unknown>>} inputProps={spec as unknown as Record<string, unknown>}
-              durationInFrames={frames} fps={QFPS} compositionWidth={width} compositionHeight={height} controls acknowledgeRemotionLicense
-              initialFrame={Math.round((1.4 + 0.6) * QFPS)} style={{ width: "100%" }} />
-          ) : <div className="flex aspect-[9/16] items-center justify-center text-white/70">{loading ? L("جاري التجهيز…") : L("اختر السورة والآيات")}</div>}
-        </div>
-        <p className="text-[13px] text-subtle">{LT(`المدة تقريباً ${Math.round(seconds)} ثانية · التكلفة ${cost} ريشة · رصيدك ${balance}`, `About ${Math.round(seconds)}s · costs ${cost} credits · balance ${balance}`)}</p>
-        {err && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-800">{err}</p>}
-        <button type="button" disabled={!spec.ayahs.length || loading || !!busy || balance < cost} className="btn btn-gold w-full py-4 text-[17px]"
-          onClick={async () => { const d = await post<{ jobId: string }>("export", { spec }); if (d) setJob({ id: d.jobId, status: "queued", progress: 0 }); }}>
-          {busy === "export" ? L("جاري الإرسال…") : LT(`صدّر الفيديو (${cost} ريشة)`, `Export video (${cost} credits)`)}
-        </button>
-        {balance < cost && <Link href="/app/account" className="text-center text-[13px] font-semibold text-navy-700 underline">{L("رصيدك ما يكفي — اشحن الريش")}</Link>}
+      <aside className="order-4 flex min-w-0 flex-col gap-3 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 text-[var(--st-text)] lg:min-h-0 lg:overflow-y-auto lg:border-r">
+        <h3 className="text-[14px] font-black text-[var(--st-gold)]">{L("الآيات والتكلفة")}</h3>
+        <p className="text-[12px] leading-6 text-[var(--st-muted)]">{LT(`المدة تقريباً ${Math.round(seconds)} ثانية · التكلفة ${cost} ريشة · رصيدك ${balance}`, `About ${Math.round(seconds)}s · costs ${cost} credits · balance ${balance}`)}</p>
+        {err && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-[13px] text-red-800">{err}</p>}
+        {balance < cost && <Link href="/app/account" className="text-[13px] font-semibold text-[var(--st-gold)] underline">{L("رصيدك ما يكفي — اشحن الريش")}</Link>}
+          {spec.ayahs.length > 0 && (
+            <ol className="flex max-h-[40vh] flex-col gap-2 overflow-y-auto rounded-xl bg-[var(--st-card)] p-3 text-[18px] leading-9 text-[var(--st-text)]" style={{ fontFamily: '"Amiri Quran", Amiri, serif' }}>
+              {spec.ayahs.map((a) => <li key={a.n}>{a.text} {a.n > 0 && <span className="text-[#9A7A35]">﴿{a.n}﴾</span>}</li>)}
+            </ol>
+          )}
       </aside>
     </div>
+    <div className="flex shrink-0 flex-col gap-2">
+      <QuranTimeline spec={spec} player={player} total={seconds} />
+    </div>
+    </div>
+    </EditorFrame>
   );
 }

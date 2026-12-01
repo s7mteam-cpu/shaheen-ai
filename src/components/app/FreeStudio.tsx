@@ -9,6 +9,7 @@ import type { VoiceItem } from "@/lib/voiceMatch";
 import { VoicePick } from "@/components/app/VoicePick";
 import { Card } from "@/components/app/Collapse";
 import { FreeTimeline, type Trim } from "@/components/app/FreeTimeline";
+import { EditorFrame } from "@/components/app/EditorFrame";
 import { MusicEditor } from "@/components/app/MusicEditor";
 import type { Music } from "@/remotion/montage";
 import { DEFAULT_LOGO_BOX, LogoDrag, LogoSize, type LogoBox } from "@/components/app/LogoDrag";
@@ -30,6 +31,10 @@ export type StudioData = {
 const OFFSET = 0.4;
 const social = Object.keys(BRANDS) as BrandId[];
 const card = "card flex flex-col gap-3 p-4";
+
+type Rail = "texts" | "design" | "audio" | "more";
+const RAIL: [Rail, string, string][] = [["texts", "✍️", "النصوص"], ["design", "🎨", "التصميم"], ["audio", "🎵", "الصوت"], ["more", "✨", "المزيد"]];
+const G = ({ on, children }: { on: boolean; children: React.ReactNode }) => <div className={on ? "flex flex-col gap-4" : "hidden"}>{children}</div>;
 
 /** «تصميم مبتكر»: the finished design plays LIVE inside a sandboxed frame; every edit shows at once. The mp4 is drawn only on export. */
 /** Put in front of the sandboxed page: tells this page the first error that happens inside it (so a blank picture shows its cause). */
@@ -64,6 +69,7 @@ export function FreeStudio({ jobId, data, busy, kitLogo, editCost, balance, onRe
   const [loadErr, setLoadErr] = useState(false);
   const [ready, setReady] = useState(false);
   const [runErr, setRunErr] = useState("");
+  const [rail, setRail] = useState<Rail>("texts");
   const [playing, setPlaying] = useState(false);
   const [frame, setFrame] = useState(0);
   const [msg, setMsg] = useState<string | null>(data.editError || null);
@@ -191,79 +197,73 @@ export function FreeStudio({ jobId, data, busy, kitLogo, editCost, balance, onRe
   }
 
   const [aw, ah] = data.aspect.split(":").map(Number);
-  const boxStyle: React.CSSProperties = ah > aw ? { height: 540, aspectRatio: `${aw} / ${ah}`, maxWidth: "100%" } : { width: "100%", maxWidth: 560, aspectRatio: `${aw} / ${ah}` };
   const mm = (f: number) => { const s = Math.floor(f / 30); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,360px)_1fr]">
-      {cropFile && <LogoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadLogo(f); }} />}
-      <div className="flex flex-col items-center gap-3 lg:sticky lg:top-4 lg:self-start">
-        <div className="text-[13px] text-subtle">{L("معاينة مباشرة")} · {L("أي تعديل تسويه يبان بالفيديو على طول.")}</div>
-        <div className="relative overflow-hidden rounded-2xl bg-black shadow-md" style={boxStyle}>
-          {html && !loadErr ? <iframe key={reloads} ref={iframe} allow="autoplay" title={L("معاينة مباشرة")} sandbox="allow-scripts" srcDoc={html} className="absolute inset-0 h-full w-full border-0" /> : <div className="grid h-full place-items-center p-6 text-center text-[14px] text-white/80">{loadErr ? L("تعذّر تحميل المعاينة. حدّث الصفحة.") : L("جاري تجهيز المعاينة…")}</div>}
-          {logo.on && logo.url && <LogoDrag box={logo.box} onChange={(b) => setLogo((p) => ({ ...p, box: b }))} />}
+    <>
+    {cropFile && <LogoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadLogo(f); }} />}
+    <EditorFrame fill dark bare title={L("استوديو التصميم المتحرك — شاهين")} actions={
+      <button type="button" disabled={!!busy} onClick={() => act("export")} className="btn btn-gold px-5 py-2 text-[14px] shadow-lg">{data.exportUrl ? L("🔄 صدّر من جديد") : L("⬇️ تصدير الفيديو (MP4)")}</button>}>
+    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="grid grid-cols-1 lg:min-h-0 lg:flex-1 lg:grid-cols-[74px_250px_minmax(0,1fr)_260px]">
+      <nav aria-label={L("الأدوات")} className="order-2 flex items-center gap-1.5 overflow-x-auto border-[var(--st-line)] bg-[var(--st-rail)] px-1 py-2.5 [scrollbar-width:none] max-lg:border-t lg:order-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-l">
+        {RAIL.map(([id, ic, lb]) => <button key={id} type="button" aria-pressed={rail === id} onClick={() => setRail(id)} className={`flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold ${rail === id ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-transparent text-[var(--st-muted)] hover:bg-white/5"}`}><span className="text-[18px]" aria-hidden>{ic}</span>{L(lb)}</button>)}
+      </nav>
+      <div className="order-1 flex min-h-0 min-w-0 flex-col items-center gap-2.5 overflow-hidden [background:var(--st-stage)] p-3.5 lg:order-3 [&>*]:shrink-0">
+        <div className="flex min-h-0 w-full items-center justify-center" style={{ flex: "1 1 0", containerType: "size" }}>
+          <div className="relative shrink-0 overflow-hidden rounded-3xl border-2 border-[#C9A45C] bg-black shadow-[0_18px_45px_rgba(0,0,0,.65)]" style={{ width: `min(${ah > aw ? 330 : 520}px, 100cqw, calc(100cqh * ${aw / ah}))`, aspectRatio: `${aw} / ${ah}` }}>
+            {html && !loadErr ? <iframe key={reloads} ref={iframe} allow="autoplay" title={L("معاينة مباشرة")} sandbox="allow-scripts" srcDoc={html} className="absolute inset-0 h-full w-full border-0" /> : <div className="grid h-full place-items-center p-6 text-center text-[14px] text-white/80">{loadErr ? L("تعذّر تحميل المعاينة. حدّث الصفحة.") : L("جاري تجهيز المعاينة…")}</div>}
+            {logo.on && logo.url && <LogoDrag box={logo.box} onChange={(b) => setLogo((p) => ({ ...p, box: b }))} />}
+          </div>
         </div>
         {runErr && <p dir="ltr" role="alert" className="w-full max-w-[360px] rounded-lg bg-red-50 p-2 text-start text-[12px] text-red-800">⚠️ {L("خطأ داخل التصميم")}: {runErr}</p>}
-        <div className="flex w-full max-w-[360px] items-center gap-3">
-          <button type="button" onClick={toggle} disabled={!ready} className="btn btn-gold h-11 w-11 shrink-0 rounded-full p-0 text-lg" aria-label={playing ? L("إيقاف") : L("تشغيل")}>{playing ? "❚❚" : "▶"}</button>
-          <input type="range" min={0} max={total - 1} value={Math.min(frame, total - 1)} onChange={(e) => seek(Number(e.target.value))} className="flex-1 accent-navy-700" aria-label={L("الوقت")} />
-          <span dir="ltr" className="w-[84px] text-end text-[12px] text-subtle">{mm(frame)} / {mm(total)}</span>
+        <div className="flex w-full max-w-md items-center gap-3">
+          <button type="button" onClick={toggle} disabled={!ready} className="h-10 w-10 shrink-0 rounded-full bg-[var(--st-gold)] p-0 text-lg font-bold text-[var(--st-bg)] disabled:opacity-50" aria-label={playing ? L("إيقاف") : L("تشغيل")}>{playing ? "❚❚" : "▶"}</button>
+          <input type="range" dir="ltr" min={0} max={total - 1} value={Math.min(frame, total - 1)} onChange={(e) => seek(Number(e.target.value))} className="flex-1 accent-[#C9A45C]" aria-label={L("الوقت")} />
+          <span dir="ltr" className="w-[84px] text-end text-[12px] text-[var(--st-muted)]">{mm(frame)} / {mm(total)}</span>
         </div>
+        <p className="text-[11px] text-[var(--st-muted)]">{L("أي تعديل تسويه يبان بالفيديو على طول.")} {saving === "saving" ? L("جاري الحفظ…") : saving === "saved" ? L("✓ محفوظ") : ""}</p>
         {data.voiceUrl && <audio ref={voice} src={data.voiceUrl} preload="auto" />}
         {data.musicUrl && <audio ref={music} src={data.musicUrl} preload="auto" loop />}
         {own?.url && <audio ref={ownRef} src={own.url} preload="auto" />}
-        <FreeTimeline beats={data.beats} total={data.cseconds} playhead={frame / 30} trim={trim} onTrim={setTrim} disabled={!!busy}
-          voice={data.voiceUrl ? { at: OFFSET, dur: Math.max(1, data.cseconds - OFFSET - 1.2) } : null} music={!!data.musicUrl && musicOn}
-          own={own ? { at: own.at ?? 0, len: (own.end ?? own.dur ?? 3) - (own.start ?? 0), name: own.name } : null}
-          onOwnMove={(at) => setOwn((p) => (p ? { ...p, at: +at.toFixed(2) } : p))} onSeek={(sec) => seek(Math.round(sec * 30))} />
-        <p className="text-[12px] text-subtle">{saving === "saving" ? L("جاري الحفظ…") : saving === "saved" ? L("✓ محفوظ") : ""}</p>
       </div>
 
-      <div className="flex flex-col gap-4">
-        {busy && <div className="card p-4"><Progress value={busy.progress || 5} label={busy.kind === "export" ? L("جاري تجهيز الفيديو…") : L("جاري التسجيل…")} /></div>}
-        {msg && <p className="rounded-xl bg-amber-50 px-4 py-3 text-[14px] text-amber-900">{L(msg)}</p>}
-        {err && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-800">{err}</p>}
-        {busy && busy.kind === "export" && <p className="rounded-xl bg-amber-50 px-4 py-3 text-[14px] text-amber-900">{L("الفيديو يتجهز بآخر تعديلاتك لحظة الضغط. اللوحة مقفلة لين يخلص، وبعدها تقدر تعدّل وتصدّر من جديد.")}</p>}
+      <div className="order-3 flex min-w-0 flex-col gap-2.5 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 lg:order-2 lg:min-h-0 lg:overflow-y-auto lg:border-l">
+        <h3 className="mb-1 text-[14px] font-black text-[var(--st-gold)]">{L(RAIL.find((r) => r[0] === rail)?.[2] ?? "")}</h3>
+        {busy && <div className="card p-3"><Progress value={busy.progress || 5} label={busy.kind === "export" ? L("جاري تجهيز الفيديو…") : L("جاري التسجيل…")} /></div>}
+        {msg && <p className="rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-900">{L(msg)}</p>}
+        {err && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-[13px] text-red-800">{err}</p>}
+        {busy && busy.kind === "export" && <p className="rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-900">{L("الفيديو يتجهز بآخر تعديلاتك لحظة الضغط. اللوحة مقفلة لين يخلص، وبعدها تقدر تعدّل وتصدّر من جديد.")}</p>}
         <fieldset disabled={!!busy} className={`m-0 flex min-w-0 flex-col gap-4 border-0 p-0 ${busy ? "pointer-events-none opacity-60" : ""}`}>
-
-        <Card more title={L("النصوص")} icon="✍️">
+        <G on={rail === "texts"}>
+        <Card more open title={L("النصوص")} icon="✍️">
           {fields.map((f, i) => <label key={f.key} className="flex flex-col gap-1 text-[13px] text-subtle">{f.label}<input value={f.value} maxLength={200} onChange={(e) => setFields(fields.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} className="field text-[15px] text-ink" /></label>)}
         </Card>
 
-        {data.voiceover && (
-          <Card more title={L("تعليق صوتي")} icon="🎙️">
-            {narr.map((n, i) => <textarea key={i} rows={2} maxLength={220} value={n} onChange={(e) => setNarr(narr.map((x, j) => (j === i ? e.target.value : x)))} className="field text-[14px]" aria-label={`${L("نص التعليق")} ${i + 1}`} />)}
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-[14px]">{L("اللهجة")}<select value={dialect} onChange={(e) => setDialect(e.target.value)} className="field w-44">{GULF_DIALECTS.map(([v, ar]) => <option key={v} value={v}>{L(ar)}</option>)}</select></label>
-              {voices.length > 0 && <VoicePick voices={voices} value={voiceId} onChange={setVoiceId} auto="نفس الصوت الحالي" />}
+        <Card more open title={L("حسابات التواصل")} icon="📱">
+          {contact.map((c, i) => (
+            <div key={i} className="flex gap-2">
+              <select value={c.icon} onChange={(e) => setContact(contact.map((x, j) => (j === i ? { ...x, icon: e.target.value as BrandId } : x)))} className="field w-36">{social.map((s) => <option key={s} value={s}>{s}</option>)}</select>
+              <input dir="ltr" value={c.handle} maxLength={40} onChange={(e) => setContact(contact.map((x, j) => (j === i ? { ...x, handle: e.target.value } : x)))} className="field flex-1 text-start" placeholder="@username" />
+              <button type="button" onClick={() => setContact(contact.filter((_, j) => j !== i))} className="btn btn-outline px-3" aria-label={L("حذف")}>✕</button>
             </div>
-            <button type="button" disabled={!!busy} onClick={() => act("revoice")} className="btn btn-outline self-start px-4 py-2 text-[14px]">🎙️ {L("أعد تسجيل التعليق")}</button>
-            <span className="text-[12px] text-subtle">{L("إذا غيّرت جملة أو الصوت، التسجيل ياخذ دقيقة تقريباً. عدد الجمل ثابت عشان الصورة تمشي مع الصوت.")}</span>
-          </Card>
-        )}
+          ))}
+          {contact.length < 6 && <button type="button" onClick={() => setContact([...contact, { icon: "instagram", handle: "" }])} className="btn btn-outline self-start px-4 py-2 text-[14px]">+ {L("أضف حساب")}</button>}
+        </Card>
 
-        {data.voiceover && (
-          <Card more title={L("موسيقى خلفية")} icon="🎵">
-            <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={musicOn} onChange={(e) => setMusicOn(e.target.checked)} className="h-4 w-4 accent-navy-700" />{L("موسيقى هادية بالخلفية")}</label>
-            {musicOn && <label className="flex items-center gap-3 text-[14px]">{L("الصوت")}<input type="range" min={0} max={0.5} step={0.02} value={musicVol} onChange={(e) => setMusicVol(Number(e.target.value))} className="flex-1 accent-navy-700" /></label>}
-          </Card>
-        )}
-
-        <Card more title={L("الألوان")} icon="🎨">
-          <div className="flex flex-wrap gap-4">
+        </G>
+        <G on={rail === "design"}>
+        <Card more open title={L("الألوان")} icon="🎨">
+          <div className="grid grid-cols-2 gap-2.5">
             {([["bg", "الخلفية"], ["accent", "اللون المميّز"], ["text", "الخط"]] as const).map(([k, l]) => (
-              <label key={k} className="flex items-center gap-2 text-[14px]"><input type="color" value={colors[k]} onChange={(e) => setColors({ ...colors, [k]: e.target.value })} className="h-9 w-12 cursor-pointer rounded border" />{L(l)}</label>
+              <label key={k} className="flex cursor-pointer flex-col gap-1.5 rounded-xl border border-line bg-white px-3 py-2.5 text-[13px]"><span className="font-semibold">{L(l)}</span>
+                <span className="relative flex h-10 items-center justify-center rounded-xl border border-line text-[11px] font-bold" dir="ltr" style={{ background: colors[k], color: "#fff", textShadow: "0 1px 2px rgba(0,0,0,.6)" }}>{colors[k].toUpperCase()}<input type="color" value={colors[k]} onChange={(e) => setColors({ ...colors, [k]: e.target.value })} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" aria-label={L(l)} /></span></label>
             ))}
           </div>
           <label className="flex items-center gap-2 text-[14px]">{L("الخط")}<select value={font} onChange={(e) => setFont(e.target.value)} className="field w-40">{FONT_LIBRARY.map((f) => <option key={f.id} value={f.id}>{L(f.label)}</option>)}</select></label>
         </Card>
 
-        <Card more title={L("صوتك من جهازك")} icon="🎧">
-          <p className="text-[13px] text-subtle">{L("ارفع صوت أو موسيقى، وقصّه وحدد مكانه ومستواه. يظهر بالخط الزمني تحت الفيديو.")}</p>
-          <MusicEditor music={own} onChange={setOwn} total={data.cseconds} playhead={() => frame / 30} disabled={!!busy} />
-        </Card>
-
-        <Card more title={L("الشعار")} icon="🏷️">
+        <Card more open title={L("الشعار")} icon="🏷️">
           <div className="flex flex-wrap items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {logo.url && <img src={logo.url} alt={L("الشعار")} className="h-12 max-w-[120px] rounded-lg bg-tint object-contain p-1" />}
@@ -276,17 +276,45 @@ export function FreeStudio({ jobId, data, busy, kitLogo, editCost, balance, onRe
           {upBusy && <p className="text-[14px] text-subtle">{L("جاري الرفع…")}</p>}
         </Card>
 
-        <Card more title={L("حسابات التواصل")} icon="📱">
-          {contact.map((c, i) => (
-            <div key={i} className="flex gap-2">
-              <select value={c.icon} onChange={(e) => setContact(contact.map((x, j) => (j === i ? { ...x, icon: e.target.value as BrandId } : x)))} className="field w-36">{social.map((s) => <option key={s} value={s}>{s}</option>)}</select>
-              <input dir="ltr" value={c.handle} maxLength={40} onChange={(e) => setContact(contact.map((x, j) => (j === i ? { ...x, handle: e.target.value } : x)))} className="field flex-1 text-start" placeholder="@username" />
-              <button type="button" onClick={() => setContact(contact.filter((_, j) => j !== i))} className="btn btn-outline px-3" aria-label={L("حذف")}>✕</button>
+        </G>
+        <G on={rail === "audio"}>
+        {data.voiceover && (
+          <Card more open title={L("تعليق صوتي")} icon="🎙️">
+            {narr.map((n, i) => <textarea key={i} rows={2} maxLength={220} value={n} onChange={(e) => setNarr(narr.map((x, j) => (j === i ? e.target.value : x)))} className="field text-[14px]" aria-label={`${L("نص التعليق")} ${i + 1}`} />)}
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-2 text-[14px]">{L("اللهجة")}<select value={dialect} onChange={(e) => setDialect(e.target.value)} className="field w-44">{GULF_DIALECTS.map(([v, ar]) => <option key={v} value={v}>{L(ar)}</option>)}</select></label>
+              {voices.length > 0 && <VoicePick voices={voices} value={voiceId} onChange={setVoiceId} auto="نفس الصوت الحالي" />}
             </div>
-          ))}
-          {contact.length < 6 && <button type="button" onClick={() => setContact([...contact, { icon: "instagram", handle: "" }])} className="btn btn-outline self-start px-4 py-2 text-[14px]">+ {L("أضف حساب")}</button>}
+            <button type="button" disabled={!!busy} onClick={() => act("revoice")} className="btn btn-outline self-start px-4 py-2 text-[14px]">🎙️ {L("أعد تسجيل التعليق")}</button>
+            <span className="text-[12px] text-subtle">{L("إذا غيّرت جملة أو الصوت، التسجيل ياخذ دقيقة تقريباً. عدد الجمل ثابت عشان الصورة تمشي مع الصوت.")}</span>
+          </Card>
+        )}
+
+        {data.voiceover && (
+          <Card more open title={L("موسيقى خلفية")} icon="🎵">
+            <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={musicOn} onChange={(e) => setMusicOn(e.target.checked)} className="h-4 w-4 accent-navy-700" />{L("موسيقى هادية بالخلفية")}</label>
+            {musicOn && <label className="flex items-center gap-3 text-[14px]">{L("الصوت")}<input type="range" min={0} max={0.5} step={0.02} value={musicVol} onChange={(e) => setMusicVol(Number(e.target.value))} className="flex-1 accent-navy-700" /></label>}
+          </Card>
+        )}
+
+        <Card more open title={L("صوتك من جهازك")} icon="🎧">
+          <p className="text-[13px] text-subtle">{L("ارفع صوت أو موسيقى، وقصّه وحدد مكانه ومستواه. يظهر بالخط الزمني تحت الفيديو.")}</p>
+          <MusicEditor music={own} onChange={setOwn} total={data.cseconds} playhead={() => frame / 30} disabled={!!busy} />
         </Card>
 
+        </G>
+        <G on={rail === "more"}>
+        <Card more open title={L("سوّ مثله بفكرة جديدة")} icon="✨">
+          <p className="text-[13px] text-subtle">{L("نفس التصميم والحركات، بس بالكلام والمعلومات الجديدة.")}</p>
+          <textarea minLength={10} maxLength={1500} rows={3} value={simIdea} onChange={(e) => setSimIdea(e.target.value)} className="field" />
+          <button type="button" disabled={simIdea.trim().length < 10 || balance < editCost || !!busy} onClick={async () => { const e = await onSimilar(simIdea, { dialect, vtype, music: musicOn }); if (e) setErr(e); }} className="btn btn-gold py-3">{L("سوّ مثله")} ({editCost} {L("ريشة")})</button>
+        </Card>
+        </G>
+        </fieldset>
+      </div>
+      <aside className="order-4 flex min-w-0 flex-col gap-3 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 lg:min-h-0 lg:overflow-y-auto lg:border-r">
+        <h3 className="text-[14px] font-black text-[var(--st-gold)]">{L("القص والتصدير")}</h3>
+        <p className="text-[12px] leading-6 text-[var(--st-muted)]">{L("اسحب المقبضين الذهبيين على الفيديو بالخط الزمني تحت لقص بدايته ونهايته. التصدير يطلع المقطع المحدد فقط.")}</p>
         <section className={card}>
           <h3 className="font-bold text-navy-900">{L("⬇️ تصدير الفيديو (MP4)")}</h3>
           {data.exportUrl && !busy && <><p className="text-[14px] text-emerald-800">{L("✓ الفيديو جاهز")}</p><a href={data.exportUrl} download className="btn btn-gold py-3 text-center">{L("⬇️ تحميل الفيديو")}</a></>}
@@ -295,13 +323,16 @@ export function FreeStudio({ jobId, data, busy, kitLogo, editCost, balance, onRe
           <button type="button" onClick={() => router.push("/app/works")} className="btn btn-outline self-start px-4 py-2 text-sm">{L("روح لأعمالي")}</button>
         </section>
 
-        <Card more title={L("سوّ مثله بفكرة جديدة")} icon="✨">
-          <p className="text-[13px] text-subtle">{L("نفس التصميم والحركات، بس بالكلام والمعلومات الجديدة.")}</p>
-          <textarea minLength={10} maxLength={1500} rows={3} value={simIdea} onChange={(e) => setSimIdea(e.target.value)} className="field" />
-          <button type="button" disabled={simIdea.trim().length < 10 || balance < editCost || !!busy} onClick={async () => { const e = await onSimilar(simIdea, { dialect, vtype, music: musicOn }); if (e) setErr(e); }} className="btn btn-gold py-3">{L("سوّ مثله")} ({editCost} {L("ريشة")})</button>
-        </Card>
-        </fieldset>
-      </div>
+      </aside>
     </div>
+    <div className="flex shrink-0 flex-col gap-2">
+      <FreeTimeline compact beats={data.beats} total={data.cseconds} playhead={frame / 30} trim={trim} onTrim={setTrim} disabled={!!busy}
+        voice={data.voiceUrl ? { at: OFFSET, dur: Math.max(1, data.cseconds - OFFSET - 1.2) } : null} music={!!data.musicUrl && musicOn}
+        own={own ? { at: own.at ?? 0, len: (own.end ?? own.dur ?? 3) - (own.start ?? 0), name: own.name } : null}
+        onOwnMove={(at) => setOwn((p) => (p ? { ...p, at: +at.toFixed(2) } : p))} onSeek={(sec) => seek(Math.round(sec * 30))} />
+    </div>
+    </div>
+    </EditorFrame>
+    </>
   );
 }

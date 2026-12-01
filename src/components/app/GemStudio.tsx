@@ -8,6 +8,7 @@ import { Card } from "@/components/app/Collapse";
 import { DEFAULT_LOGO_BOX, LogoDrag, LogoSize, type LogoBox } from "@/components/app/LogoDrag";
 import { LogoCropper } from "@/components/app/LogoCropper";
 import { FreeTimeline, type Trim } from "@/components/app/FreeTimeline";
+import { EditorFrame } from "@/components/app/EditorFrame";
 import { MusicEditor } from "@/components/app/MusicEditor";
 import { uploadImage } from "@/components/app/DesignStart";
 import "@fontsource/cairo/arabic-400.css";
@@ -58,6 +59,9 @@ function fontCssFor(family: string): Promise<string> {
   })().catch(() => "");
   fontCache.set(family, job); return job;
 }
+type Rail = "texts" | "design" | "audio" | "ai";
+const RAIL: [Rail, string, string][] = [["texts", "✍️", "النصوص"], ["design", "🎨", "التصميم"], ["audio", "🎚️", "الصوت"], ["ai", "✨", "بالوصف"]];
+const G = ({ on, children }: { on: boolean; children: React.ReactNode }) => <div className={on ? "flex flex-col gap-4" : "hidden"}>{children}</div>;
 const Sub = ({ children }: { children: React.ReactNode }) => <h3 className="text-[13px] font-semibold text-subtle">{children}</h3>;
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -99,7 +103,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
   const [error, setError] = useState("");
   const [doc, setDoc] = useState<string | null>(null);
   const [rev, setRev] = useState(0);
-  const [big, setBig] = useState(false);
+  const [rail, setRail] = useState<Rail>("texts");
   // click-to-edit: pick an element in the video, then drag / resize / hide it
   const [pick, setPick] = useState(false);
   const [els, setEls] = useState<Record<string, { hide?: boolean; s: number; x: number; y: number }>>({});
@@ -109,7 +113,6 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
   const sendPick = useCallback(() => { const p = pickRef.current; iframe.current?.contentWindow?.postMessage({ type: "pick", on: p.pick, sel: p.sel, bases: Object.fromEntries(Object.entries(p.els).map(([k, e]) => [k, { x: e.x, y: e.y }])) }, "*"); }, []);
   useEffect(() => { sendPick(); }, [pick, selEl?.sel, sendPick]);
   const editEl = (fn: (e: { hide?: boolean; s: number; x: number; y: number }) => { hide?: boolean; s: number; x: number; y: number }) => { if (selEl) setEls((p) => ({ ...p, [selEl.sel]: fn(p[selEl.sel] ?? { s: 1, x: 0, y: 0 }) })); };
-  useEffect(() => { if (!big) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") setBig(false); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [big]);
   const [fontCss, setFontCss] = useState<Record<string, string>>({});
   useEffect(() => { let dead = false; fontCssFor(font).then((css) => { if (!dead && css) setFontCss((p) => (p[font] === css ? p : { ...p, [font]: css })); }); return () => { dead = true; }; }, [font]);
   const [startAt, setStartAt] = useState(Math.min(2, seconds));
@@ -242,87 +245,38 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
     } catch (e) { setError((e as Error).message); setBusy(false); }
   }
 
-  const capW = data.aspect === "9:16" ? "lg:max-w-[max(240px,calc((100vh-19rem)*0.5625))]" : "";
   return (
     <>
       {cropFile && <LogoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadLogo(f); }} />}
-      <div className={`grid grid-cols-1 gap-6 lg:items-start ${data.aspect === "9:16" ? "lg:grid-cols-[minmax(0,500px)_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,640px)_minmax(0,1fr)]"}`}>
-        <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-20 lg:self-start">
-          <div className={big ? "fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-black/90 p-4" : "contents"} onClick={(e) => { if (big && e.target === e.currentTarget) setBig(false); }}>
-          <div ref={box} dir="ltr" className={`relative mx-auto w-full overflow-hidden rounded-3xl bg-black shadow-lg ${big ? "" : capW}`} style={{ aspectRatio: `${w} / ${h}`, ...(big ? { maxWidth: `min(94vw, calc((100vh - 7rem) * ${w / h}))` } : {}) }}>
-            {srcDoc && !loadErr ? <>
-              <iframe key={`r${rev}`} ref={iframe} title={L("معاينة مباشرة")} sandbox="allow-scripts" srcDoc={srcDoc} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0" }} />
-              {logo && !pick && <div className="absolute inset-0"><LogoDrag box={logo.box} onChange={(b) => setLogo((p) => (p ? { ...p, box: b } : p))} /></div>}
-            </> : <div className="grid h-full place-items-center p-6 text-center text-[14px] text-white/80">{loadErr ? L("تعذّر تحميل المعاينة. حدّث الصفحة.") : L("جاري تجهيز المعاينة…")}</div>}
-            <button type="button" onClick={() => setBig(!big)} aria-label={big ? L("إغلاق") : L("تكبير المعاينة")} title={big ? L("إغلاق") : L("تكبير المعاينة")} className="absolute bottom-2 right-2 z-10 grid h-9 w-9 place-items-center rounded-lg bg-black/60 text-[18px] text-white backdrop-blur hover:bg-black/80">{big ? "✕" : "⛶"}</button>
-          </div>
-          {big && (
-            <div dir="ltr" className="flex w-full max-w-md items-center gap-3 text-white">
-              <button type="button" onClick={toggle} className="btn btn-gold px-4 py-2 text-sm" aria-label={playing ? L("إيقاف") : L("تشغيل")}>{playing ? "⏸" : "▶"}</button>
-              <input type="range" min={0} max={seconds} step={0.1} value={Math.min(t, seconds)} onChange={(e) => setT(Number(e.target.value))} onPointerUp={(e) => seek(Number((e.target as HTMLInputElement).value))} onKeyUp={(e) => seek(Number((e.target as HTMLInputElement).value))} className="flex-1" aria-label={L("الوقت")} />
-              <span className="whitespace-nowrap text-[13px] tabular-nums">{fmt(t)} / {fmt(seconds)}</span>
+      <EditorFrame fill dark bare title={L("استوديو الفيديو الجاهز — شاهين")} actions={
+        <button type="button" disabled={busy || !changed || balance < cost} onClick={save} className="btn btn-gold px-5 py-2 text-[14px] shadow-lg disabled:opacity-60">
+          {busy ? L("جاري الإرسال…") : LT(`🎞 احفظ كفيديو جديد (${cost} ريشة)`, `🎞 Save as a new video (${cost} credits)`)}
+        </button>}>
+      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="grid grid-cols-1 lg:min-h-0 lg:flex-1 lg:grid-cols-[74px_250px_minmax(0,1fr)_260px]">
+        <nav aria-label={L("الأدوات")} className="order-2 flex items-center gap-1.5 overflow-x-auto border-[var(--st-line)] bg-[var(--st-rail)] px-1 py-2.5 [scrollbar-width:none] max-lg:border-t lg:order-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-l">
+          {RAIL.map(([id, ic, lb]) => <button key={id} type="button" aria-pressed={rail === id} onClick={() => setRail(id)} className={`flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold ${rail === id ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-transparent text-[var(--st-muted)] hover:bg-white/5"}`}><span className="text-[18px]" aria-hidden>{ic}</span>{L(lb)}</button>)}
+        </nav>
+        <div className="order-1 flex min-h-0 min-w-0 flex-col items-center gap-2.5 overflow-hidden [background:var(--st-stage)] p-3.5 lg:order-3 [&>*]:shrink-0">
+          <div className="flex min-h-0 w-full items-center justify-center" style={{ flex: "1 1 0", containerType: "size" }}>
+            <div ref={box} dir="ltr" className="relative shrink-0 overflow-hidden rounded-3xl border-2 border-[#C9A45C] bg-black shadow-[0_18px_45px_rgba(0,0,0,.65)]" style={{ width: `min(${h > w ? 330 : 520}px, 100cqw, calc(100cqh * ${w / h}))`, aspectRatio: `${w} / ${h}` }}>
+              {srcDoc && !loadErr ? <>
+                <iframe key={`r${rev}`} ref={iframe} title={L("معاينة مباشرة")} sandbox="allow-scripts" srcDoc={srcDoc} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0" }} />
+                {logo && !pick && <div className="absolute inset-0"><LogoDrag box={logo.box} onChange={(b) => setLogo((p) => (p ? { ...p, box: b } : p))} /></div>}
+              </> : <div className="grid h-full place-items-center p-6 text-center text-[14px] text-white/80">{loadErr ? L("تعذّر تحميل المعاينة. حدّث الصفحة.") : L("جاري تجهيز المعاينة…")}</div>}
             </div>
-          )}
           </div>
-          <div dir="ltr" className={`flex w-full items-center gap-3 ${big ? "invisible" : ""}`}>
-            <button type="button" onClick={toggle} className="btn btn-gold px-4 py-2 text-sm" aria-label={playing ? L("إيقاف") : L("تشغيل")}>{playing ? "⏸" : "▶"}</button>
-            <input type="range" min={0} max={seconds} step={0.1} value={Math.min(t, seconds)} onChange={(e) => setT(Number(e.target.value))} onPointerUp={(e) => seek(Number((e.target as HTMLInputElement).value))} onKeyUp={(e) => seek(Number((e.target as HTMLInputElement).value))} className="flex-1" aria-label={L("الوقت")} />
-            <span className="whitespace-nowrap text-end text-[13px] tabular-nums text-subtle">{fmt(t)} / {fmt(seconds)}</span>
+          <div dir="ltr" className="flex w-full max-w-md items-center gap-3">
+            <button type="button" onClick={toggle} className="h-10 w-10 shrink-0 rounded-full bg-[var(--st-gold)] p-0 text-lg font-bold text-[var(--st-bg)]" aria-label={playing ? L("إيقاف") : L("تشغيل")}>{playing ? "⏸" : "▶"}</button>
+            <input type="range" min={0} max={seconds} step={0.1} value={Math.min(t, seconds)} onChange={(e) => setT(Number(e.target.value))} onPointerUp={(e) => seek(Number((e.target as HTMLInputElement).value))} onKeyUp={(e) => seek(Number((e.target as HTMLInputElement).value))} className="flex-1 accent-[#C9A45C]" aria-label={L("الوقت")} />
+            <span className="whitespace-nowrap text-end text-[12px] tabular-nums text-[var(--st-muted)]">{fmt(t)} / {fmt(seconds)}</span>
           </div>
-          <div className={`rounded-2xl border p-3 ${pick ? "border-gold-500 bg-gold-500/10" : "border-line bg-white"}`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <button type="button" aria-pressed={pick} onClick={() => { if (!pick && playing) post("pause"); if (pick) setSelEl(null); setPick(!pick); }} className={`btn px-4 py-2 text-[14px] ${pick ? "btn-gold" : "btn-outline"}`}>{pick ? L("✓ خلصت تحريك العناصر") : L("✋ حرّك أو امسح عنصر بالفيديو")}</button>
-              {elList.length > 0 && <button type="button" className="text-[13px] text-red-700 underline" onClick={() => { setEls({}); setSelEl(null); }}>{L("رجّع كل العناصر لأصلها")} ({elList.length})</button>}
-            </div>
-            {pick && (
-              <div className="mt-3 flex flex-col gap-2">
-                {!selEl ? <p className="text-[13px] text-subtle">{L("اضغط على أي نص أو شكل داخل الفيديو لتحديده، واسحبه بالماوس أو الإصبع لتغيير مكانه.")}</p> : (
-                  <>
-                    <p className="truncate text-[13px] text-navy-900">{L("العنصر المحدد")}: <b>{selEl.text || L("شكل بدون نص")}</b> · {Math.round((els[selEl.sel] ?? { s: 1, x: 0, y: 0 }).s * 100)}%</p>
-                    <div className="flex flex-wrap gap-2">
-                      <button type="button" className="chip" onClick={() => editEl((e) => ({ ...e, s: Math.min(3, +(e.s + 0.1).toFixed(2)) }))}>{L("➕ كبّر")}</button>
-                      <button type="button" className="chip" onClick={() => editEl((e) => ({ ...e, s: Math.max(0.3, +(e.s - 0.1).toFixed(2)) }))}>{L("➖ صغّر")}</button>
-                      <button type="button" className="chip" onClick={() => editEl((e) => ({ ...e, hide: !e.hide }))}>{(els[selEl.sel] ?? { s: 1, x: 0, y: 0 }).hide ? L("👁 رجّعه") : L("🗑 امسحه")}</button>
-                      <button type="button" className="chip" disabled={selEl.sel.split(" > ").length <= 2} onClick={() => setSelEl({ sel: selEl.sel.split(" > ").slice(0, -1).join(" > "), text: "" })}>{L("⬆ حدّد المجموعة الأكبر")}</button>
-                      <button type="button" className="chip" onClick={() => editEl(() => ({ s: 1, x: 0, y: 0 }))}>{L("↺ أصله")}</button>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-          <FreeTimeline compact total={seconds} playhead={t} trim={trim} onTrim={setTrim} disabled={busy}
-            voice={data.hasVoice ? { at: 0, dur: seconds } : null} music={!musicOff && !!data.musicUrl}
-            own={own ? { at: own.at ?? 0, len: Math.max(0.5, Math.min((own.end ?? own.dur ?? seconds) - (own.start ?? 0), seconds - (own.at ?? 0))), name: own.name } : null}
-            onOwnMove={(at) => own && setOwn({ ...own, at: +at.toFixed(1) })} onSeek={seek} />
         </div>
 
-        <div className="flex min-w-0 flex-col gap-5">
-          <Card more title={L("الشعار")} icon="🏷️">
-            <div className="flex flex-wrap items-center gap-3">
-              {logo && <img src={logo.url} alt={L("الشعار")} className="h-12 max-w-[120px] rounded-lg bg-tint object-contain p-1" />}
-              <label className="btn btn-outline cursor-pointer px-4 py-2 text-sm">{logo ? L("تغيير الشعار") : L("⬆️ ارفع شعارك")}
-                <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) setCropFile(f); e.target.value = ""; }} /></label>
-              {logo && <button type="button" className="text-[14px] text-red-700 underline" onClick={() => setLogo(null)}>{L("إزالة الشعار")}</button>}
-            </div>
-            {logo && <LogoSize box={logo.box} onChange={(b) => setLogo({ ...logo, box: b })} />}
-            {changedLogo && <p className="text-[13px] text-amber-800">{L("الشعار يثبت بعد ما تضغط «احفظ التعديل كفيديو جديد» تحت. إذا حدّثت الصفحة قبلها يختفي.")}</p>}
-          </Card>
-
-          <Card more title={L("تعديل الألوان")} icon="🎨">
-            {colors.length === 0 ? <p className="text-[13px] text-subtle">{L("ما لقينا ألوان قابلة للتعديل بهذا التصميم.")}</p> : (
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                {colors.map((c) => (
-                  <label key={c} className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-line bg-white px-3 py-2.5 text-[14px]">
-                    <span className="flex items-center gap-2"><span className="inline-block h-4 w-4 rounded border" style={{ background: c }} />→</span>
-                    <input type="color" value={hex[c] ?? c} onChange={(e) => setHex({ ...hex, [c]: e.target.value })} aria-label={c} className="h-7 w-9 cursor-pointer rounded border-0 bg-transparent p-0" />
-                  </label>
-                ))}
-              </div>
-            )}
-          </Card>
-
-          <Card more title={L("تعديل النصوص")} icon="✍️">
+        <div className="order-3 flex min-w-0 flex-col gap-2.5 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 lg:order-2 lg:min-h-0 lg:overflow-y-auto lg:border-l">
+          <h3 className="mb-1 text-[14px] font-black text-[var(--st-gold)]">{L(RAIL.find((r) => r[0] === rail)?.[2] ?? "")}</h3>
+          <G on={rail === "texts"}>
+          <Card more open title={L("تعديل النصوص")} icon="✍️">
             <div className="flex flex-col gap-2.5">
               {fields.map((f) => (
                 <label key={f.key} className="flex flex-col gap-1">
@@ -335,11 +289,41 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
             {textsChanged && data.hasVoice && !regen && <p className="rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-900">{L("تنبيه: التعليق الصوتي يبقى كما هو، وتغيير النص يغيّر المكتوب على الشاشة فقط. لتغيير الكلام المنطوق فعّل «تغيير الكلام» من بطاقة الصوت.")}</p>}
           </Card>
 
-          <Card more title={L("تغيير الخط")} icon="🔤">
+          </G>
+          <G on={rail === "design"}>
+          <Card more open title={L("تعديل الألوان")} icon="🎨">
+            {colors.length === 0 ? <p className="text-[13px] text-subtle">{L("ما لقينا ألوان قابلة للتعديل بهذا التصميم.")}</p> : (
+              <div className="grid grid-cols-2 gap-2.5">
+                {colors.map((c) => (
+                  <label key={c} className="flex cursor-pointer flex-col gap-1.5 rounded-xl border border-line bg-white px-3 py-2.5 text-[13px]">
+                    <span className="relative flex h-10 items-center justify-center rounded-xl border border-line text-[11px] font-bold" dir="ltr" style={{ background: hex[c] ?? c, color: "#fff", textShadow: "0 1px 2px rgba(0,0,0,.6)" }}>
+                      {(hex[c] ?? c).toUpperCase()}
+                      <input type="color" value={hex[c] ?? c} onChange={(e) => setHex({ ...hex, [c]: e.target.value })} aria-label={c} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card more open title={L("تغيير الخط")} icon="🔤">
             <FontPicker value={font} onChange={setFont} />
           </Card>
 
-          <Card more title={L("الصوت وإضافة صوت من جوالك")} icon="🎚️">
+          <Card more open title={L("الشعار")} icon="🏷️">
+            <div className="flex flex-wrap items-center gap-3">
+              {logo && <img src={logo.url} alt={L("الشعار")} className="h-12 max-w-[120px] rounded-lg bg-tint object-contain p-1" />}
+              <label className="btn btn-outline cursor-pointer px-4 py-2 text-sm">{logo ? L("تغيير الشعار") : L("⬆️ ارفع شعارك")}
+                <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) setCropFile(f); e.target.value = ""; }} /></label>
+              {logo && <button type="button" className="text-[14px] text-red-700 underline" onClick={() => setLogo(null)}>{L("إزالة الشعار")}</button>}
+            </div>
+            {logo && <LogoSize box={logo.box} onChange={(b) => setLogo({ ...logo, box: b })} />}
+            {changedLogo && <p className="text-[13px] text-amber-800">{L("الشعار يثبت بعد ما تضغط «احفظ التعديل كفيديو جديد» تحت. إذا حدّثت الصفحة قبلها يختفي.")}</p>}
+          </Card>
+
+          </G>
+          <G on={rail === "audio"}>
+          <Card more open title={L("الصوت وإضافة صوت من جوالك")} icon="🎚️">
             {data.hasVoice && (
               <label className="flex flex-col gap-1 text-[13px]"><span className="flex justify-between font-semibold text-subtle"><span>{L("🎙️ علو التعليق الصوتي")}</span><span dir="ltr">{Math.round(voiceVol * 100)}%</span></span>
                 <input type="range" dir="ltr" min={0} max={1.5} step={0.05} value={voiceVol} onChange={(e) => setVoiceVol(Number(e.target.value))} aria-label={L("علو التعليق")} /></label>
@@ -354,7 +338,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
             <MusicEditor music={own} onChange={setOwn} total={seconds} playhead={() => tRef.current} disabled={busy} />
           </Card>
           {data.hasVoice && (
-            <Card more title={L("تغيير الكلام المنطوق")} icon="🎙️">
+            <Card more open title={L("تغيير الكلام المنطوق")} icon="🎙️">
               {!data.scenes ? <p className="text-[13px] text-subtle">{L("هذا الفيديو صُمّم قبل تفعيل هذي الميزة. صمّم فيديو جديد وبيفعّل لك تعديل الكلام واللهجة والترجمة.")}</p> : (
                 <>
                   <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={vOpen} onChange={(e) => setVOpen(e.target.checked)} className="h-4 w-4 accent-navy-700" />{L("أبغى أغيّر الكلام أو اللهجة أو الصوت أو أترجم")}</label>
@@ -382,28 +366,57 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
             </Card>
           )}
 
-          <Card more title={L("تعديل بالوصف (بالذكاء)")} icon="✨">
+          </G>
+          <G on={rail === "ai"}>
+          <Card more open title={L("تعديل بالوصف (بالذكاء)")} icon="✨">
             <p className="text-[13px] text-subtle">{L("اوصف اللي تبغاه بكلامك: الخلفية، مكان النص وحركته، إضافة أيقونة، تأثير... والذكاء يعدّل التصميم. توقيت المشاهد والصوت يبقون كما هم.")}</p>
             <textarea value={instruction} onChange={(e) => setInstruction(e.target.value)} rows={3} maxLength={500} className="field" placeholder={L("مثال: خلّ الخلفية فاتحة، وحرّك العنوان من فوق، وزيد أيقونة واتساب بجنب الرقم")} />
             {instruction.trim().length > 2 && <p className="text-[12px] text-subtle">{LT(`التعديل بالوصف يكلّف ${data.editCost} ريشة إضافية، وممكن ما ينفّذ كل شي بالضبط.`, `AI edit costs ${data.editCost} extra credits and may not match exactly.`)}</p>}
           </Card>
-
-
-        <div className="flex flex-col gap-3">
-          {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-800">{error}</p>}
-          <button type="button" disabled={busy || !changed || balance < cost} onClick={save} className="btn btn-gold sticky bottom-3 z-30 w-full py-4 text-[17px] shadow-lg disabled:opacity-60">
-            {busy ? L("جاري الإرسال…") : LT(`🎞 احفظ التعديل كفيديو جديد (${cost} ريشة)`, `🎞 Save as a new video (${cost} credits)`)}
-          </button>
-          <p className="text-center text-[12px] text-subtle">{balance < cost ? L("رصيدك ما يكفي للتعديل.") : L("الفيديو المعدّل يستغرق من 7 إلى 10 دقائق، ويضاف لأعمالك والأصلي يبقى.")}</p>
-          <div className="flex flex-wrap gap-2">
-            <a href={data.downloadUrl} download className="btn btn-gold px-5 py-2.5">⬇ {L("نزّل الفيديو الجاهز")}</a>
-            <Link href={newHref} className="btn btn-outline px-5 py-2.5">{L("تصميم جديد")}</Link>
+          </G>
+          {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-[13px] text-red-800">{error}</p>}
+        </div>
+        <aside className="order-4 flex min-w-0 flex-col gap-3 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 text-[var(--st-text)] lg:min-h-0 lg:overflow-y-auto lg:border-r">
+          <h3 className="text-[14px] font-black text-[var(--st-gold)]">{L("خصائص العنصر المحدد")}</h3>
+          <div className={`rounded-2xl border p-3 ${pick ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)]" : "border-[var(--st-line)] bg-[var(--st-card)]"}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button type="button" aria-pressed={pick} onClick={() => { if (!pick && playing) post("pause"); if (pick) setSelEl(null); setPick(!pick); }} className={`btn px-3 py-2 text-[13px] ${pick ? "btn-gold" : "btn-outline"}`}>{pick ? L("✓ خلصت تحريك العناصر") : L("✋ حرّك أو امسح عنصر بالفيديو")}</button>
+              {elList.length > 0 && <button type="button" className="text-[12px] text-red-400 underline" onClick={() => { setEls({}); setSelEl(null); }}>{L("رجّع كل العناصر لأصلها")} ({elList.length})</button>}
+            </div>
+            {pick && (
+              <div className="mt-3 flex flex-col gap-2">
+                {!selEl ? <p className="text-[12px] leading-6 text-[var(--st-muted)]">{L("اضغط على أي نص أو شكل داخل الفيديو لتحديده، واسحبه بالماوس أو الإصبع لتغيير مكانه.")}</p> : (
+                  <>
+                    <p className="truncate text-[12px] text-[var(--st-text)]">{L("العنصر المحدد")}: <b>{selEl.text || L("شكل بدون نص")}</b> · {Math.round((els[selEl.sel] ?? { s: 1, x: 0, y: 0 }).s * 100)}%</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className="chip" onClick={() => editEl((e) => ({ ...e, s: Math.min(3, +(e.s + 0.1).toFixed(2)) }))}>{L("➕ كبّر")}</button>
+                      <button type="button" className="chip" onClick={() => editEl((e) => ({ ...e, s: Math.max(0.3, +(e.s - 0.1).toFixed(2)) }))}>{L("➖ صغّر")}</button>
+                      <button type="button" className="chip" onClick={() => editEl((e) => ({ ...e, hide: !e.hide }))}>{(els[selEl.sel] ?? { s: 1, x: 0, y: 0 }).hide ? L("👁 رجّعه") : L("🗑 امسحه")}</button>
+                      <button type="button" className="chip" disabled={selEl.sel.split(" > ").length <= 2} onClick={() => setSelEl({ sel: selEl.sel.split(" > ").slice(0, -1).join(" > "), text: "" })}>{L("⬆ حدّد المجموعة الأكبر")}</button>
+                      <button type="button" className="chip" onClick={() => editEl(() => ({ s: 1, x: 0, y: 0 }))}>{L("↺ أصله")}</button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
           </div>
-          <RetentionNote />
-          <details className="rounded-xl border border-line p-3 text-[13px]"><summary className="cursor-pointer font-semibold text-subtle">{L("الفيديو المرسوم (آخر نسخة محفوظة)")}</summary><video src={data.videoUrl} controls playsInline className="mx-auto mt-3 max-h-[60vh] w-full max-w-sm rounded-xl bg-black" /></details>
-        </div>
-        </div>
+          <div className="mt-1 flex flex-col gap-2 border-t border-[var(--st-line)] pt-3">
+            <p className="text-[11px] text-[var(--st-muted)]">{balance < cost ? L("رصيدك ما يكفي للتعديل.") : L("الفيديو المعدّل يستغرق من 7 إلى 10 دقائق، ويضاف لأعمالك والأصلي يبقى.")}</p>
+            <a href={data.downloadUrl} download className="btn btn-gold px-4 py-2 text-center text-[13px]">⬇ {L("نزّل الفيديو الجاهز")}</a>
+            <Link href={newHref} className="btn btn-outline px-4 py-2 text-center text-[13px]">{L("تصميم جديد")}</Link>
+            <RetentionNote />
+            <details className="rounded-xl border border-[var(--st-line)] p-2 text-[12px]"><summary className="cursor-pointer font-semibold text-[var(--st-muted)]">{L("الفيديو المرسوم (آخر نسخة محفوظة)")}</summary><video src={data.videoUrl} controls playsInline className="mx-auto mt-2 max-h-[40vh] w-full rounded-xl bg-black" /></details>
+          </div>
+        </aside>
       </div>
+      <div className="flex shrink-0 flex-col gap-2">
+        <FreeTimeline compact total={seconds} playhead={t} trim={trim} onTrim={setTrim} disabled={busy}
+          voice={data.hasVoice ? { at: 0, dur: seconds } : null} music={!musicOff && !!data.musicUrl}
+          own={own ? { at: own.at ?? 0, len: Math.max(0.5, Math.min((own.end ?? own.dur ?? seconds) - (own.start ?? 0), seconds - (own.at ?? 0))), name: own.name } : null}
+          onOwnMove={(at) => own && setOwn({ ...own, at: +at.toFixed(1) })} onSeek={seek} />
+      </div>
+      </div>
+      </EditorFrame>
     </>
   );
 }
