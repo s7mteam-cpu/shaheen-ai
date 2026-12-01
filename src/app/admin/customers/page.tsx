@@ -139,6 +139,14 @@ export default async function Customers({ searchParams }: { searchParams: Promis
               <input type="hidden" name="is_suspended" value={selected.is_suspended ? "false" : "true"} />
               <button className={`btn flex-1 py-2.5 ${selected.is_suspended ? "btn-outline" : "bg-red-50 text-red-800"}`}>{selected.is_suspended ? L("إلغاء الإيقاف") : L("إيقاف الحساب")}</button>
             </form>
+            {selected.role === "user" && (
+              <form action={setUserFlags} className="flex flex-col gap-1.5">
+                <input type="hidden" name="user_id" value={selected.id} />
+                <input type="hidden" name="soon_lock" value={(selected as { soon_lock?: boolean }).soon_lock ? "false" : "true"} />
+                <button className={`btn py-2.5 ${(selected as { soon_lock?: boolean }).soon_lock ? "btn-outline" : "bg-gold-100 text-navy-900"}`}>{(selected as { soon_lock?: boolean }).soon_lock ? L("إلغاء «قريباً» (يرجع يشتغل)") : L("🕒 خله يشوف «قريباً» فقط")}</button>
+                <p className="text-[12px] text-subtle">{L("العميل يدخل حسابه ويشوف شاشة «قريباً» بدل الأدوات، وباقي العملاء ما يتأثرون.")}</p>
+              </form>
+            )}
             {full && <Link href="/admin/team" className="btn btn-outline py-2.5 text-center">{selected.role === "user" ? L("إضافته لفريق الإدارة") : L("صلاحياته بفريق الإدارة")}</Link>}
             {selected.role === "user" && (
               <div className="flex flex-col gap-2 border-t border-[#EDF1F6] pt-4">

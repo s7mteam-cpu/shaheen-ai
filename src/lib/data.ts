@@ -59,6 +59,7 @@ export type Profile = {
   credits: number;
   plan_id: string | null;
   is_suspended: boolean;
+  soon_lock?: boolean; // admin switch: this customer sees only the «coming soon» screen
   referral_code: string | null;
   stripe_customer_id: string | null;
 };

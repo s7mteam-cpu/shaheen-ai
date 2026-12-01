@@ -1,8 +1,31 @@
 import { createServerClient } from "@supabase/ssr";
 import { authUser } from "@/lib/supabase/authUser";
 import { NextResponse, type NextRequest } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import { MAINTENANCE_KEY, MAINTENANCE_OPEN, parseAllow } from "@/lib/maintenance";
 import { REMEMBER_COOKIE, sessionOnly, wantsRemember } from "@/lib/supabase/remember";
+
+/** Account state of a signed-in customer, checked live (a blocked person is thrown out at once; a suspended one can look around but not use anything). Cached a few seconds per server instance. */
+const acct = new Map<string, { s: "ok" | "blocked" | "suspended"; at: number }>();
+async function accountState(id: string, email?: string): Promise<"ok" | "blocked" | "suspended"> {
+  const c = acct.get(id);
+  if (c && Date.now() - c.at < 8000) return c.s;
+  let s: "ok" | "blocked" | "suspended" = "ok";
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (key && process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    try {
+      const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, key, { auth: { persistSession: false, autoRefreshToken: false } });
+      const [p, b] = await Promise.all([
+        db.from("profiles").select("role,is_suspended").eq("id", id).maybeSingle(),
+        email ? db.from("blocked_emails").select("email").eq("email", email.toLowerCase()).maybeSingle() : Promise.resolve({ data: null }),
+      ]);
+      if (p.data?.role === "user") s = b.data ? "blocked" : p.data.is_suspended ? "suspended" : "ok"; // the team (admin / staff) is never locked out here
+    } catch { /* if the check can't run, nobody is locked out by mistake */ }
+  }
+  acct.set(id, { s, at: Date.now() });
+  if (acct.size > 2000) acct.clear();
+  return s;
+}
 
 /** the maintenance switch is read at most once every few seconds per server instance */
 let mnt: { on: boolean; allow: string[]; at: number } = { on: false, allow: [], at: 0 };
@@ -61,6 +84,22 @@ export async function middleware(request: NextRequest) {
     }
   }
 
+  // blocked email → signed out at once with a message outside; suspended account → can browse, but every action (tools, jobs, saving) is refused
+  if (user && (isPrivate || path.startsWith("/api/"))) {
+    const st = await accountState(user.id, user.email);
+    if (st === "blocked") {
+      await supabase.auth.signOut().catch(() => {});
+      if (path.startsWith("/api/")) { const r = NextResponse.json({ error: "هذا الحساب محظور من الموقع." }, { status: 403 }); response.cookies.getAll().forEach((c) => r.cookies.set(c)); return r; }
+      const url = request.nextUrl.clone();
+      url.pathname = "/login"; url.search = ""; url.searchParams.set("error", "blocked");
+      const r = NextResponse.redirect(url);
+      response.cookies.getAll().forEach((c) => r.cookies.set(c));
+      return r;
+    }
+    if (st === "suspended" && !["GET", "HEAD", "OPTIONS"].includes(request.method) && !path.startsWith("/api/auth")) {
+      return NextResponse.json({ error: "حسابك موقوف مؤقتاً. تقدر تتصفح الموقع، لكن ما تقدر تستخدم الأدوات. تواصل مع الدعم." }, { status: 403 });
+    }
+  }
   // the app opens to a visitor without an account on the home page, the tools list and the showcase; everything else asks him to sign in first
   const guestOk = ["/app", "/app/tools", "/app/showcase"].includes(path.replace(/\/$/, "") || "/");
   if (isPrivate && !user && !guestOk) {

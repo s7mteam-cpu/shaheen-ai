@@ -56,6 +56,7 @@ export async function setUserFlags(form: FormData) {
   if (!p) return;
   const patch: Record<string, unknown> = {};
   if (form.has("is_suspended")) patch.is_suspended = form.get("is_suspended") === "true";
+  if (form.has("soon_lock")) patch.soon_lock = form.get("soon_lock") === "true";
   if (form.has("role")) {
     if (!(await requireFullAdmin())) return;
     if (OWNER_EMAILS.includes(String(p.email ?? "").toLowerCase())) return;
@@ -63,6 +64,7 @@ export async function setUserFlags(form: FormData) {
     patch.admin_perms = null;
   }
   await createAdminClient().from("profiles").update(patch).eq("id", p.id);
+  if ("soon_lock" in patch) await audit(me, patch.soon_lock ? "soon_on" : "soon_off", p);
   if ("is_suspended" in patch) await audit(me, patch.is_suspended ? "suspend" : "unsuspend", p);
   if ("role" in patch) await audit(me, patch.role === "admin" ? "make_admin" : "remove_admin", p);
   done();
