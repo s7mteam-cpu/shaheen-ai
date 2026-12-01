@@ -6,6 +6,7 @@ import Link from "next/link";
 import { withClock } from "@/lib/gemClock";
 import { fontCssFor } from "@/lib/iframeFonts";
 import { applyEdits, applyEls, extractColors, extractTexts, type ElEdit } from "@/lib/htmlKit";
+import { FxTimeline } from "@/components/app/FxTimeline";
 import { captionLayer, withCaps, injectPhotos, injectLibs, onlyLayer, FX_BEHIND, FX_EMPTY, FX_FILLER, type FxWord } from "@/lib/fxCaps";
 
 type Page = { a: number; b: number; html: string; els: ElEdit[] };
@@ -172,6 +173,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const canExport = (dirty || hasAsk) && !busy && (!hasAsk || balance >= data.editCost);
 
   return (
+    <>
     <div className={`grid grid-cols-1 gap-6 lg:items-start ${tall ? "lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,640px)_minmax(0,1fr)]"}`}>
       <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-20 lg:self-start">
         <div ref={box} dir="ltr" className="relative mx-auto w-full overflow-hidden rounded-3xl bg-black shadow-lg" style={{ aspectRatio: `${w} / ${h}`, maxWidth: tall ? "min(100%, calc((100vh - 16rem) * 0.5625))" : undefined }} onClick={() => { if (!pick) toggle(); }}>
@@ -253,5 +255,9 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
         <p className="text-[12px] text-subtle">{L("التصدير يطلع فيديو جديد بـ«أعمالي»، والمونتاج الأصلي يبقى كما هو.")}</p>
       </div>
     </div>
+    <FxTimeline total={seconds} t={t} playing={playing} onToggle={toggle} onSeek={seek} pages={pages} idx={idx} words={data.words ?? []} hasMusic={!!data.sound?.music} hasSfx={!!data.sound?.sfx} hasMatte={!!data.matteUrl}
+      edits={Object.fromEntries(Object.entries(els).map(([k, m]) => [Number(k), Object.keys(m).length]))}
+      onWord={(i) => { setTab("caps"); setPick(false); seek(Math.max(0, (data.words?.[i]?.s ?? 0) - 0.1)); }} />
+    </>
   );
 }
