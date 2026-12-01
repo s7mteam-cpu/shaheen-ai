@@ -16,8 +16,8 @@ export function More({ label, children, open: open0 = false }: { label: string; 
 }
 
 /** A card. With `more` it starts folded (header only) and opens with its arrow. */
-export function Card({ title, icon, children, more = false }: { title: string; icon?: string; children: React.ReactNode; more?: boolean }) {
-  const [open, setOpen] = useState(!more);
+export function Card({ title, icon, children, more = false, open: open0 }: { title: string; icon?: string; children: React.ReactNode; more?: boolean; open?: boolean }) {
+  const [open, setOpen] = useState(open0 ?? !more);
   return (
     <section className="card flex flex-col gap-4 p-5">
       {more ? (

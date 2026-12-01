@@ -2,13 +2,16 @@
 import Link from "next/link";
 import { L } from "@/lib/i18n/ui";
 
-/** Full-screen editor shell (like CapCut): the site's header and menu are covered, a slim top bar has the title and a close button, everything else is the editor. fill = the children fill the height (they scroll inside); otherwise the body scrolls. */
-export function EditorFrame({ title, children, fill = false }: { title: string; children: React.ReactNode; fill?: boolean }) {
+/** Full-screen editor shell (like CapCut): the site's header and menu are covered, a slim top bar has the title, a close button and (optionally) the main action, everything else is the editor. fill = the children fill the height (they scroll inside); otherwise the body scrolls. dark = the always-dark studio look. */
+export function EditorFrame({ title, children, fill = false, dark = false, actions }: { title: string; children: React.ReactNode; fill?: boolean; dark?: boolean; actions?: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-[#f3f4f7]">
-      <div className="flex shrink-0 items-center justify-between border-b border-line bg-white px-4 py-2">
-        <h1 className="text-[15px] font-bold text-navy-900">{title}</h1>
-        <Link href="/app/works" className="rounded-lg border border-line px-3 py-1.5 text-[13px] font-semibold text-navy-900 hover:bg-tint">✕ {L("إغلاق")}</Link>
+    <div className={`fixed inset-0 z-[60] flex flex-col ${dark ? "studio-dark bg-[#070E18]" : "bg-[#f3f4f7]"}`}>
+      <div className={`flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2 ${dark ? "border-[rgba(201,164,92,.22)] bg-[#0A1E36]" : "border-line bg-white"}`}>
+        <div className="flex min-w-0 items-center gap-3">
+          <Link href="/app/works" className={`shrink-0 rounded-lg border px-3 py-1.5 text-[13px] font-semibold ${dark ? "border-white/15 bg-white/5 text-white hover:bg-white/10" : "border-line text-navy-900 hover:bg-tint"}`}>✕ {L("إغلاق")}</Link>
+          <h1 className={`truncate text-[15px] font-bold ${dark ? "text-[#E5C787]" : "text-navy-900"}`}>{title}</h1>
+        </div>
+        {actions && <div className="shrink-0">{actions}</div>}
       </div>
       <div className={fill ? "flex min-h-0 flex-1 flex-col p-3" : "min-h-0 flex-1 overflow-auto p-3"}>{children}</div>
     </div>

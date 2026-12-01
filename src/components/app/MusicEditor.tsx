@@ -9,7 +9,7 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).
 const FADES = [0, 0.5, 1, 2, 3];
 
 /** Reads the length of an audio file / URL in the browser. */
-function audioLength(src: string): Promise<number | null> {
+export function audioLength(src: string): Promise<number | null> {
   return new Promise((res) => {
     const a = new Audio();
     a.preload = "metadata";
@@ -19,6 +19,24 @@ function audioLength(src: string): Promise<number | null> {
     setTimeout(() => done(null), 8000);
     a.src = src;
   });
+}
+
+/** Uploads a sound from the phone and returns it as a music layer starting at 0. `total` = video length in seconds. */
+export async function uploadMusicFile(file: File, total: number): Promise<Music> {
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  const type = file.type && file.type.startsWith("audio/") ? file.type : AUDIO_EXT[ext] || (/^video\/(mp4|quicktime)$/.test(file.type) || ext === "mp4" || ext === "mov" ? "audio/mp4" : "");
+  if (!type) throw new Error(L("هذا الملف مو صوت. اختر ملف mp3 أو m4a أو wav."));
+  const dur = await audioLength(URL.createObjectURL(file));
+  const r = await fetch("/api/uploads", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "audio", type, size: file.size, name: file.name }) });
+  const d = await r.json();
+  if (!r.ok) throw new Error(L(d.error));
+  const supabase = createClient();
+  const up = await supabase.storage.from("uploads").uploadToSignedUrl(d.path, d.token, file, { contentType: type });
+  if (up.error) throw new Error(L("تعذّر رفع الصوت."));
+  const signed = await supabase.storage.from("uploads").createSignedUrl(d.path, 60 * 60 * 6);
+  const name = file.name.replace(/\.[^.]+$/, "").slice(0, 60) || L("صوت من جوالي");
+  const len = dur ? +dur.toFixed(2) : null;
+  return { url: signed.data?.signedUrl ?? "", name, path: d.path, bucket: "uploads", own: true, dur: len, start: 0, end: len, at: 0, volume: 0.6, fadeIn: 0, fadeOut: len && len > total ? 1 : 0 };
 }
 
 /**
@@ -40,22 +58,8 @@ export function MusicEditor({ music, onChange, total, playhead, disabled }: { mu
 
   async function upload(file: File) {
     setUploading(true); setErr(null);
-    try {
-      const ext = (file.name.split(".").pop() || "").toLowerCase();
-      const type = file.type && file.type.startsWith("audio/") ? file.type : AUDIO_EXT[ext] || (/^video\/(mp4|quicktime)$/.test(file.type) || ext === "mp4" || ext === "mov" ? "audio/mp4" : "");
-      if (!type) throw new Error(L("هذا الملف مو صوت. اختر ملف mp3 أو m4a أو wav."));
-      const dur = await audioLength(URL.createObjectURL(file));
-      const r = await fetch("/api/uploads", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "audio", type, size: file.size, name: file.name }) });
-      const d = await r.json();
-      if (!r.ok) throw new Error(L(d.error));
-      const supabase = createClient();
-      const up = await supabase.storage.from("uploads").uploadToSignedUrl(d.path, d.token, file, { contentType: type });
-      if (up.error) throw new Error(L("تعذّر رفع الصوت."));
-      const signed = await supabase.storage.from("uploads").createSignedUrl(d.path, 60 * 60 * 6);
-      const name = file.name.replace(/\.[^.]+$/, "").slice(0, 60) || L("صوت من جوالي");
-      const len = dur ? +dur.toFixed(2) : null;
-      onChange({ url: signed.data?.signedUrl ?? "", name, path: d.path, bucket: "uploads", own: true, dur: len, start: 0, end: len, at: 0, volume: 0.6, fadeIn: 0, fadeOut: len && len > total ? 1 : 0 });
-    } catch (e) { setErr((e as Error).message || L("تعذّر رفع الصوت.")); } finally { setUploading(false); }
+    try { onChange(await uploadMusicFile(file, total)); }
+    catch (e) { setErr((e as Error).message || L("تعذّر رفع الصوت.")); } finally { setUploading(false); }
   }
 
   const m = music;

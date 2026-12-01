@@ -51,10 +51,25 @@ const ourUrl = (u?: string) => typeof u === "string" && !!process.env.NEXT_PUBLI
 
 const spec0Orientation = (m: MontageSpec) => (m.aspect === "16:9" ? "landscape" : m.aspect === "1:1" ? "square" : "portrait");
 
-function sanitize(base: MontageSpec, s: Partial<MontageSpec>, userId = ""): MontageSpec {
+/** Cuts made in the studio timeline: kept ranges of the customer's own footage. Never longer than the paid length, never past the footage. */
+function cleanSegments(base: MontageSpec, arr: unknown): MontageSpec["segments"] | null {
+  if (!Array.isArray(arr) || arr.length === 0) return null;
+  const srcMax = Math.max(0, ...base.segments.map((g) => g.e), ...base.words.map((w) => w.e)) + 0.5;
+  const out = arr.slice(0, 80).map((g: { s?: unknown; e?: unknown }) => ({ s: +clamp(Number(g?.s) || 0, 0, srcMax).toFixed(2), e: +clamp(Number(g?.e) || 0, 0, srcMax).toFixed(2) })).filter((g) => g.e - g.s >= 0.2);
+  if (!out.length) return null;
+  // SECURITY: the price was set by the length at creation, so the cut video never runs longer than that (the tail is trimmed)
+  let left = videoSeconds(base) + 1; const fit: typeof out = [];
+  for (const g of out) { if (left < 0.2) break; const len = Math.min(g.e - g.s, left); fit.push({ s: g.s, e: +(g.s + len).toFixed(2) }); left -= len; }
+  return fit.length ? fit : null;
+}
+
+function sanitize(base0: MontageSpec, s: Partial<MontageSpec>, userId = ""): MontageSpec {
+  const segs = cleanSegments(base0, s.segments);
+  const base: MontageSpec = segs ? { ...base0, segments: segs } : base0;
   const len = videoSeconds(base);
   return {
     ...base,
+    aspect: (s.aspect === "9:16" || s.aspect === "1:1" || s.aspect === "16:9") ? s.aspect : base.aspect, // switched in the studio
     font: FONTS.includes(String(s.font)) ? String(s.font) : base.font,
     colors: { text: hex(s.colors?.text, base.colors.text), accent: hex(s.colors?.accent, base.colors.accent), bg: hex(s.colors?.bg, base.colors.bg) },
     captions: {
