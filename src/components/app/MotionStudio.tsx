@@ -21,6 +21,7 @@ import { ElBar, ElPicker, type Picked } from "@/components/app/ElPicker";
 import { LogoCropper } from "@/components/app/LogoCropper";
 import { uploadImage } from "@/components/app/DesignStart";
 import { FontPicker } from "./FontPicker";
+import { EditorFrame } from "@/components/app/EditorFrame";
 import { SceneTimeline } from "@/components/app/SceneTimeline";
 import { COLOR_LABELS, FPS, dimensions, narration, setText, textFields, type Colors, type MotionSpec } from "@/remotion/spec";
 
@@ -125,16 +126,17 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
   }
 
   return (
-    <>
+    <EditorFrame fill title={L("استوديو الموشن")}>
     {cropFile && <LogoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadLogo(f); }} />}
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,520px)_minmax(0,1fr)] lg:items-start">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+    <div className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_420px]">
       {/* Live preview */}
-      <div className="flex flex-col gap-3 lg:sticky lg:top-24 lg:max-h-[calc(100vh-24rem)] lg:overflow-y-auto lg:pb-4 [&>*]:shrink-0">
+      <div className="flex min-h-0 flex-col gap-2 [&>*]:shrink-0">
         <div className="flex items-center justify-between">
           <h2 className="text-[17px] font-bold text-navy-900">{L("معاينة مباشرة")}</h2>
           <span className="rounded-full bg-tint px-3 py-1 text-[13px] text-subtle">{spec.seconds} {L("ثانية")}</span>
         </div>
-        <div dir="ltr" className="relative mx-auto w-full overflow-hidden rounded-3xl bg-navy-900 shadow-lg" style={{ maxWidth: spec.aspect === "9:16" ? "min(100%, calc((100vh - 16rem) * 0.5625))" : "100%" }}>
+        <div dir="ltr" className="relative mx-auto w-full overflow-hidden rounded-3xl bg-navy-900 shadow-lg" style={{ maxWidth: spec.aspect === "9:16" ? "min(100%, calc((100vh - 20rem) * 0.5625))" : "100%" }}>
           {mounted ? <Player
             ref={player}
             component={MotionVideo}
@@ -159,7 +161,7 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
         <ElBar on={pick} onToggle={() => { if (pick) setPicked(null); else player.current?.pause(); setPick(!pick); }} els={spec.els ?? []} picked={picked} onPick={setPicked} onChange={setEls} />
       </div>
 
-      <div className="flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-4 lg:min-h-0 lg:overflow-y-auto lg:pe-1">
         <Card more title={L("الشعار")} icon="🏷️">
           <div className="flex flex-wrap items-center gap-3">
             {spec.logo?.url && <img src={spec.logo.url} alt={L("الشعار")} className="h-12 max-w-[120px] rounded-lg bg-tint object-contain p-1" />}
@@ -255,16 +257,17 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
 
       </div>
     </div>
-    <div className="sticky bottom-0 z-40 mt-4 flex flex-col gap-2 bg-gradient-to-t from-white via-white/95 to-transparent pb-2 pt-3">
+    <div className="flex shrink-0 flex-col gap-2">
       <label className="flex items-center gap-3 rounded-xl border border-line bg-white px-3 py-2 text-[13px] text-subtle">{L("مدة الفيديو")}
         <input type="range" min={10} max={90} step={1} value={spec.seconds} onChange={(e) => setSpec({ ...spec, seconds: Number(e.target.value) })} className="flex-1 accent-navy-700" aria-label={L("مدة الفيديو")} />
         <span className="w-12 text-end tabular-nums text-navy-900">{spec.seconds} {L("ث")}</span></label>
       <SceneTimeline spec={spec} setSpec={setSpec} player={player} sel={sel} setSel={setSel} />
-      <button type="button" disabled={!!busy} className="btn btn-gold w-full py-3 text-[16px] shadow-lg"
+      <button type="button" disabled={!!busy} className="btn btn-gold w-full py-2 text-[15px] shadow-lg"
           onClick={async () => { const d = await call<{ ok: true }>("export", { spec }, "export"); if (d) { try { localStorage.removeItem(key); } catch {} setSent(true); } }}>
           {busy === "export" ? L("جاري الإرسال…") : L("⬇️ تصدير الفيديو (MP4)")}
         </button>
     </div>
-    </>
+    </div>
+    </EditorFrame>
   );
 }

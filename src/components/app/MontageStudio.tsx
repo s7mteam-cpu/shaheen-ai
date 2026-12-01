@@ -20,6 +20,7 @@ import { ILLUS_STYLES } from "@/remotion/styles";
 import { CaptionDrag } from "@/components/app/CaptionDrag";
 import { ElBar, ElPicker, type Picked } from "@/components/app/ElPicker";
 import { MusicEditor } from "@/components/app/MusicEditor";
+import { EditorFrame } from "@/components/app/EditorFrame";
 import { MontageTimeline } from "@/components/app/MontageTimeline";
 import { BeatPanel, GrainPicker, StickerPanel, StockSearch } from "@/components/app/MontageExtras";
 import { SITE_GROUPS, SITE_STYLES, lookFor, siteStyleById } from "@/remotion/siteStyles";
@@ -287,13 +288,14 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
   return (
     <>
     {cropFile && <LogoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); addLogo(f); }} />}
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,520px)_minmax(0,1fr)] lg:items-start">
-      <div className="flex flex-col gap-3 lg:sticky lg:top-24 lg:max-h-[calc(100vh-15rem)] lg:overflow-y-auto lg:pb-4 [&>*]:shrink-0">
+    <EditorFrame fill title={L("استوديو المونتاج")}><div className="flex min-h-0 flex-1 flex-col gap-2">
+    <div className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_420px]">
+      <div className="flex min-h-0 flex-col gap-2 [&>*]:shrink-0">
         <div className="flex items-center justify-between">
           <h2 className="text-[17px] font-bold text-navy-900">{L("معاينة مباشرة")}</h2>
           <span className="rounded-full bg-tint px-3 py-1 text-[13px] text-subtle">{seconds} {L("ثانية")}</span>
         </div>
-        <div dir="ltr" className="relative mx-auto w-full overflow-hidden rounded-3xl bg-black shadow-lg" style={{ maxWidth: spec.aspect === "9:16" ? "min(100%, calc((100vh - 16rem) * 0.5625))" : spec.aspect === "4:5" ? "min(100%, calc((100vh - 11rem) * 0.8))" : "100%" }}>
+        <div dir="ltr" className="relative mx-auto w-full overflow-hidden rounded-3xl bg-black shadow-lg" style={{ maxWidth: spec.aspect === "9:16" ? "min(100%, calc((100vh - 21rem) * 0.5625))" : spec.aspect === "4:5" ? "min(100%, calc((100vh - 11rem) * 0.8))" : "100%" }}>
           {mounted ? (
             <Player ref={player} component={MontageVideo} inputProps={spec} durationInFrames={totalFrames(spec)} fps={MFPS}
               compositionWidth={width} compositionHeight={height} style={{ width: "100%" }} controls acknowledgeRemotionLicense />
@@ -314,7 +316,7 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
         <p className="text-center text-[13px] text-subtle">{L("شاهين قصّ الفيديو وحط الهوك والعناوين. عدّل اللي تبيه وشوف التغيير على طول.")}</p>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-4 lg:min-h-0 lg:overflow-y-auto lg:pe-1">
         <Card more title={L("الترجمة")} icon="💬">
           <label className="flex items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3">
             <span className="font-semibold">{L("إظهار الترجمة على الفيديو")}</span>
@@ -713,13 +715,14 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
 
       </div>
     </div>
-    <div className="sticky bottom-0 z-40 mt-4 flex flex-col gap-2 bg-gradient-to-t from-white via-white/95 to-transparent pb-2 pt-3">
+    <div className="flex shrink-0 flex-col gap-2">
       <MontageTimeline spec={spec} setSpec={setSpec} player={player} />
-      <button type="button" disabled={!!busy} className="btn btn-gold w-full py-3 text-[16px] shadow-lg"
+      <button type="button" disabled={!!busy} className="btn btn-gold w-full py-2 text-[15px] shadow-lg"
         onClick={async () => { const d = await call<{ ok: true }>("export", { spec: { ...spec, src: "" } }); if (d) { try { localStorage.removeItem(key); } catch {} setSent(true); } }}>
         {busy === "export" ? L("جاري الإرسال…") : L("⬇️ تصدير الفيديو (MP4)")}
       </button>
     </div>
+    </div></EditorFrame>
     </>
   );
 }

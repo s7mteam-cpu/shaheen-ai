@@ -6,6 +6,7 @@ import Link from "next/link";
 import { withClock } from "@/lib/gemClock";
 import { fontCssFor } from "@/lib/iframeFonts";
 import { applyEdits, applyEls, extractColors, extractTexts, type ElEdit } from "@/lib/htmlKit";
+import { EditorFrame } from "@/components/app/EditorFrame";
 import { FxTimeline } from "@/components/app/FxTimeline";
 import { captionLayer, withCaps, injectPhotos, injectLibs, onlyLayer, FX_BEHIND, FX_EMPTY, FX_FILLER, type FxWord } from "@/lib/fxCaps";
 
@@ -173,10 +174,10 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const canExport = (dirty || hasAsk) && !busy && (!hasAsk || balance >= data.editCost);
 
   return (
-    <>
-    <div className={`grid grid-cols-1 gap-6 lg:items-start ${tall ? "lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,640px)_minmax(0,1fr)]"}`}>
-      <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-20 lg:self-start">
-        <div ref={box} dir="ltr" className="relative mx-auto w-full overflow-hidden rounded-3xl bg-black shadow-lg" style={{ aspectRatio: `${w} / ${h}`, maxWidth: tall ? "min(100%, calc((100vh - 16rem) * 0.5625))" : undefined }} onClick={() => { if (!pick) toggle(); }}>
+    <EditorFrame fill title={L("استوديو المونتاج المبتكر")}><div className="flex min-h-0 flex-1 flex-col gap-2">
+    <div className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_420px]">
+      <div className="flex min-h-0 min-w-0 flex-col gap-2">
+        <div ref={box} dir="ltr" className="relative mx-auto w-full overflow-hidden rounded-3xl bg-black shadow-lg" style={{ aspectRatio: `${w} / ${h}`, maxWidth: tall ? "min(100%, calc((100vh - 21rem) * 0.5625))" : undefined }} onClick={() => { if (!pick) toggle(); }}>
           <video ref={video} src={data.srcUrl} playsInline preload="auto" className="absolute inset-0 h-full w-full object-cover" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
           {srcBack && <iframe key={`b${rev}`} ref={iframeBack} title={L("عناصر الخلف")} sandbox="allow-scripts" srcDoc={srcBack} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0", background: "transparent", pointerEvents: pick && pickBack ? "auto" : "none" }} />}
           {srcBack && data.matteUrl && <video ref={matteV} src={data.matteUrl} muted playsInline preload="auto" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />}
@@ -192,7 +193,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
         <p className="text-[12px] text-subtle">{L("المعاينة تقريبية؛ الفيديو المصدَّر هو المرجع. التعديل على المقطع الظاهر الآن.")}</p>
       </div>
 
-      <div className="card flex min-w-0 flex-col gap-4 p-4 sm:p-5">
+      <div className="card flex min-w-0 flex-col gap-4 p-4 sm:p-5 lg:min-h-0 lg:overflow-y-auto">
         <div className="flex flex-wrap gap-1.5">{TABS.map(([id, icon, name]) => <button key={id} type="button" onClick={() => { setTab(id); if (id !== "els") setPick(false); }} className={`rounded-xl border px-3 py-2 text-[14px] ${tab === id ? "border-gold-500 bg-gold-500/10 font-semibold text-navy-900" : "border-line bg-white"}`}>{icon} {L(name)}</button>)}</div>
 
         {tab === "els" && <div className="flex flex-col gap-3">
@@ -255,9 +256,9 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
         <p className="text-[12px] text-subtle">{L("التصدير يطلع فيديو جديد بـ«أعمالي»، والمونتاج الأصلي يبقى كما هو.")}</p>
       </div>
     </div>
-    <FxTimeline total={seconds} t={t} playing={playing} onToggle={toggle} onSeek={seek} pages={pages} idx={idx} words={data.words ?? []} hasMusic={!!data.sound?.music} hasSfx={!!data.sound?.sfx} hasMatte={!!data.matteUrl}
+    <div className="shrink-0"><FxTimeline total={seconds} t={t} playing={playing} onToggle={toggle} onSeek={seek} pages={pages} idx={idx} words={data.words ?? []} hasMusic={!!data.sound?.music} hasSfx={!!data.sound?.sfx} hasMatte={!!data.matteUrl}
       edits={Object.fromEntries(Object.entries(els).map(([k, m]) => [Number(k), Object.keys(m).length]))}
-      onWord={(i) => { setTab("caps"); setPick(false); seek(Math.max(0, (data.words?.[i]?.s ?? 0) - 0.1)); }} />
-    </>
+      onWord={(i) => { setTab("caps"); setPick(false); seek(Math.max(0, (data.words?.[i]?.s ?? 0) - 0.1)); }} /></div>
+    </div></EditorFrame>
   );
 }
