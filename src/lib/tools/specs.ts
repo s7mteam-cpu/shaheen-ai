@@ -173,12 +173,12 @@ export const toolSpecs: Record<string, ToolSpec> = {
       { type: "choice", name: "aspect", label: "المقاس النهائي", default: "9:16", options: [{ value: "9:16", label: "ريلز / تيك توك 9:16 (1080×1920)" }, { value: "1:1", label: "مربع 1:1 (1080×1080)" }, { value: "16:9", label: "يوتيوب عريض 16:9 (1920×1080)" }, { value: "original", label: "كما هو" }] },
       { type: "choice", name: "layout", label: "شكل الفيديو", default: "auto", options: [{ value: "auto", label: "شاهين يختار الأنسب" }, { value: "split", label: "شاشة مقسومة: رسوم متحركة فوق وأنت تحت (للشرح والتعليم)" }, { value: "dynamic", label: "ذكي: ملء الشاشة وتصغر لدائرة لما يطلع رسم" }, { value: "circle", label: "أنت داخل دائرة والرسوم حولك" }, { value: "corner", label: "أنت بمربع صغير بالزاوية" }, { value: "card", label: "أنت ببطاقة بحواف ناعمة" }, { value: "full", label: "ملء الشاشة" }] },
       { type: "choice", name: "quality", label: "جودة التصدير", default: "1080", options: [{ value: "1080", label: "Full HD 1080p (الأنسب لإنستغرام وتيك توك)" }, { value: "4k", label: "4K (ليوتيوب والشاشات الكبيرة، يتأخر أكثر)" }] },
-      { type: "choice", name: "target", label: "مدة الفيديو النهائي", default: "30", options: [{ value: "15", label: "15 ثانية" }, { value: "30", label: "30 ثانية" }, { value: "60", label: "دقيقة" }, { value: "full", label: "بدون تقصير" }] },
+      { type: "choice", name: "target", label: "مدة الفيديو النهائي (16 ريشة لكل 30 ثانية)", default: "30", options: [{ value: "30", label: "30 ثانية" }, { value: "60", label: "دقيقة" }, { value: "120", label: "دقيقتان" }, { value: "180", label: "3 دقائق" }, { value: "300", label: "5 دقائق" }, { value: "600", label: "10 دقائق (الحد الأقصى)" }] },
       { type: "toggle", name: "cards", label: "بطاقات بخلفية من شاهين (بداية ونهاية)", default: false, hint: "إذا مطفية: يستخدم فيديوهاتك بس، ويكتب النصوص والمعلومات فوقها مع شعارك." },
       { type: "text", name: "notes", label: "شنو تبي بالمونتاج؟ (اختياري)", max: 600, rows: 3, placeholder: "مثال: ابدأ بهوك قوي من أقوى جملة، حط عناوين متحركة للأفكار المهمة، كبّر على وجهي بالجمل المهمة، وخلّ الألوان ذهبي وكحلي" },
     ],
-    // duration_seconds is read from the file in the browser; the worker re-checks it.
-    units: (v) => Math.max(1, Math.ceil(n(v.duration_seconds, 60) / 60)),
+    // the price is per 30 seconds of the FINISHED video (the length the customer picks). duration_seconds (the source) is still read in the browser and re-checked by the worker.
+    units: (v) => Math.min(20, Math.max(1, Math.ceil(n(v.target, 30) / 30))),
   },
   voice: {
     fields: [

@@ -19,7 +19,7 @@ export function FxTimeline({ total, t, playing, onToggle, onSeek, pages, idx, wo
   const row = "relative h-9 border-t border-line/60";
   const bar = "absolute top-1 h-7 overflow-hidden whitespace-nowrap rounded-md px-2 text-[11px] leading-7";
   return (
-    <div dir="ltr" className="sticky bottom-0 z-40 mt-4 w-full rounded-2xl border border-line bg-white p-3 shadow-xl">
+    <div dir="ltr" className="w-full rounded-2xl border border-line bg-white p-2 shadow-xl">
       <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px] text-subtle">
         <button type="button" onClick={onToggle} className="rounded-lg bg-navy-800 px-3 py-1.5 text-[13px] font-semibold text-white">{playing ? "❚❚" : "▶"}</button>
         <button type="button" onClick={() => setOpen(!open)} className="font-semibold text-navy-900" aria-expanded={open}>{open ? "▾" : "▸"} {L("الخط الزمني")}</button>
