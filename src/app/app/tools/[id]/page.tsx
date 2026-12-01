@@ -164,7 +164,7 @@ async function motion(jobId: string | undefined, tool: ToolRow, balance: number,
 async function montage(jobId: string, tool: ToolRow, content: Content, toolId = "video-editing") {
   const L = await getL();
   const supabase = await createClient();
-  const { data } = await supabase.from("jobs").select("id,user_id,status,input").eq("id", jobId).maybeSingle();
+  const { data } = await supabase.from("jobs").select("id,user_id,status,input,error").eq("id", jobId).maybeSingle();
   const spec = (data?.input as { spec?: MontageSpec } | null)?.spec;
   // SECURITY (second lock after the API checks): nothing outside the owner's own folder is ever signed here
   const inOwn = (p?: string | null) => typeof p === "string" && !!data && p.startsWith(`${data.user_id}/`) && !p.includes("..");
@@ -178,7 +178,9 @@ async function montage(jobId: string, tool: ToolRow, content: Content, toolId = 
   }
   if (data?.status === "done" && spec?.segments) return await reopen(data.id, toolId, tool);
   if (data && data.status !== "draft" && toolId !== "video-editing") return <p className="card p-6 text-center">{L("هذا الفيديو انرسل للتصدير، تلقاه في")} <Link href="/app/works" className="font-semibold text-navy-700 underline">{L("أعمالي")}</Link>.</p>;
-  if (!data || data.status !== "draft" || !spec) return null;
+  // a failed export keeps the whole project: the customer comes back to the same editor and tries again (the credits were already returned)
+  if (!data || (data.status !== "draft" && data.status !== "failed") || !spec) return null;
+  const failedReason = data.status === "failed" ? String((data as { error?: string | null }).error ?? "").slice(0, 200) || "unknown" : "";
   // animated lessons have no source footage
   const { data: signed } = spec.srcPath ? await createAdminClient().storage.from("uploads").createSignedUrl(spec.srcPath, 60 * 60 * 6) : { data: { signedUrl: "" } };
   if (spec.srcPath && !signed?.signedUrl) return <p className="card p-6 text-center">{L("ما لقينا الفيديو الأصلي. ارفعه مرة ثانية.")}</p>;
@@ -200,7 +202,7 @@ async function montage(jobId: string, tool: ToolRow, content: Content, toolId = 
   const { data: kitRow } = await supabase.from("brand_kits").select("colors,font,handle,business_name").maybeSingle();
   const kit = kitRow ? { colors: (kitRow.colors ?? []) as string[], font: (kitRow.font as string | null) || "Cairo", handle: kitRow.handle as string | null, name: kitRow.business_name as string | null } : null;
   const caption = (data.input as { caption?: string } | null)?.caption;
-  return <><MontageStudio voices={content.voices.items} kit={kit} jobId={data.id} initial={{ ...spec, src: signed?.signedUrl ?? "", logo: spec.logo ? { ...spec.logo, url: logoUrl } : null, broll, music, vo, graphics }} editCost={tool.edit_cost ?? 3} tracks={content.motion_music?.items ?? []} newHref={`/app/tools/${toolId}`} />
+  return <><MontageStudio failedReason={failedReason} voices={content.voices.items} kit={kit} jobId={data.id} initial={{ ...spec, src: signed?.signedUrl ?? "", logo: spec.logo ? { ...spec.logo, url: logoUrl } : null, broll, music, vo, graphics }} editCost={tool.edit_cost ?? 3} tracks={content.motion_music?.items ?? []} newHref={`/app/tools/${toolId}`} />
     {caption ? <CaptionBox text={caption} /> : null}</>;
 }
 

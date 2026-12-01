@@ -44,14 +44,14 @@ const colorLabels = { text: "لون النص", accent: "اللون المميز"
 
 type Kit = { colors: string[]; font: string | null; handle: string | null; name: string | null } | null;
 
-export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, voices = [], newHref = "/app/tools/video-editing" }: { newHref?: string; jobId: string; initial: MontageSpec; editCost: number; tracks: Track[]; kit?: Kit; voices?: { id: string; name: string; note?: string }[] }) {
+export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, voices = [], newHref = "/app/tools/video-editing", failedReason = "" }: { failedReason?: string; newHref?: string; jobId: string; initial: MontageSpec; editCost: number; tracks: Track[]; kit?: Kit; voices?: { id: string; name: string; note?: string }[] }) {
   const key = `montage:${jobId}`;
   const [spec, setSpec] = useState<MontageSpec>(initial);
   const [mounted, setMounted] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [drawText, setDrawText] = useState("");
   const [drawStyle, setDrawStyle] = useState<string>("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(failedReason ? `${L("فشل التصدير السابق، وتم إرجاع الريش. مشروعك محفوظ كامل، اضغط تصدير من جديد.")} (${failedReason})` : null);
   const [instruction, setInstruction] = useState("");
   const [sent, setSent] = useState(false);
   const [perScene, setPerScene] = useState(false);

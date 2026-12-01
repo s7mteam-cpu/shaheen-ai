@@ -138,9 +138,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
   const admin = createAdminClient();
   if (!["export", "save", "stock", "stockadd", "cutout", "subs", "translate"].includes(action)) { const bad = await guardContent(user.id, body, `montage/${action}`); if (bad) return bad; }
 
-  const { data: job } = await admin.from("jobs").select("id,user_id,status,input").eq("id", String(body.jobId)).single();
+  const { data: job } = await admin.from("jobs").select("id,user_id,status,input,refunded,credits_charged").eq("id", String(body.jobId)).single();
   if (!job || job.user_id !== user.id) return NextResponse.json({ error: "المشروع غير موجود." }, { status: 404 });
-  if (job.status !== "draft" || !job.input?.spec) return NextResponse.json({ error: "هذا الفيديو انرسل للتصدير، ابدأ مونتاج جديد." }, { status: 400 });
+  if ((job.status !== "draft" && job.status !== "failed") || !job.input?.spec) return NextResponse.json({ error: "هذا الفيديو انرسل للتصدير، ابدأ مونتاج جديد." }, { status: 400 });
   const base = job.input.spec as MontageSpec;
   const { data: tool } = await admin.from("tools").select("edit_cost").eq("id", "video-editing").single();
   const cost = Math.max(0, tool?.edit_cost ?? 3);
@@ -338,6 +338,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
 
   if (action === "export") {
     if (!body.spec) return NextResponse.json({ error: "ما فيه فيديو." }, { status: 400 });
+    // a failed export gave the credits back; trying again takes the same amount again (and if it fails again, it is given back again)
+    if (job.status === "failed" && job.refunded && Number(job.credits_charged) > 0) {
+      const denied = await charge(Number(job.credits_charged));
+      if (denied) return denied;
+      await admin.from("jobs").update({ refunded: false }).eq("id", job.id);
+    }
     const spec = sanitize(base, body.spec, user.id);
     await resolveTerrain(spec);
     const own = (u?: string) => !!u && u.startsWith(`${(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "")}/storage/v1/object/sign/results/${user.id}/`) && !u.includes("..") && !/[\s\\@]/.test(u); // SECURITY: exactly our storage, this customer's folder (a look-alike address on another host must not pass)
