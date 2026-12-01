@@ -23,6 +23,7 @@ import { SessionKeeper } from "@/components/app/SessionKeeper";
 import { AppDownloads } from "@/components/app/AppDownloads";
 import { AppLock } from "@/components/app/AppLock";
 import { GuestShell } from "./GuestShell";
+import { SoonScreen } from "./soon/SoonScreen";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { CompleteProfile } from "@/components/app/CompleteProfile";
@@ -53,15 +54,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Speed: every independent read starts now and runs side by side (instead of one after another), so the page waits for the slowest one, not their sum.
   const isUser = profile.role === "user" && !imp;
   // an account the admin put on «coming soon»: no tools, just this screen (the admin still sees everything when he enters as the customer)
-  if (profile.role === "user" && !imp && profile.soon_lock) {
-    return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-navy-800 px-6 text-center text-white">
-        <Logo href="/" size={56} />
-        <h1 className="text-[34px] font-black text-[#E5C787]">{T("قريباً", "Coming soon")}</h1>
-        <p className="max-w-md text-[16px] leading-8 text-white/80">{T("نجهّز لك تجربة جديدة بشاهين، وبنخبرك أول ما تكون جاهزة.", "We are preparing a new Shaheen experience for you and will let you know as soon as it is ready.")}</p>
-      </main>
-    );
-  }
+  if (profile.role === "user" && !imp && profile.soon_lock) return <SoonScreen phone={profile.phone ?? ""} lang={lang} />;
   const deviceId = (await cookies()).get(DEVICE_COOKIE)?.value ?? "";
   const autoWeeklyP = Promise.resolve(createAdminClient().from("brand_kits").select("auto_weekly").eq("user_id", profile.id).maybeSingle()).then((r) => !!r.data?.auto_weekly, () => false);
   const accessP = imp ? Promise.resolve(null) : latestAccess(profile.id);
