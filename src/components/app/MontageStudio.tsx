@@ -353,11 +353,14 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
         </Card></G>
 
         <G on={tab === "colors"}><Card more open title={L("تعديل الألوان")} icon="🎨">
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          <div className="flex flex-col gap-2.5">
             {(Object.keys(colorLabels) as (keyof typeof colorLabels)[]).map((k) => (
-              <label key={k} className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-line bg-white px-3 py-2.5 text-[14px]">
-                {colorLabels[k]}
-                <input type="color" value={spec.colors[k]} onChange={(e) => setSpec({ ...spec, colors: { ...spec.colors, [k]: e.target.value } })} aria-label={colorLabels[k]} className="h-7 w-9 cursor-pointer rounded border-0 bg-transparent p-0" />
+              <label key={k} className="flex cursor-pointer flex-col gap-1.5">
+                <span className="text-[12px] font-semibold text-subtle">{colorLabels[k]}</span>
+                <span className="relative flex h-10 items-center justify-center rounded-xl border border-line text-[11px] font-bold" dir="ltr" style={{ background: spec.colors[k], color: "#fff", textShadow: "0 1px 2px rgba(0,0,0,.6)" }}>
+                  {spec.colors[k].toUpperCase()}
+                  <input type="color" value={spec.colors[k]} onChange={(e) => setSpec({ ...spec, colors: { ...spec.colors, [k]: e.target.value } })} aria-label={colorLabels[k]} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+                </span>
               </label>
             ))}
           </div>

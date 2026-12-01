@@ -74,6 +74,8 @@ export type TSel = { key: Key | "music" | "seg"; i: number } | null;
 
 export function MontageTimeline({ spec, setSpec, player, tracks = [], sel, setSel }: { spec: MontageSpec; setSpec: (f: (p: MontageSpec) => MontageSpec) => void; player: React.RefObject<PlayerRef | null>; tracks?: { name: string; url: string }[]; sel: TSel; setSel: (s: TSel) => void }) {
   const [open, setOpen] = useState(true);
+  const [th, setTh] = useState(165); // height of the whole timeline, the customer drags the top edge to change it
+  const rs = useRef<{ y: number; h: number } | null>(null);
   const [pick, setPick] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -96,7 +98,8 @@ export function MontageTimeline({ spec, setSpec, player, tracks = [], sel, setSe
   // playhead follows the player
   useEffect(() => {
     let raf = 0;
-    const tick = () => { const f = player.current?.getCurrentFrame?.() ?? 0; setHead(f / MFPS); raf = requestAnimationFrame(tick); };
+    let last = -1;
+    const tick = () => { const f = player.current?.getCurrentFrame?.() ?? 0; if (f !== last) { last = f; setHead(f / MFPS); } raf = requestAnimationFrame(tick); }; // re-draw only when the frame really changed (no lag on play / pause)
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [player]);
@@ -207,7 +210,13 @@ export function MontageTimeline({ spec, setSpec, player, tracks = [], sel, setSe
   for (let t = 0; t <= total; t += step) ticks.push(t);
 
   return (
-    <div dir="rtl" className="flex w-full shrink-0 flex-col border-t border-[var(--st-line)] bg-[var(--st-tl)] px-3.5 text-navy-900" style={{ height: open ? "clamp(195px, 27vh, 260px)" : undefined }} ref={box}>
+    <div dir="rtl" className="flex w-full shrink-0 flex-col border-t border-[var(--st-line)] bg-[var(--st-tl)] px-3.5 text-navy-900" style={{ height: open ? th : undefined }} ref={box}>
+      <div role="separator" aria-orientation="horizontal" aria-label={L("اسحب لتكبير أو تصغير الخط الزمني")} title={L("اسحب لفوق أو لتحت لتغيير حجم الخط الزمني")} className="-mx-3.5 flex h-3 shrink-0 cursor-ns-resize items-center justify-center" style={{ touchAction: "none" }}
+        onPointerDown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); rs.current = { y: e.clientY, h: th }; }}
+        onPointerMove={(e) => { if (rs.current) setTh(clamp(rs.current.h + (rs.current.y - e.clientY), 110, Math.round(window.innerHeight * 0.6))); }}
+        onPointerUp={() => { rs.current = null; }} onPointerCancel={() => { rs.current = null; }}>
+        <span className="h-1 w-12 rounded-full bg-[var(--st-muted)] opacity-50" />
+      </div>
       <div className="grid h-9 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-[var(--st-line)] text-[12px] text-subtle">
         <div className="flex items-center gap-3">
           <button type="button" onClick={() => setOpen(!open)} className="font-semibold text-navy-900" aria-expanded={open}>{open ? "▾" : "▸"} {L("الخط الزمني")}</button>

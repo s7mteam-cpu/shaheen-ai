@@ -57,7 +57,10 @@ export function WorkCard({ w: initial, onDelete }: { w: Work; onDelete?: (id: st
         {w.daysLeft !== undefined && <span className={`w-fit rounded-full px-2.5 py-0.5 text-[12px] font-bold ${w.daysLeft <= 7 ? "bg-red-50 text-red-800" : "bg-tint text-navy-700"}`}>🕒 {w.daysLeft <= 0 ? L("بيتحذف قريباً") : LT(`يتبقى ${w.daysLeft} يوم`, `${w.daysLeft} days left`)}</span>}
         <div className="mt-2 flex gap-1.5">
           {w.expired ? null : w.status === "failed"
-            ? <Link href={`/app/tools/${w.tool_id}`} className="btn btn-primary min-h-[42px] flex-1 py-2 text-[13px]">{L("جرّب من جديد")}</Link>
+            ? (w.tool_id === "video-editing"
+              /* a failed montage keeps the whole project: open it, edit, and export again */
+              ? <Link href={`/app/tools/${w.tool_id}?job=${w.id}`} className="btn btn-primary min-h-[42px] flex-1 py-2 text-[13px]">{L("فتح المشروع وإعادة التصدير")}</Link>
+              : <Link href={`/app/tools/${w.tool_id}`} className="btn btn-primary min-h-[42px] flex-1 py-2 text-[13px]">{L("جرّب من جديد")}</Link>)
             : <Link href={`/app/tools/${w.tool_id}?job=${w.id}`} className="btn btn-primary min-h-[42px] flex-1 py-2 text-[13px]">{L("فتح وتعديل")}</Link>}
           {first && <a href={first.url} download className="btn min-h-[42px] flex-1 border border-gold-500/60 bg-gold-100 py-2 text-[13px] text-navy-900"><Icon name="download" size={14} />{L("تحميل")}</a>}
           {onDelete && <button type="button" aria-label={L("حذف")} onClick={() => onDelete(w.id)} className="btn min-h-[42px] border border-red-200 bg-red-50 px-3.5 py-2 text-red-700"><Icon name="trash" size={15} /></button>}
