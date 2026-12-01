@@ -207,14 +207,16 @@ export function MontageTimeline({ spec, setSpec, player, tracks = [], sel, setSe
   for (let t = 0; t <= total; t += step) ticks.push(t);
 
   return (
-    <div dir="rtl" className="flex w-full shrink-0 flex-col border-t border-[rgba(201,164,92,.22)] bg-[#091322] px-3.5 text-navy-900" style={{ height: open ? 195 : undefined }} ref={box}>
-      <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-white/[.07] text-[12px] text-subtle">
-        <button type="button" onClick={() => setOpen(!open)} className="font-semibold text-navy-900" aria-expanded={open}>{open ? "▾" : "▸"} {L("الخط الزمني")}</button>
-        <span>{fmt(head)} / {fmt(total)}</span>
+    <div dir="rtl" className="flex w-full shrink-0 flex-col border-t border-[var(--st-line)] bg-[var(--st-tl)] px-3.5 text-navy-900" style={{ height: open ? "clamp(195px, 27vh, 260px)" : undefined }} ref={box}>
+      <div className="grid h-9 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-[var(--st-line)] text-[12px] text-subtle">
         <div className="flex items-center gap-3">
+          <button type="button" onClick={() => setOpen(!open)} className="font-semibold text-navy-900" aria-expanded={open}>{open ? "▾" : "▸"} {L("الخط الزمني")}</button>
+          <span dir="ltr">{fmt(head)} / {fmt(total)}</span>
+        </div>
+        <label className="flex items-center gap-2">{L("تكبير")}<input type="range" min={8} max={80} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-32 accent-[#C9A45C]" aria-label={L("تكبير")} /></label>
+        <div className="flex items-center justify-end gap-2">
           <button type="button" onClick={splitHere} disabled={locked} title={locked ? L("القص مقفول لأن فيه تعليق صوتي") : L("قص الفيديو عند المؤشر الأحمر")} className="rounded-md border border-line px-2 py-0.5 text-navy-900 disabled:opacity-40">✂️ {L("قص هنا")}</button>
           {sel && <button type="button" onClick={remove} className="rounded-md border border-red-300 px-2 py-0.5 text-red-700">{L("حذف الطبقة")}</button>}
-          <label className="flex items-center gap-2">{L("تكبير")}<input type="range" min={8} max={80} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-24 accent-navy-700" aria-label={L("تكبير")} /></label>
         </div>
       </div>
       {pick && !spec.music && (
@@ -231,7 +233,7 @@ export function MontageTimeline({ spec, setSpec, player, tracks = [], sel, setSe
             {ticks.map((t) => <span key={t} className="absolute top-0 border-r border-line pr-1 text-[10px] text-subtle" style={{ right: x(t) }}>{fmt(t)}</span>)}
           </div>
           {/* video, voice, music */}
-          <div className="relative h-[26px] border-b border-white/[.05]" style={{ marginRight: G }}>
+          <div className="relative h-[26px] border-b border-[var(--st-line)]" style={{ marginRight: G }}>
             <Lab>{L("الفيديو")}</Lab>
             {spec.intro.on && <div className="absolute top-1 h-[18px] rounded-md bg-gold-400/60 px-2 text-[10px] leading-[18px]" style={{ right: 0, width: x(intro) }}>{L("المقدمة")}</div>}
             {(() => {
@@ -251,8 +253,8 @@ export function MontageTimeline({ spec, setSpec, player, tracks = [], sel, setSe
               });
             })()}
           </div>
-          {spec.vo?.on && <div className="relative h-[26px] border-b border-white/[.05]" style={{ marginRight: G }}><Lab>{L("الصوت")}</Lab><div className="absolute top-1 h-[18px] rounded-md bg-emerald-200 px-2 text-[10px] leading-[18px] text-emerald-900" style={{ right: x(intro), width: x(vid) }}>🎙️ {L("التعليق")}</div></div>}
-          <div className="relative h-[26px] border-b border-white/[.05]" style={{ marginRight: G }}>
+          {spec.vo?.on && <div className="relative h-[26px] border-b border-[var(--st-line)]" style={{ marginRight: G }}><Lab>{L("الصوت")}</Lab><div className="absolute top-1 h-[18px] rounded-md bg-emerald-200 px-2 text-[10px] leading-[18px] text-emerald-900" style={{ right: x(intro), width: x(vid) }}>🎙️ {L("التعليق")}</div></div>}
+          <div className="relative h-[26px] border-b border-[var(--st-line)]" style={{ marginRight: G }}>
             <Lab>{L("موسيقى")}</Lab>
             {spec.music ? (() => {
               const m = spec.music; const at = mdrag?.mode === "move" ? mdrag.at : m.at ?? 0; const len = mdrag?.mode === "len" ? mdrag.end : musicLen(m);
