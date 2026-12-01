@@ -177,13 +177,15 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
     <EditorFrame fill title={L("استوديو المونتاج المبتكر")}><div className="flex min-h-0 flex-1 flex-col gap-2">
     <div className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_420px]">
       <div className="flex min-h-0 min-w-0 flex-col gap-2">
-        <div ref={box} dir="ltr" className="relative mx-auto w-full overflow-hidden rounded-3xl bg-black shadow-lg" style={{ aspectRatio: `${w} / ${h}`, maxWidth: tall ? "min(100%, calc((100vh - 21rem) * 0.5625))" : undefined }} onClick={() => { if (!pick) toggle(); }}>
+<div className="flex min-h-0 items-center justify-center" style={{ flex: "1 1 0", containerType: "size" }}>
+        <div ref={box} dir="ltr" className="relative shrink-0 overflow-hidden rounded-3xl bg-black shadow-lg" style={{ width: `min(100cqw, calc(100cqh * ${w / h}))`, aspectRatio: `${w} / ${h}` }}>
           <video ref={video} src={data.srcUrl} playsInline preload="auto" className="absolute inset-0 h-full w-full object-cover" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
           {srcBack && <iframe key={`b${rev}`} ref={iframeBack} title={L("عناصر الخلف")} sandbox="allow-scripts" srcDoc={srcBack} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0", background: "transparent", pointerEvents: pick && pickBack ? "auto" : "none" }} />}
           {srcBack && data.matteUrl && <video ref={matteV} src={data.matteUrl} muted playsInline preload="auto" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />}
           {srcDoc && <iframe key={`r${rev}`} ref={iframe} title={L("معاينة مباشرة")} sandbox="allow-scripts" srcDoc={srcDoc} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0", background: "transparent", pointerEvents: pick && !(srcBack && pickBack) ? "auto" : "none" }} />}
           {!playing && !pick && <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[54px] text-white/85 drop-shadow">▶</span>}
         </div>
+</div>
         <div className="flex items-center gap-3" dir="ltr">
           <button type="button" onClick={toggle} className="btn btn-outline px-4 py-2 text-[15px]">{playing ? "⏸" : "▶"}</button>
           <input type="range" min={0} max={seconds} step={0.05} value={t} onChange={(e) => seek(Number(e.target.value))} className="min-w-0 flex-1" aria-label={L("موضع الفيديو")} />

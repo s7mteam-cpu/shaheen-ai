@@ -136,7 +136,8 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
           <h2 className="text-[17px] font-bold text-navy-900">{L("معاينة مباشرة")}</h2>
           <span className="rounded-full bg-tint px-3 py-1 text-[13px] text-subtle">{spec.seconds} {L("ثانية")}</span>
         </div>
-        <div dir="ltr" className="relative mx-auto w-full overflow-hidden rounded-3xl bg-navy-900 shadow-lg" style={{ maxWidth: spec.aspect === "9:16" ? "min(100%, calc((100vh - 20rem) * 0.5625))" : "100%" }}>
+<div className="flex min-h-0 items-center justify-center" style={{ flex: "1 1 0", containerType: "size" }}>
+        <div dir="ltr" className="relative shrink-0 overflow-hidden rounded-3xl bg-navy-900 shadow-lg" style={{ width: `min(100cqw, calc(100cqh * ${width / height}))`, aspectRatio: `${width} / ${height}` }}>
           {mounted ? <Player
             ref={player}
             component={MotionVideo}
@@ -160,6 +161,7 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
         </div>
         <ElBar on={pick} onToggle={() => { if (pick) setPicked(null); else player.current?.pause(); setPick(!pick); }} els={spec.els ?? []} picked={picked} onPick={setPicked} onChange={setEls} />
       </div>
+</div>
 
       <div className="flex min-w-0 flex-col gap-4 lg:min-h-0 lg:overflow-y-auto lg:pe-1">
         <Card more title={L("الشعار")} icon="🏷️">

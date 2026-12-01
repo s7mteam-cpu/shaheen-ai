@@ -295,7 +295,8 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
           <h2 className="text-[17px] font-bold text-navy-900">{L("معاينة مباشرة")}</h2>
           <span className="rounded-full bg-tint px-3 py-1 text-[13px] text-subtle">{seconds} {L("ثانية")}</span>
         </div>
-        <div dir="ltr" className="relative mx-auto w-full overflow-hidden rounded-3xl bg-black shadow-lg" style={{ maxWidth: spec.aspect === "9:16" ? "min(100%, calc((100vh - 21rem) * 0.5625))" : spec.aspect === "4:5" ? "min(100%, calc((100vh - 11rem) * 0.8))" : "100%" }}>
+<div className="flex min-h-0 items-center justify-center" style={{ flex: "1 1 0", containerType: "size" }}>
+        <div dir="ltr" className="relative shrink-0 overflow-hidden rounded-3xl bg-black shadow-lg" style={{ width: `min(100cqw, calc(100cqh * ${width / height}))`, aspectRatio: `${width} / ${height}` }}>
           {mounted ? (
             <Player ref={player} component={MontageVideo} inputProps={spec} durationInFrames={totalFrames(spec)} fps={MFPS}
               compositionWidth={width} compositionHeight={height} style={{ width: "100%" }} controls acknowledgeRemotionLicense />
@@ -315,6 +316,7 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
         <ElBar on={pick} onToggle={() => { if (pick) setPicked(null); else player.current?.pause(); setPick(!pick); }} els={spec.els ?? []} picked={picked} onPick={setPicked} onChange={setEls} />
         <p className="text-center text-[13px] text-subtle">{L("شاهين قصّ الفيديو وحط الهوك والعناوين. عدّل اللي تبيه وشوف التغيير على طول.")}</p>
       </div>
+</div>
 
       <div className="flex min-w-0 flex-col gap-4 lg:min-h-0 lg:overflow-y-auto lg:pe-1">
         <Card more title={L("الترجمة")} icon="💬">
