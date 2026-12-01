@@ -99,9 +99,10 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
   const variants = useMemo(() => brandVariants(brandColors), [brandColors]);
   const applyVariant = (v: { bg: string; ink: string; accent: string; soft: string }) => {
     const next: Record<string, string> = {};
+    const ratio = (a: string, b: string) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const origBg = colors.find((k) => /^الخلفية$/.test(colorName[k]?.[0] ?? ""));
     for (const c of colors) {
       const ar = colorName[c]?.[0] ?? "";
-      const l = lum(c);
       next[c] = /الظل/.test(ar) ? c
         : /الخطوط/.test(ar) ? mix(v.ink, v.bg, 0.82)
         : /الثانية|البطاقات/.test(ar) ? v.soft
@@ -110,7 +111,11 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
         : /النص/.test(ar) ? v.ink
         : /الثانوي/.test(ar) ? mix(v.accent, v.bg, 0.5)
         : /المميّز|الأساسي/.test(ar) ? v.accent
-        : l > 0.85 ? v.bg : l < 0.2 ? v.ink : v.accent;
+        // a colour the design gave no role (a clock, an icon, a photo tint): keep it as it is, so natural colours stay natural.
+        // Only change it when it was part of the background (it follows the background) or would disappear on the new one.
+        : origBg && ratio(c, origBg) < 1.25 ? v.bg
+        : Math.min(ratio(c, v.bg), ratio(c, v.soft)) >= 2.2 ? c
+        : [v.accent, v.ink, "#FFFFFF", "#14161A"].sort((a, b) => Math.min(ratio(b, v.bg), ratio(b, v.soft)) - Math.min(ratio(a, v.bg), ratio(a, v.soft)))[0];
     }
     setHex(next); touch();
   };
