@@ -448,8 +448,9 @@ export async function fxJob(job, d) {
     if (!(pr.duration > 3)) throw new Error("FX_NO_VIDEO");
     const maxS = Math.max(30, Math.min(FX_HARD, Number(inp.maxSeconds) || FX_MAX)); // the admin's limit, written by the route
     if (pr.duration > maxS + 3) throw new Error("FX_TOO_LONG");
+    const lim = Math.max(0, Math.min(maxS, Number(inp.limit) || 0)); // the length the customer chose: a longer file is cut there
     const paid = Math.max(1, Math.ceil(Number(inp.seconds ?? 60) / 60));
-    if (Math.ceil((pr.duration - 2) / 60) > paid) throw new Error("FX_DURATION_MISMATCH"); // the price was for a shorter video
+    if (Math.ceil(((lim ? Math.min(pr.duration, lim) : pr.duration) - 2) / 60) > paid) throw new Error("FX_DURATION_MISMATCH"); // the price was for a shorter video
     const r = pr.width / pr.height;
     const aspect = [["9:16", 0.5625], ["4:5", 0.8], ["1:1", 1], ["16:9", 1.7778]].reduce((best, x) => (Math.abs(x[1] - r) < Math.abs(best[1] - r) ? x : best))[0];
     const [W, H] = d.FREE_SIZE[aspect], tall = aspect !== "16:9";
@@ -459,7 +460,7 @@ export async function fxJob(job, d) {
     // a picture much shorter than its sound is a damaged file (a bad shrink before upload drops seconds of picture, and the lips then run ahead of the voice): never built on, the customer uploads it again
     if (vs > 0 && as - vs > 2) throw new Error("FX_BAD_FILE");
     const hold = vs > 0 && as - vs > 0.15 ? as - vs : 0;
-    await d.ff(["-i", raw, "-vf", `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=${FPS}${hold ? `,tpad=stop_mode=clone:stop_duration=${hold.toFixed(2)}` : ""},format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2", "-t", String(FX_HARD + 3), "-movflags", "+faststart", norm]); // the sound starts at 0 too (silence is added if it began late), so the word times match the final video
+    await d.ff(["-i", raw, "-vf", `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=${FPS}${hold ? `,tpad=stop_mode=clone:stop_duration=${hold.toFixed(2)}` : ""},format=yuv420p`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2", "-t", String(lim || FX_HARD + 3), "-movflags", "+faststart", norm]); // the sound starts at 0 too (silence is added if it began late), so the word times match the final video
     const rawSize = (await stat(raw)).size;
     // the length is the PICTURE's own length (counted frames): a file whose sound runs longer than its picture must not leave the drawing waiting for frames that never come
     let frames = await d.countFrames(norm).catch(() => 0) || Math.floor((await d.probe(norm)).duration * FPS); let seconds = frames / FPS;

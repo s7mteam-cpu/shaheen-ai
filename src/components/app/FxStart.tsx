@@ -29,6 +29,8 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
   const sp = useSearchParams();
   const jobId = sp.get("job");
   const [video, setVideo] = useState<{ path: string; name: string; seconds: number; url: string } | null>(null);
+  const [lim, setLim] = useState<number | null>(null); // the length the customer chose for the finished video (a longer file is cut there)
+  const TIERS = [30, 60, 120, 180, 240, 300].filter((t) => t <= FX_MAX_SECONDS);
   const [photos, setPhotos] = useState<{ path: string; url: string; note: string }[]>([]);
   const [photoBusy, setPhotoBusy] = useState(false);
   async function addPhoto(file: File | undefined) {
@@ -133,9 +135,11 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
     finally { setUploading(false); setUpPct(null); }
   }
 
-  const baseCost = video ? Math.max(costPerMinute, minCost, Math.ceil((Math.ceil(video.seconds) * costPerMinute) / 15)) : Math.max(costPerMinute, minCost); // priced by the second (price per 15 s ÷ 15), never below one 15 s step
-  const secsNow = video ? Math.ceil(video.seconds) : 60; // add-ons are priced per second (their price per minute ÷ 60)
-  const picCount = video ? Math.max(1, Math.min(8, Math.round(Math.ceil(video.seconds) / 8))) : 8;
+  const limit = lim && TIERS.includes(lim) ? lim : video ? (TIERS.find((t) => t >= Math.ceil(video.seconds)) ?? TIERS[TIERS.length - 1] ?? 60) : (TIERS[0] ?? 30);
+  const billed = video ? Math.min(Math.ceil(video.seconds), limit) : limit; // what is priced: the shorter of his file and the length he chose
+  const baseCost = Math.ceil((billed * costPerMinute) / 30); // the tool price is per 30 seconds // priced by the second (price per 15 s ÷ 15), never below one 15 s step
+  const secsNow = billed; // add-ons are priced per second (their price per minute ÷ 60)
+  const picCount = Math.max(1, Math.min(8, Math.round(billed / 8)));
   const wantBg = bgOn && bgCost >= 0 && bgText.trim().length >= 3;
   const cost = baseCost + Math.ceil(secsNow * (((behind && behindCost >= 0) || wantBg ? Math.max(0, behindCost >= 0 ? behindCost : bgCost) : 0) + (music && !ownMusic && musicCost >= 0 ? musicCost : 0)) / 60) + (aiImages && imagesCost >= 0 ? picCount * imagesCost : 0);
   const descOk = styles.length > 0 || styleDesc.trim().length >= 15;
@@ -144,7 +148,7 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
     e.preventDefault();
     if (!video || busy) return;
     setBusy(true); setErr("");
-    const r = await fetch("/api/free-montage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ video: video.path, seconds: Math.ceil(video.seconds), notes, styles, styleDesc, depth, captions, useIdentity, behind: behind && behindCost >= 0, aiImages: aiImages && imagesCost >= 0, sfx, moves, tight, ...(wantBg ? { bg: bgText.trim() } : {}), music: music && !ownMusic && musicCost >= 0, ...(ownMusic ? { musicFile: ownMusic.path } : {}), photos: photos.map((x) => ({ path: x.path, note: x.note })) }) }).catch(() => null);
+    const r = await fetch("/api/free-montage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ video: video.path, seconds: Math.ceil(video.seconds), limit, notes, styles, styleDesc, depth, captions, useIdentity, behind: behind && behindCost >= 0, aiImages: aiImages && imagesCost >= 0, sfx, moves, tight, ...(wantBg ? { bg: bgText.trim() } : {}), music: music && !ownMusic && musicCost >= 0, ...(ownMusic ? { musicFile: ownMusic.path } : {}), photos: photos.map((x) => ({ path: x.path, note: x.note })) }) }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
     setBusy(false);
     if (!r || !r.ok || !d?.jobId) { setErr(L(d?.error ?? "تعذّر بدء المونتاج.")); return; }
@@ -198,6 +202,13 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
             <input type="file" accept="video/mp4,video/quicktime,video/webm" className="sr-only" disabled={uploading} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
           </label>
         )}
+        {TIERS.length > 0 && limit && (
+          <div className="flex flex-col gap-2 rounded-xl border border-line bg-white px-4 py-3">
+            <span className="text-[14px] font-semibold">{L("كم تبي مدة الفيديو؟")}</span>
+            <div className="flex flex-wrap gap-2">{TIERS.map((t) => <button key={t} type="button" aria-pressed={limit === t} onClick={() => setLim(t)} className="chip">{t < 60 ? `${t} ${L("ثانية")}` : t === 60 ? L("دقيقة") : t === 120 ? L("دقيقتان") : `${t / 60} ${L("دقائق")}`}</button>)}</div>
+            {video && <p className="text-[12px] leading-6 text-subtle">{Math.ceil(video.seconds) > limit ? `${L("فيديوك أطول من المدة اللي اخترتها، فنقصّه عند")} ${mmss(limit)}. ${L("اللي بعد هالنقطة ما يدخل بالمونتاج.")}` : L("فيديوك أقصر من المدة المختارة، فالسعر على مدته الفعلية.")}</p>}
+          </div>
+        )}
       </div>
       <div className="flex flex-col gap-2">
         <span className="font-semibold">{L("ستايل الغرافيكس")} <span className="text-[13px] font-normal text-subtle">{L("(اختر واحد أو اثنين يندمجون، أو اكتب ستايلك تحت)")}</span></span>
@@ -248,7 +259,6 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
       {hasKit && <label className="flex items-center gap-3"><input type="checkbox" checked={useIdentity} onChange={(e) => setUseIdentity(e.target.checked)} className="h-5 w-5" /><span className="text-[15px]">{L("استخدم ألوان هويتي")}</span></label>}
       {err && <p className="text-[14px] text-red-700">{err}</p>}
       <button disabled={busy || uploading || !video || !descOk || balance < cost} className="btn btn-gold py-3.5 text-[16px]">{busy ? L("لحظات…") : `✨ ${L("ابدأ المونتاج")} (${video ? "" : `${L("من")} `}${cost} ${L("ريشة")})`}</button>
-      <p className="text-center text-[12.5px] leading-6 text-subtle">{Math.max(minCost, costPerMinute)} {L("ريشة لأول")} {Math.floor((Math.max(minCost, costPerMinute) * 15) / costPerMinute)} {L("ثانية")}، {L("وبعدها")} {costPerMinute} {L("ريشة لكل 15 ثانية")}.{video ? <><br />{L("مدة فيديوك")}: {Math.ceil(video.seconds)} {L("ثانية")}</> : null}</p>
       {video && balance < cost && <p className="text-center text-[13px] text-red-700">{L("رصيدك ما يكفي.")}</p>}
     </form>
   );

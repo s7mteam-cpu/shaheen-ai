@@ -5,7 +5,6 @@ import { cookies } from "next/headers";
 import { getToolsL } from "@/lib/data";
 import { mainTools } from "@/lib/toolPairs";
 import { extraPricing } from "@/lib/server/pricing";
-import { getFreeEngine } from "@/lib/server/freeEngine";
 import { WorkCard } from "@/components/app/WorkCard";
 import { listWorks } from "@/lib/works";
 import { getL } from "@/lib/server/lang";
@@ -43,7 +42,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <div className="flex flex-col gap-3 lg:gap-5">
       <h2 className="sr-only">{L("الرئيسية")}</h2>
       {/* the tools, as a row to swipe sideways; brand kit, content plan and instructions live in «المزيد» / the side menu */}
-      <ToolsStrip tools={tools} L={L} aiX={(await extraPricing()).ai_clip_x} fxMin={(await getFreeEngine().catch(() => null))?.fxMinCost ?? 0} />
+      <ToolsStrip tools={tools} L={L} aiX={(await extraPricing()).ai_clip_x} fxMin={0} />
 
       {/* a signed-in customer who has not set up his brand yet: one slim card (gone as soon as he does) */}
       {user && !hintOff && !kit?.identity && !String(kit?.business_name ?? "").trim() && <BrandHint />}
