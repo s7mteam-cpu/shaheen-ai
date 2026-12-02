@@ -1763,10 +1763,14 @@ function postEdits(html, ed) {
 }
 /** reference pictures of the customer's field (strong ready-made templates, kept in worker/refs/<field>/): the designer LOOKS at 3 of them for the feel and strength, never copies. A field without its own folder borrows the nearest one. */
 const REF_FALLBACK = { education: "coach", teacher: "coach", driving: "coach" };
+/** a field the customer picked by name from the list is saved as «custom:<name>»: this map (made from src/design/moreFields.ts) gives the main field it belongs to, so it finds that field's reference folder */
+let FIELD_PARENTS = {};
+try { FIELD_PARENTS = JSON.parse(readFileSync(join(here, "fieldparents.json"), "utf8")); } catch { /* no map: only the keyword rule below applies */ }
 async function fieldRefs(userId, n = 3) {
   try {
     const { data } = await db.from("brand_kits").select("industry").eq("user_id", userId).maybeSingle();
     let f = String(data?.industry ?? "");
+    if (f.startsWith("custom:") && FIELD_PARENTS[f.slice(7).trim()]) f = FIELD_PARENTS[f.slice(7).trim()]; // «custom:مدرسة» → education
     // a field the customer typed himself («custom:مدرب تطوير») goes to the library it sounds like
     if (f.startsWith("custom:") && /مدرب|مدربة|كوتش|تدريب|تطوير|دورة|دورات|محاضر|استشار|ورشة|ورش/.test(f)) f = "coach";
     const dir = (x) => join(here, "refs", x);
