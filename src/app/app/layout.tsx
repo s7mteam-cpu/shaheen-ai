@@ -111,7 +111,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-2 px-2.5 py-2.5 max-[339px]:px-2 sm:gap-4 sm:px-6 sm:py-3">
           <Logo href="/app" size={36} />
           {/* editor studios put their close button, name and export here (see EditorFrame) */}
-          <div id="studio-slot" className="flex min-w-0 flex-1 items-center gap-2 empty:hidden sm:gap-3" />
+          <div id="studio-slot" className="order-last flex min-w-0 basis-full items-center gap-2 empty:hidden sm:order-none sm:flex-1 sm:basis-0 sm:gap-3" />
           <div className="flex min-w-0 items-center gap-1 max-[339px]:gap-0.5 sm:gap-2">
 <HideOnPhoneHome><Link href="/app/account" aria-label={T(`رصيدك ${profile.credits} ريشة`, `Your balance: ${profile.credits} credits`)}
               className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-gold-500/45 bg-gold-500/15 px-2.5 py-1.5 max-[379px]:px-2 text-[13px] font-bold text-gold-500 sm:gap-2 sm:px-3.5 sm:py-2 sm:text-sm">
