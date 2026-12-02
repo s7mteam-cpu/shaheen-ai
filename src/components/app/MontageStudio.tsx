@@ -65,6 +65,9 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
   const player = useRef<PlayerRef>(null);
   const [tab, setTab] = useState<Tab>("texts");
   const [tsel, setTsel] = useState<TSel>(null);
+  /** Phone only: which tool sheet is slid up from the bottom (like CapCut). Desktop ignores it. */
+  const [sheet, setSheet] = useState<null | "tab" | "sel">(null);
+  useEffect(() => { if (tsel) setSheet("sel"); }, [tsel]);
   const [pick, setPick] = useState(false);
   const [picked, setPicked] = useState<Picked>(null);
   const setEls = (els: MontageSpec["els"]) => setSpec((p) => ({ ...p, els }));
@@ -301,11 +304,12 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
         onClick={async () => { const d = await call<{ ok: true }>("export", { spec: { ...spec, src: "" } }); if (d) { try { localStorage.removeItem(key); } catch {} setSent(true); } }}>
         {busy === "export" ? L("جاري الإرسال…") : L("⬇️ تصدير الفيديو (MP4)")}
       </button>}><div className="flex min-h-0 flex-1 flex-col">
-    <div className="grid grid-cols-1 lg:min-h-0 lg:flex-1 lg:grid-cols-[74px_250px_minmax(0,1fr)_260px]">
-      <nav aria-label={L("الأدوات")} className="order-2 flex items-center gap-1.5 overflow-x-auto border-[var(--st-line)] bg-[var(--st-rail)] px-1 py-2.5 [scrollbar-width:none] max-lg:border-t lg:order-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-l">
-        {RAIL.map(([id, ic, lb]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)} className={`flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold ${tab === id ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-transparent text-[var(--st-muted)] hover:bg-white/5"}`}><span className="text-[18px]" aria-hidden>{ic}</span>{L(lb)}</button>)}
+    <div className="grid grid-cols-1 max-lg:contents lg:min-h-0 lg:flex-1 lg:grid-cols-[74px_250px_minmax(0,1fr)_260px]">
+      <nav aria-label={L("الأدوات")} className="order-3 flex shrink-0 items-center gap-1.5 overflow-x-auto border-[var(--st-line)] bg-[var(--st-rail)] px-1 py-2 [scrollbar-width:none] max-lg:border-t max-lg:border-[#C9A45C]/30 lg:order-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-l">
+        {RAIL.map(([id, ic, lb]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => { setTab(id); setSheet("tab"); }} className={`flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold ${tab === id ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-transparent text-[var(--st-muted)] hover:bg-white/5"}`}><span className="text-[18px]" aria-hidden>{ic}</span>{L(lb)}</button>)}
+      <button type="button" onClick={() => setSheet("sel")} className="flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border border-transparent px-1 py-2 text-[10px] font-bold text-[var(--st-muted)] lg:hidden"><span className="text-[18px]" aria-hidden>⚙️</span>{L("خصائص")}</button>
       </nav>
-      <div className="order-1 flex min-h-0 flex-col items-center gap-2.5 overflow-hidden [background:var(--st-stage)] p-3.5 lg:order-3 [&>*]:shrink-0">
+      <div className="order-1 flex min-h-0 flex-col items-center gap-2 overflow-hidden [background:var(--st-stage)] p-2.5 max-lg:h-[43svh] max-lg:shrink-0 lg:order-3 lg:p-3.5 [&>*]:shrink-0">
         <div className="flex flex-wrap items-center justify-center gap-1.5">
           {([["9:16", "9:16 ريلز"], ["1:1", "1:1 مربع"], ["16:9", "16:9 يوتيوب"]] as const).map(([a, l]) => <button key={a} type="button" aria-pressed={spec.aspect === a} onClick={() => setSpec((sp) => ({ ...sp, aspect: a }))} className="chip !px-3 !py-1 !text-[12px]">{L(l)}</button>)}
           <span className="px-2 text-[12px] text-subtle" dir="ltr">{seconds}s</span>
@@ -331,8 +335,11 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
 </div>
       </div>
 
-      <div className="order-3 flex min-w-0 flex-col gap-2.5 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 lg:order-2 lg:min-h-0 lg:overflow-y-auto lg:border-l">
-        <h3 className="mb-1 text-[14px] font-black text-[var(--st-gold)]">{L(RAIL.find((r) => r[0] === tab)?.[2] ?? "")}</h3>
+      <div className={`flex min-w-0 flex-col gap-2.5 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:max-h-[52svh] max-lg:overflow-y-auto max-lg:rounded-t-3xl max-lg:border-t-2 max-lg:border-[#C9A45C] max-lg:shadow-[0_-18px_45px_rgba(0,0,0,.6)] lg:order-2 lg:min-h-0 lg:overflow-y-auto lg:border-l ${sheet === "tab" ? "" : "max-lg:hidden"}`}>
+        <div className="mb-1 flex items-center justify-between">
+          <h3 className="text-[14px] font-black text-[var(--st-gold)]">{L(RAIL.find((r) => r[0] === tab)?.[2] ?? "")}</h3>
+          <button type="button" onClick={() => setSheet(null)} className="rounded-full bg-[#C9A45C] px-4 py-1 text-[12px] font-black text-[#0A1E36] lg:hidden">{L("✓ تم")}</button>
+        </div>
         <G on={tab === "texts"}><Card more open title={L("الترجمة")} icon="💬">
           <label className="flex items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3">
             <span className="font-semibold">{L("إظهار الترجمة على الفيديو")}</span>
@@ -733,15 +740,18 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-800">{L(error)}</p>}
 
       </div>
-      <aside className="order-4 flex min-w-0 flex-col gap-3 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 lg:min-h-0 lg:overflow-y-auto lg:border-r">
-        <h3 className="text-[14px] font-black text-[var(--st-gold)]">{L("خصائص العنصر المحدد")}</h3>
+      <aside className={`flex min-w-0 flex-col gap-3 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:max-h-[52svh] max-lg:overflow-y-auto max-lg:rounded-t-3xl max-lg:border-t-2 max-lg:border-[#C9A45C] max-lg:shadow-[0_-18px_45px_rgba(0,0,0,.6)] lg:order-4 lg:min-h-0 lg:overflow-y-auto lg:border-r ${sheet === "sel" ? "" : "max-lg:hidden"}`}>
+        <div className="flex items-center justify-between">
+          <h3 className="text-[14px] font-black text-[var(--st-gold)]">{L("خصائص العنصر المحدد")}</h3>
+          <button type="button" onClick={() => setSheet(null)} className="rounded-full bg-[#C9A45C] px-4 py-1 text-[12px] font-black text-[#0A1E36] lg:hidden">{L("✓ تم")}</button>
+        </div>
         <MontageInspector spec={spec} setSpec={setSpec} sel={tsel} setSel={setTsel} />
         <div className="mt-2 border-t border-[var(--st-line)] pt-3">
           <ElBar on={pick} onToggle={() => { if (pick) setPicked(null); else player.current?.pause(); setPick(!pick); }} els={spec.els ?? []} picked={picked} onPick={setPicked} onChange={setEls} />
         </div>
       </aside>
     </div>
-    <div className="flex shrink-0 flex-col gap-2">
+    <div className="order-2 flex shrink-0 flex-col gap-2 lg:order-none">
       <MontageTimeline spec={spec} setSpec={setSpec} player={player} tracks={tracks} sel={tsel} setSel={setTsel} />
     </div>
     </div></EditorFrame>
