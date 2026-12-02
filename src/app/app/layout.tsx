@@ -20,6 +20,7 @@ import { latestAccess } from "@/lib/server/supportAccess";
 import { NotificationBell, type Note } from "@/components/app/NotificationBell";
 import { ThemeSwitch } from "@/components/ThemeToggle";
 import { SessionKeeper } from "@/components/app/SessionKeeper";
+import { CharCounter } from "@/components/app/CharCounter";
 import { AppDownloads } from "@/components/app/AppDownloads";
 import { AppLock } from "@/components/app/AppLock";
 import { GuestShell } from "./GuestShell";
@@ -97,6 +98,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen bg-canvas">
       {!imp && <SessionKeeper mode="save" />}
+      <CharCounter />
       {!imp && <CountrySync code={profile.country ?? "KW"} />}
       {!imp && <DialectSync id={dialectPref} />}
       {imp && profile.role === "user" && (
