@@ -1,0 +1,422 @@
+"use client";
+/* eslint-disable @next/next/no-img-element */
+import { L, LT } from "@/lib/i18n/ui";
+import { RetentionNote } from "@/components/app/RetentionNote";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Card } from "@/components/app/Collapse";
+import { DEFAULT_LOGO_BOX, LogoDrag, LogoSize, type LogoBox } from "@/components/app/LogoDrag";
+import { LogoCropper } from "@/components/app/LogoCropper";
+import { FreeTimeline, type Trim } from "@/components/app/FreeTimeline";
+import { EditorFrame } from "@/components/app/EditorFrame";
+import { MusicEditor } from "@/components/app/MusicEditor";
+import { uploadImage } from "@/components/app/DesignStart";
+import "@fontsource/cairo/arabic-400.css";
+import "@fontsource/cairo/arabic-700.css";
+import "@fontsource/tajawal/arabic-400.css";
+import "@fontsource/tajawal/arabic-700.css";
+import "@fontsource/almarai/arabic-400.css";
+import "@fontsource/almarai/arabic-700.css";
+import "@fontsource/changa/arabic-400.css";
+import "@fontsource/changa/arabic-700.css";
+import "@fontsource/amiri/arabic-400.css";
+import "@fontsource/amiri/arabic-700.css";
+import { applyEdits, applyEls, applyFont, applyLogo, currentFont, extractColors, extractTexts, injectShots } from "@/lib/htmlKit";
+import { withClock } from "@/lib/gemClock";
+import { ERR_SNIPPET } from "@/lib/freeErrSnippet";
+import { ARAB_DIALECTS } from "@/lib/countries";
+import { VOICE_TYPES, voicesFor, type VoiceItem } from "@/lib/voiceMatch";
+import { VoicePick } from "@/components/app/VoicePick";
+import type { Music } from "@/remotion/montage";
+import { FontPicker } from "./FontPicker";
+
+type SavedMix = { voiceVol?: number; musicVol?: number; trim?: Trim; own?: (Music & { url: string }) | null };
+export type GemData = {
+  status: "gemini"; title: string; aspect: string; seconds: number; videoUrl: string; downloadUrl: string; htmlUrl: string; shotUrls?: { mobile?: string; desktop?: string; logo?: string }; voiceUrl: string; musicUrl: string;
+  hasVoice: boolean; scenes: string[] | null; dialect: string; musicOff: boolean; editCost: number; mix: SavedMix | null; logo: { path: string; url: string; box: LogoBox } | null;
+};
+const SIZES: Record<string, [number, number]> = { "9:16": [1080, 1920], "16:9": [1920, 1080], "1:1": [1080, 1080], "4:5": [1080, 1350] };
+/** the preview frame is sealed (no origin), so it cannot use the page's fonts: copy the chosen family's @font-face rules into it with the files inlined */
+const fontCache = new Map<string, Promise<string>>();
+function fontCssFor(family: string): Promise<string> {
+  const hit = fontCache.get(family); if (hit) return hit;
+  const job = (async () => {
+    const rules: { weight: string; range: string; url: string }[] = [];
+    for (const sheet of Array.from(document.styleSheets)) {
+      let list: CSSRuleList; try { list = sheet.cssRules; } catch { continue; }
+      for (const r of Array.from(list)) {
+        if (!(r instanceof CSSFontFaceRule)) continue;
+        if (r.style.getPropertyValue("font-family").replace(/["']/g, "").trim().toLowerCase() !== family.toLowerCase()) continue;
+        const m = r.style.getPropertyValue("src").match(/url\(["']?([^"')]+\.woff2[^"')]*)["']?\)/);
+        if (m) rules.push({ weight: r.style.getPropertyValue("font-weight") || "400", range: r.style.getPropertyValue("unicode-range"), url: new URL(m[1], sheet.href ?? location.href).href });
+      }
+    }
+    const parts = await Promise.all(rules.slice(0, 6).map(async (x) => {
+      const buf = new Uint8Array(await (await fetch(x.url)).arrayBuffer()); let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      return `@font-face{font-family:"${family}";font-weight:${x.weight};${x.range ? `unicode-range:${x.range};` : ""}src:url(data:font/woff2;base64,${btoa(bin)}) format("woff2");}`;
+    }));
+    return parts.join("");
+  })().catch(() => "");
+  fontCache.set(family, job); return job;
+}
+type Rail = "texts" | "design" | "audio" | "ai";
+const RAIL: [Rail, string, string][] = [["texts", "✍️", "النصوص"], ["design", "🎨", "التصميم"], ["audio", "🎚️", "الصوت"], ["ai", "✨", "بالوصف"]];
+const G = ({ on, children }: { on: boolean; children: React.ReactNode }) => <div className={on ? "flex flex-col gap-4" : "hidden"}>{children}</div>;
+const Sub = ({ children }: { children: React.ReactNode }) => <h3 className="text-[13px] font-semibold text-subtle">{children}</h3>;
+const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+/** لوحة استوديو الفيديو الجاهز (محرك جيميناي): مشغّل واحد بإيقاف وتشغيل وشريط وقت، تعديل النصوص والألوان والخط والشعار فوريًا، مازج صوت (التعليق والموسيقى وصوتك)، وقص الفيديو. زر الحفظ يرسم فيديو جديد. */
+export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref = "/app/tools/free-motion" }: { newHref?: string; jobId: string; data: GemData; balance: number; onSent: (newJob: string) => void; voices?: VoiceItem[] }) {
+  const seconds = Math.max(5, Math.round(data.seconds || 30));
+  const saved = data.mix ?? {};
+  const [raw, setRaw] = useState<string | null>(null);
+  const [loadErr, setLoadErr] = useState(false);
+  const [vals, setVals] = useState<Record<string, string>>({});
+  const [hex, setHex] = useState<Record<string, string>>({});
+  const [font, setFont] = useState("Cairo");
+  const [logo, setLogo] = useState<{ path: string; url: string; box: LogoBox } | null>(data.logo);
+  // the sandboxed preview cannot open a blob: or signed web link, so it gets the logo picture itself (data:)
+  const [logoData, setLogoData] = useState<{ url: string; src: string } | null>(null);
+  useEffect(() => {
+    if (!logo?.url || logo.url.startsWith("data:") || logoData?.url === logo.url) return;
+    let dead = false;
+    fetch(logo.url).then((r) => (r.ok ? r.blob() : Promise.reject())).then((b) => new Promise<string>((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result)); f.onerror = () => no(f.error); f.readAsDataURL(b); }))
+      .then((d) => { if (!dead) setLogoData({ url: logo.url, src: d }); }).catch(() => {});
+    return () => { dead = true; };
+  }, [logo?.url, logoData?.url]);
+  const logoSrc = logo ? (logo.url.startsWith("data:") ? logo.url : logoData?.url === logo.url ? logoData.src : "") : "";
+  const [musicOff, setMusicOff] = useState(data.musicOff);
+  const [voiceVol, setVoiceVol] = useState(saved.voiceVol ?? 1);
+  const [musicVol, setMusicVol] = useState(saved.musicVol ?? 0.14);
+  const [own, setOwn] = useState<Music | null>(saved.own ?? null);
+  const [trim, setTrim] = useState<Trim>(saved.trim ?? { start: 0, end: seconds });
+  const [instruction, setInstruction] = useState("");
+  const [vOpen, setVOpen] = useState(false);
+  const [lines, setLines] = useState<string[]>(data.scenes ?? []);
+  const [dialect, setDialect] = useState("");
+  const [vtype, setVtype] = useState("keep");
+  const [voiceId, setVoiceId] = useState("");
+  const [rewrite, setRewrite] = useState(false);
+  const [lang, setLang] = useState("");
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [doc, setDoc] = useState<string | null>(null);
+  const [rev, setRev] = useState(0);
+  const [rail, setRail] = useState<Rail>("texts");
+  // click-to-edit: pick an element in the video, then drag / resize / hide it
+  const [pick, setPick] = useState(false);
+  const [els, setEls] = useState<Record<string, { hide?: boolean; s: number; x: number; y: number }>>({});
+  const [selEl, setSelEl] = useState<{ sel: string; text: string } | null>(null);
+  const elList = useMemo(() => Object.entries(els).filter(([, e]) => e.hide || e.s !== 1 || e.x !== 0 || e.y !== 0).map(([sel, e]) => ({ sel, ...e })), [els]);
+  const pickRef = useRef({ pick, els, sel: selEl?.sel ?? "" }); pickRef.current = { pick, els, sel: selEl?.sel ?? "" };
+  const sendPick = useCallback(() => { const p = pickRef.current; iframe.current?.contentWindow?.postMessage({ type: "pick", on: p.pick, sel: p.sel, bases: Object.fromEntries(Object.entries(p.els).map(([k, e]) => [k, { x: e.x, y: e.y }])) }, "*"); }, []);
+  useEffect(() => { sendPick(); }, [pick, selEl?.sel, sendPick]);
+  const editEl = (fn: (e: { hide?: boolean; s: number; x: number; y: number }) => { hide?: boolean; s: number; x: number; y: number }) => { if (selEl) setEls((p) => ({ ...p, [selEl.sel]: fn(p[selEl.sel] ?? { s: 1, x: 0, y: 0 }) })); };
+  const [fontCss, setFontCss] = useState<Record<string, string>>({});
+  useEffect(() => { let dead = false; fontCssFor(font).then((css) => { if (!dead && css) setFontCss((p) => (p[font] === css ? p : { ...p, [font]: css })); }); return () => { dead = true; }; }, [font]);
+  const [startAt, setStartAt] = useState(Math.min(2, seconds));
+  const [auto, setAuto] = useState(false);
+  const [t, setT] = useState(Math.min(2, seconds));
+  const [playing, setPlaying] = useState(false);
+  const iframe = useRef<HTMLIFrameElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [cw, setCw] = useState(0);
+  // the recorder lays the page out on a phone-sized screen (432 css px wide for portrait) and draws it denser: the preview must use the very same layout, or designs switch to their large-screen layout
+  const [VW, VH] = SIZES[data.aspect] ?? SIZES["9:16"];
+  const PW = VH > VW ? 432 : VH === VW ? 540 : 960;
+  const PH = Math.round(VH / (VW / PW));
+  const tRef = useRef(t); tRef.current = t;
+  const playingRef = useRef(playing); playingRef.current = playing;
+  const urlRef = useRef(data.htmlUrl);
+  const aV = useRef<HTMLAudioElement | null>(null), aM = useRef<HTMLAudioElement | null>(null), aO = useRef<HTMLAudioElement | null>(null);
+  const [w, h] = useMemo(() => (data.aspect || "9:16").split(":").map((x) => Number(x) || 1), [data.aspect]);
+
+  // the page is laid out at the real video size (exactly like the recorder) and only SHOWN smaller
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const ro = new ResizeObserver(() => setCw(el.clientWidth)); ro.observe(el); setCw(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+  // the saved page without any logo on it (the logo is drawn from the logo card, so it can be moved or removed)
+  useEffect(() => {
+    let dead = false;
+    fetch(urlRef.current).then((r) => (r.ok ? r.text() : Promise.reject())).then((x) => { if (!dead) setRaw(applyLogo(x, null)); }).catch(() => { if (!dead) setLoadErr(true); });
+    return () => { dead = true; };
+  }, []);
+  // «فيديو مبتكر من موقعك»: the website pictures are put into the preview only (the saved page keeps empty marks)
+  const [shotData, setShotData] = useState<{ mobile?: string; desktop?: string; logo?: string } | null>(null);
+  const shotRef = useRef(data.shotUrls);
+  useEffect(() => {
+    const u = shotRef.current; if (!u || (!u.mobile && !u.desktop)) return;
+    let dead = false;
+    const one = (url?: string) => (url ? fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject())).then((bl) => new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = rej; fr.readAsDataURL(bl); })).catch(() => "") : Promise.resolve(""));
+    Promise.all([one(u.mobile), one(u.desktop), one(u.logo)]).then(([m, d, l]) => { if (!dead && (m || d)) setShotData({ ...(m ? { mobile: m } : {}), ...(d ? { desktop: d } : {}), ...(l ? { logo: l } : {}) }); });
+    return () => { dead = true; };
+  }, []);
+  const fields = useMemo(() => (raw ? extractTexts(raw) : []), [raw]);
+  const colors = useMemo(() => (raw ? extractColors(raw) : []), [raw]);
+  const baseFont = useMemo(() => (raw ? currentFont(raw) : "Cairo"), [raw]);
+  useEffect(() => { if (raw) { setVals(Object.fromEntries(fields.map((f) => [f.key, f.value]))); setHex(Object.fromEntries(colors.map((c) => [c, c]))); setFont(baseFont); } }, [raw]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // live page: edits rebuild it after a short pause and reopen it at the same second, in the same play / pause state
+  useEffect(() => {
+    if (raw === null) return;
+    const id = setTimeout(() => {
+      try {
+        let p = applyEdits(raw, { texts: vals, hex });
+        p = applyFont(p, font);
+        p = applyEls(p, elList);
+        p = applyLogo(p, logo && logoSrc ? { src: logoSrc, ...logo.box } : null);
+        p = injectShots(p, shotData);
+        setStartAt(tRef.current); setAuto(playingRef.current);
+        const extra = ERR_SNIPPET + (fontCss[font] ? `<style>${fontCss[font]}</style>` : "");
+        setDoc(/<head[^>]*>/i.test(p) ? p.replace(/<head[^>]*>/i, (m) => m + extra) : extra + p); setRev((x) => x + 1);
+      } catch { setError(L("تعذّر تطبيق التعديل")); }
+    }, 450);
+    return () => clearTimeout(id);
+  }, [raw, vals, hex, font, logo, logoSrc, fontCss, elList, shotData]);
+  const srcDoc = useMemo(() => (doc ? withClock(doc, startAt, auto, seconds) : null), [doc, startAt, auto, seconds]);
+
+  // preview sound: voice + music + the customer's own sound follow the page clock
+  useEffect(() => {
+    const mk = (u: string) => { if (!u) return null; const a = new Audio(u); a.preload = "auto"; return a; };
+    aV.current = mk(data.voiceUrl); aM.current = mk(data.musicUrl);
+    return () => { for (const a of [aV.current, aM.current]) a?.pause(); };
+  }, [data.voiceUrl, data.musicUrl]);
+  useEffect(() => { aO.current?.pause(); aO.current = own?.url ? new Audio(own.url) : null; return () => aO.current?.pause(); }, [own?.url]);
+  useEffect(() => { if (aV.current) aV.current.volume = Math.min(1, voiceVol); }, [voiceVol, data.voiceUrl]);
+  useEffect(() => { if (aM.current) { aM.current.volume = Math.min(1, musicVol); aM.current.muted = musicOff; } }, [musicVol, musicOff, data.musicUrl]);
+  useEffect(() => { if (aO.current) aO.current.volume = own?.volume == null ? 0.6 : Math.min(1, own.volume); }, [own?.volume, own?.url]);
+  const ownRef = useRef(own); ownRef.current = own;
+  const sync = useCallback((time: number, play: boolean) => {
+    const fit = (a: HTMLAudioElement | null, at: number) => { if (a && Math.abs(a.currentTime - at) > 0.35) a.currentTime = Math.max(0, at); };
+    for (const a of [aV.current, aM.current]) { if (!a) continue; if (play && time < seconds) { fit(a, time); if (a.paused) a.play().catch(() => {}); } else a.pause(); }
+    const o = ownRef.current, ao = aO.current;
+    if (ao && o) {
+      const rel = time - (o.at ?? 0), st = o.start ?? 0, clip = (o.end ?? o.dur ?? 9999) - st;
+      if (play && rel >= 0 && rel < clip) { fit(ao, st + rel); if (ao.paused) ao.play().catch(() => {}); } else ao.pause();
+    }
+  }, [seconds]);
+  useEffect(() => {
+    const on = (e: MessageEvent) => {
+      if (e.source !== iframe.current?.contentWindow) return;
+      const m = (e.data ?? {}) as { type?: string; t?: number; playing?: boolean; sel?: string; text?: string; x?: number; y?: number };
+      if (m.type === "ready") { sendPick(); return; }
+      if (m.type === "picked" && typeof m.sel === "string") { setSelEl({ sel: m.sel, text: String(m.text ?? "") }); return; }
+      if (m.type === "moved" && typeof m.sel === "string") { const k = m.sel, x = Math.round(Number(m.x) || 0), y = Math.round(Number(m.y) || 0); setEls((p) => ({ ...p, [k]: { ...(p[k] ?? { s: 1 }), x, y } })); return; }
+      if (typeof m.t === "number") setT(m.t);
+      if (m.type === "state") { setPlaying(!!m.playing); sync(m.t ?? 0, !!m.playing); }
+      else if (m.type === "gt" && playingRef.current) sync(m.t ?? 0, true);
+      else if (m.type === "end") { setPlaying(false); sync(m.t ?? 0, false); }
+    };
+    window.addEventListener("message", on);
+    return () => window.removeEventListener("message", on);
+  }, [sync, sendPick]);
+  const post = (type: "play" | "pause") => iframe.current?.contentWindow?.postMessage({ type }, "*");
+  const seek = (sec: number) => { const v = Math.max(0, Math.min(seconds - 0.1, sec)); setT(v); setStartAt(v); setAuto(playingRef.current); setRev((x) => x + 1); };
+  const toggle = () => { if (playing) post("pause"); else if (t >= seconds - 0.2) seek(0); else post("play"); };
+  useEffect(() => () => { for (const a of [aV.current, aM.current, aO.current]) a?.pause(); }, []);
+
+  const ownPlain = (o: Music | null | undefined) => (o ? { path: o.path, name: o.name, dur: o.dur ?? null, start: o.start ?? 0, end: o.end ?? null, at: o.at ?? 0, volume: o.volume ?? null, fadeIn: o.fadeIn ?? 0, fadeOut: o.fadeOut ?? 0 } : null);
+  const curMix = { voiceVol, musicVol, trim, own: ownPlain(own) };
+  const savedKey = JSON.stringify({ voiceVol: saved.voiceVol ?? 1, musicVol: saved.musicVol ?? 0.14, trim: saved.trim ?? { start: 0, end: seconds }, own: ownPlain(saved.own) });
+  const mixChanged = JSON.stringify(curMix) !== savedKey;
+  const textsChanged = fields.some((f) => (vals[f.key] ?? f.value) !== f.value);
+  const regen = vOpen && !!data.scenes;
+  const changed = textsChanged || colors.some((c) => (hex[c] ?? c) !== c) || font !== baseFont || (logo?.path ?? "") !== (data.logo?.path ?? "") || JSON.stringify(logo?.box ?? null) !== JSON.stringify(data.logo?.box ?? null) || musicOff !== data.musicOff || instruction.trim().length > 2 || regen || mixChanged || elList.length > 0;
+  const changedLogo = (logo?.path ?? "") !== (data.logo?.path ?? "") || JSON.stringify(logo?.box ?? null) !== JSON.stringify(data.logo?.box ?? null);
+  const cost = data.editCost * (1 + (instruction.trim().length > 2 ? 1 : 0) + (regen ? 1 : 0));
+
+  async function uploadLogo(f: File) {
+    setBusy(true); setError("");
+    try { const u = await uploadImage(f); setLogo({ path: u.path, url: u.preview, box: logo?.box ?? DEFAULT_LOGO_BOX }); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function save() {
+    setBusy(true); setError("");
+    try {
+      const texts = Object.fromEntries(fields.filter((f) => (vals[f.key] ?? f.value) !== f.value).map((f) => [f.key, vals[f.key]]));
+      const hx = Object.fromEntries(colors.filter((c) => (hex[c] ?? c) !== c).map((c) => [c, hex[c]]));
+      const r = await fetch("/api/free-motion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "gemedit", fromJob: jobId, texts, hex: hx, els: elList, font, logo: logo ? { path: logo.path, box: logo.box } : null, musicOff, mix: curMix, instruction: instruction.trim(), ...(regen ? { voiceEdit: { mode: "regen", sentences: lines, dialect: dialect || undefined, vtype, voice: voiceId || undefined, rewrite, translateTo: lang || undefined } } : {}) }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error ?? L("صار خطأ، حاول مرة ثانية."));
+      onSent(d.jobId);
+    } catch (e) { setError((e as Error).message); setBusy(false); }
+  }
+
+  return (
+    <>
+      {cropFile && <LogoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadLogo(f); }} />}
+      <EditorFrame fill dark bare title={L("استوديو الفيديو الجاهز — شاهين")} actions={
+        <button type="button" disabled={busy || !changed || balance < cost} onClick={save} className="btn btn-gold px-5 py-2 text-[14px] shadow-lg disabled:opacity-60">
+          {busy ? L("جاري الإرسال…") : LT(`🎞 احفظ كفيديو جديد (${cost} ريشة)`, `🎞 Save as a new video (${cost} credits)`)}
+        </button>}>
+      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="grid grid-cols-1 lg:min-h-0 lg:flex-1 lg:grid-cols-[74px_250px_minmax(0,1fr)_260px]">
+        <nav aria-label={L("الأدوات")} className="order-2 flex items-center gap-1.5 overflow-x-auto border-[var(--st-line)] bg-[var(--st-rail)] px-1 py-2.5 [scrollbar-width:none] max-lg:border-t lg:order-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-l">
+          {RAIL.map(([id, ic, lb]) => <button key={id} type="button" aria-pressed={rail === id} onClick={() => setRail(id)} className={`flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold ${rail === id ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-transparent text-[var(--st-muted)] hover:bg-white/5"}`}><span className="text-[18px]" aria-hidden>{ic}</span>{L(lb)}</button>)}
+        </nav>
+        <div className="order-1 flex min-h-0 min-w-0 flex-col items-center gap-2.5 overflow-hidden [background:var(--st-stage)] p-3.5 lg:order-3 [&>*]:shrink-0">
+          <div className="flex min-h-0 w-full items-center justify-center" style={{ flex: "1 1 0", containerType: "size" }}>
+            <div ref={box} dir="ltr" className="relative shrink-0 overflow-hidden rounded-3xl border-2 border-[#C9A45C] bg-black shadow-[0_18px_45px_rgba(0,0,0,.65)]" style={{ width: `min(${h > w ? 330 : 520}px, 100cqw, calc(100cqh * ${w / h}))`, aspectRatio: `${w} / ${h}` }}>
+              {srcDoc && !loadErr ? <>
+                <iframe key={`r${rev}`} ref={iframe} title={L("معاينة مباشرة")} sandbox="allow-scripts" srcDoc={srcDoc} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0" }} />
+                {logo && !pick && <div className="absolute inset-0"><LogoDrag box={logo.box} onChange={(b) => setLogo((p) => (p ? { ...p, box: b } : p))} /></div>}
+              </> : <div className="grid h-full place-items-center p-6 text-center text-[14px] text-white/80">{loadErr ? L("تعذّر تحميل المعاينة. حدّث الصفحة.") : L("جاري تجهيز المعاينة…")}</div>}
+            </div>
+          </div>
+          <div dir="ltr" className="flex w-full max-w-md items-center gap-3">
+            <button type="button" onClick={toggle} className="h-10 w-10 shrink-0 rounded-full bg-[var(--st-gold)] p-0 text-lg font-bold text-[var(--st-bg)]" aria-label={playing ? L("إيقاف") : L("تشغيل")}>{playing ? "⏸" : "▶"}</button>
+            <input type="range" min={0} max={seconds} step={0.1} value={Math.min(t, seconds)} onChange={(e) => setT(Number(e.target.value))} onPointerUp={(e) => seek(Number((e.target as HTMLInputElement).value))} onKeyUp={(e) => seek(Number((e.target as HTMLInputElement).value))} className="flex-1 accent-[#C9A45C]" aria-label={L("الوقت")} />
+            <span className="whitespace-nowrap text-end text-[12px] tabular-nums text-[var(--st-muted)]">{fmt(t)} / {fmt(seconds)}</span>
+          </div>
+        </div>
+
+        <div className="order-3 flex min-w-0 flex-col gap-2.5 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 lg:order-2 lg:min-h-0 lg:overflow-y-auto lg:border-l">
+          <h3 className="mb-1 text-[14px] font-black text-[var(--st-gold)]">{L(RAIL.find((r) => r[0] === rail)?.[2] ?? "")}</h3>
+          <G on={rail === "texts"}>
+          <Card more open title={L("تعديل النصوص")} icon="✍️">
+            <div className="flex flex-col gap-2.5">
+              {fields.map((f) => (
+                <label key={f.key} className="flex flex-col gap-1">
+                  <span className="text-[12px] text-subtle">{f.label}</span>
+                  <input dir="auto" value={vals[f.key] ?? f.value} maxLength={300} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} className="field" />
+                </label>
+              ))}
+              {raw && fields.length === 0 && <p className="text-[13px] text-subtle">{L("ما لقينا نصوص قابلة للتعديل.")}</p>}
+            </div>
+            {textsChanged && data.hasVoice && !regen && <p className="rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-900">{L("تنبيه: التعليق الصوتي يبقى كما هو، وتغيير النص يغيّر المكتوب على الشاشة فقط. لتغيير الكلام المنطوق فعّل «تغيير الكلام» من بطاقة الصوت.")}</p>}
+          </Card>
+
+          </G>
+          <G on={rail === "design"}>
+          <Card more open title={L("تعديل الألوان")} icon="🎨">
+            {colors.length === 0 ? <p className="text-[13px] text-subtle">{L("ما لقينا ألوان قابلة للتعديل بهذا التصميم.")}</p> : (
+              <div className="grid grid-cols-2 gap-2.5">
+                {colors.map((c) => (
+                  <label key={c} className="flex cursor-pointer flex-col gap-1.5 rounded-xl border border-line bg-white px-3 py-2.5 text-[13px]">
+                    <span className="relative flex h-10 items-center justify-center rounded-xl border border-line text-[11px] font-bold" dir="ltr" style={{ background: hex[c] ?? c, color: "#fff", textShadow: "0 1px 2px rgba(0,0,0,.6)" }}>
+                      {(hex[c] ?? c).toUpperCase()}
+                      <input type="color" value={hex[c] ?? c} onChange={(e) => setHex({ ...hex, [c]: e.target.value })} aria-label={c} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card more open title={L("تغيير الخط")} icon="🔤">
+            <FontPicker value={font} onChange={setFont} />
+          </Card>
+
+          <Card more open title={L("الشعار")} icon="🏷️">
+            <div className="flex flex-wrap items-center gap-3">
+              {logo && <img src={logo.url} alt={L("الشعار")} className="h-12 max-w-[120px] rounded-lg bg-tint object-contain p-1" />}
+              <label className="btn btn-outline cursor-pointer px-4 py-2 text-sm">{logo ? L("تغيير الشعار") : L("⬆️ ارفع شعارك")}
+                <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) setCropFile(f); e.target.value = ""; }} /></label>
+              {logo && <button type="button" className="text-[14px] text-red-700 underline" onClick={() => setLogo(null)}>{L("إزالة الشعار")}</button>}
+            </div>
+            {logo && <LogoSize box={logo.box} onChange={(b) => setLogo({ ...logo, box: b })} />}
+            {changedLogo && <p className="text-[13px] text-amber-800">{L("الشعار يثبت بعد ما تضغط «احفظ التعديل كفيديو جديد» تحت. إذا حدّثت الصفحة قبلها يختفي.")}</p>}
+          </Card>
+
+          </G>
+          <G on={rail === "audio"}>
+          <Card more open title={L("الصوت وإضافة صوت من جوالك")} icon="🎚️">
+            {data.hasVoice && (
+              <label className="flex flex-col gap-1 text-[13px]"><span className="flex justify-between font-semibold text-subtle"><span>{L("🎙️ علو التعليق الصوتي")}</span><span dir="ltr">{Math.round(voiceVol * 100)}%</span></span>
+                <input type="range" dir="ltr" min={0} max={1.5} step={0.05} value={voiceVol} onChange={(e) => setVoiceVol(Number(e.target.value))} aria-label={L("علو التعليق")} /></label>
+            )}
+            <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={!musicOff} onChange={(e) => setMusicOff(!e.target.checked)} className="h-4 w-4 accent-navy-700" />{L("🎵 موسيقى خلفية")}</label>
+            {!musicOff && (
+              <label className="flex flex-col gap-1 text-[13px]"><span className="flex justify-between font-semibold text-subtle"><span>{L("علو الموسيقى")}</span><span dir="ltr">{Math.round(musicVol * 100)}%</span></span>
+                <input type="range" dir="ltr" min={0} max={1} step={0.02} value={musicVol} onChange={(e) => setMusicVol(Number(e.target.value))} aria-label={L("علو الموسيقى")} /></label>
+            )}
+            <p className="text-[12px] text-subtle">{L("المعاينة تشغّل الصوت حتى 100%، والرفع فوقه (حتى 150%) يظهر في الفيديو النهائي.")}</p>
+            <Sub>{L("صوتك الخاص (يضاف فوق التعليق والموسيقى)")}</Sub>
+            <MusicEditor music={own} onChange={setOwn} total={seconds} playhead={() => tRef.current} disabled={busy} />
+          </Card>
+          {data.hasVoice && (
+            <Card more open title={L("تغيير الكلام المنطوق")} icon="🎙️">
+              {!data.scenes ? <p className="text-[13px] text-subtle">{L("هذا الفيديو صُمّم قبل تفعيل هذي الميزة. صمّم فيديو جديد وبيفعّل لك تعديل الكلام واللهجة والترجمة.")}</p> : (
+                <>
+                  <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={vOpen} onChange={(e) => setVOpen(e.target.checked)} className="h-4 w-4 accent-navy-700" />{L("أبغى أغيّر الكلام أو اللهجة أو الصوت أو أترجم")}</label>
+                  {vOpen && (
+                    <div className="flex flex-col gap-3">
+                      <p className="text-[13px] text-subtle">{L("اكتب الجملة المنطوقة لكل مشهد. الجملة الأطول من وقت مشهدها تتسارع شوي، فاختصرها إذا طالت.")}</p>
+                      {lines.map((x, i) => (
+                        <label key={i} className="flex flex-col gap-1"><span className="text-[12px] text-subtle">{L("مشهد")} {i + 1}</span>
+                          <textarea dir="auto" rows={2} maxLength={300} value={x} onChange={(e) => setLines(lines.map((y, k) => (k === i ? e.target.value : y)))} className="field" /></label>
+                      ))}
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="flex flex-col gap-1 text-[13px]">{L("اللهجة")}
+                          <select value={dialect} onChange={(e) => { setDialect(e.target.value); setVoiceId(""); }} className="field"><option value="">{L("كما هي")}</option>{ARAB_DIALECTS.filter(([v]) => !voices.length || voicesFor(voices, v).length).map(([v, ar]) => <option key={v} value={v}>{L(ar)}</option>)}</select></label>
+                      </div>
+                      {voices.length > 0 && <VoicePick voices={voices} value={voiceId} onChange={setVoiceId} auto="كما هو" />}
+                      <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={rewrite} disabled={!!lang} onChange={(e) => setRewrite(e.target.checked)} className="h-4 w-4 accent-navy-700" />{L("أعد صياغة الجمل باللهجة المختارة (بالذكاء)")}</label>
+                      <label className="flex flex-col gap-1 text-[13px]">{L("ترجمة إلى لغة ثانية (الصوت والنصوص)")}
+                        <select value={lang} onChange={(e) => setLang(e.target.value)} className="field"><option value="">{L("بدون ترجمة")}</option>{([["en", "English"], ["fr", "Français"], ["es", "Español"], ["tr", "Türkçe"], ["de", "Deutsch"], ["it", "Italiano"]] as const).map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
+                      {lang && <p className="text-[12px] text-subtle">{L("بالترجمة تنقلب الشاشة لاتجاه اليسار، وممكن بعض العناصر تحتاج تعديل بالوصف.")}</p>}
+                      <p className="text-[12px] text-subtle">{LT(`تغيير الكلام يكلّف ${data.editCost} ريشة إضافية.`, `A voice change costs ${data.editCost} extra credits.`)}</p>
+                    </div>
+                  )}
+                </>
+              )}
+            </Card>
+          )}
+
+          </G>
+          <G on={rail === "ai"}>
+          <Card more open title={L("تعديل بالوصف (بالذكاء)")} icon="✨">
+            <p className="text-[13px] text-subtle">{L("اوصف اللي تبغاه بكلامك: الخلفية، مكان النص وحركته، إضافة أيقونة، تأثير... والذكاء يعدّل التصميم. توقيت المشاهد والصوت يبقون كما هم.")}</p>
+            <textarea value={instruction} onChange={(e) => setInstruction(e.target.value)} rows={3} maxLength={500} className="field" placeholder={L("مثال: خلّ الخلفية فاتحة، وحرّك العنوان من فوق، وزيد أيقونة واتساب بجنب الرقم")} />
+            {instruction.trim().length > 2 && <p className="text-[12px] text-subtle">{LT(`التعديل بالوصف يكلّف ${data.editCost} ريشة إضافية، وممكن ما ينفّذ كل شي بالضبط.`, `AI edit costs ${data.editCost} extra credits and may not match exactly.`)}</p>}
+          </Card>
+          </G>
+          {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-[13px] text-red-800">{error}</p>}
+        </div>
+        <aside className="order-4 flex min-w-0 flex-col gap-3 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 text-[var(--st-text)] lg:min-h-0 lg:overflow-y-auto lg:border-r">
+          <h3 className="text-[14px] font-black text-[var(--st-gold)]">{L("خصائص العنصر المحدد")}</h3>
+          <div className={`rounded-2xl border p-3 ${pick ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)]" : "border-[var(--st-line)] bg-[var(--st-card)]"}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button type="button" aria-pressed={pick} onClick={() => { if (!pick && playing) post("pause"); if (pick) setSelEl(null); setPick(!pick); }} className={`btn px-3 py-2 text-[13px] ${pick ? "btn-gold" : "btn-outline"}`}>{pick ? L("✓ خلصت تحريك العناصر") : L("✋ حرّك أو امسح عنصر بالفيديو")}</button>
+              {elList.length > 0 && <button type="button" className="text-[12px] text-red-400 underline" onClick={() => { setEls({}); setSelEl(null); }}>{L("رجّع كل العناصر لأصلها")} ({elList.length})</button>}
+            </div>
+            {pick && (
+              <div className="mt-3 flex flex-col gap-2">
+                {!selEl ? <p className="text-[12px] leading-6 text-[var(--st-muted)]">{L("اضغط على أي نص أو شكل داخل الفيديو لتحديده، واسحبه بالماوس أو الإصبع لتغيير مكانه.")}</p> : (
+                  <>
+                    <p className="truncate text-[12px] text-[var(--st-text)]">{L("العنصر المحدد")}: <b>{selEl.text || L("شكل بدون نص")}</b> · {Math.round((els[selEl.sel] ?? { s: 1, x: 0, y: 0 }).s * 100)}%</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className="chip" onClick={() => editEl((e) => ({ ...e, s: Math.min(3, +(e.s + 0.1).toFixed(2)) }))}>{L("➕ كبّر")}</button>
+                      <button type="button" className="chip" onClick={() => editEl((e) => ({ ...e, s: Math.max(0.3, +(e.s - 0.1).toFixed(2)) }))}>{L("➖ صغّر")}</button>
+                      <button type="button" className="chip" onClick={() => editEl((e) => ({ ...e, hide: !e.hide }))}>{(els[selEl.sel] ?? { s: 1, x: 0, y: 0 }).hide ? L("👁 رجّعه") : L("🗑 امسحه")}</button>
+                      <button type="button" className="chip" disabled={selEl.sel.split(" > ").length <= 2} onClick={() => setSelEl({ sel: selEl.sel.split(" > ").slice(0, -1).join(" > "), text: "" })}>{L("⬆ حدّد المجموعة الأكبر")}</button>
+                      <button type="button" className="chip" onClick={() => editEl(() => ({ s: 1, x: 0, y: 0 }))}>{L("↺ أصله")}</button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="mt-1 flex flex-col gap-2 border-t border-[var(--st-line)] pt-3">
+            <p className="text-[11px] text-[var(--st-muted)]">{balance < cost ? L("رصيدك ما يكفي للتعديل.") : L("الفيديو المعدّل يستغرق من 7 إلى 10 دقائق، ويضاف لأعمالك والأصلي يبقى.")}</p>
+            <a href={data.downloadUrl} download className="btn btn-gold px-4 py-2 text-center text-[13px]">⬇ {L("نزّل الفيديو الجاهز")}</a>
+            <Link href={newHref} className="btn btn-outline px-4 py-2 text-center text-[13px]">{L("تصميم جديد")}</Link>
+            <RetentionNote />
+            <details className="rounded-xl border border-[var(--st-line)] p-2 text-[12px]"><summary className="cursor-pointer font-semibold text-[var(--st-muted)]">{L("الفيديو المرسوم (آخر نسخة محفوظة)")}</summary><video src={data.videoUrl} controls playsInline className="mx-auto mt-2 max-h-[40vh] w-full rounded-xl bg-black" /></details>
+          </div>
+        </aside>
+      </div>
+      <div className="flex shrink-0 flex-col gap-2">
+        <FreeTimeline compact total={seconds} playhead={t} trim={trim} onTrim={setTrim} disabled={busy}
+          voice={data.hasVoice ? { at: 0, dur: seconds } : null} music={!musicOff && !!data.musicUrl}
+          own={own ? { at: own.at ?? 0, len: Math.max(0.5, Math.min((own.end ?? own.dur ?? seconds) - (own.start ?? 0), seconds - (own.at ?? 0))), name: own.name } : null}
+          onOwnMove={(at) => own && setOwn({ ...own, at: +at.toFixed(1) })} onSeek={seek} />
+      </div>
+      </div>
+      </EditorFrame>
+    </>
+  );
+}
