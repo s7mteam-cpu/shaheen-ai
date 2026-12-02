@@ -54,11 +54,11 @@ export async function POST(req: Request) {
   const bsecs = limit ? Math.min(secs, limit) : secs;
   // one or two ready styles (merged into one look), and/or the customer's own description of the style
   const styles = [...new Set((Array.isArray(b.styles) ? b.styles : [b.style]).map((x) => String(x ?? "")).filter((x) => FX_IDS.includes(x)))].slice(0, 2);
-  const styleDesc = clean(b.styleDesc, 600);
+  const styleDesc = clean(b.styleDesc, 1000);
   if (!styles.length && styleDesc.length < 15) return NextResponse.json({ error: "اختر ستايل، أو اكتب وصف الستايل بتفصيل (جملة أو جملتين)." }, { status: 400 });
   const depth = b.depth === "2d" || b.depth === "2.5d" || b.depth === "3d" ? b.depth : "auto";
   const fx = styles[0] ?? "desc";
-  const notes = clean(b.notes, 800);
+  const notes = clean(b.notes, 1000);
   const blocked = await guardContent(user.id, `${notes} ${styleDesc}`, TOOL);
   if (blocked) return blocked;
   const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
