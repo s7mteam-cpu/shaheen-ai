@@ -1289,20 +1289,20 @@ async function fitVoice(job, { sentences, scenes, voice, seconds, out }) {
   const dl = await db.storage.from("results").download(vo.path); if (dl.error) throw new Error("download voice");
   await writeFile(src, Buffer.from(await dl.data.arrayBuffer()));
   const n = Math.min(scenes.length, vo.beats.length);
-  const segs = [], delays = [];
+  const segs = [], delays = []; let endAt = 0;
   for (let i = 0; i < n; i++) { // every sentence is cut out and sped up a little if it is longer than its scene's slot (separate ffmpeg runs: one big filter graph gave broken timestamps)
     const a = Math.max(0, vo.beats[i].start - 0.05), b = i < n - 1 ? Math.max(a + 0.3, vo.beats[i + 1].start - 0.02) : vo.duration + 0.3;
     const at = Math.max(0, scenes[i].start + 0.25), allowed = Math.max(0.8, scenes[i].end - at - 0.1);
     const f = Math.min(1.35, Math.max(1, (b - a) / allowed));
     const seg = `${out}.seg${i}.wav`;
     await ff(["-ss", a.toFixed(2), "-t", (b - a).toFixed(2), "-i", src, "-af", f > 1.001 ? `atempo=${f.toFixed(3)}` : "anull", "-t", allowed.toFixed(2), "-ar", "44100", "-ac", "1", seg]);
-    segs.push(seg); delays.push(Math.round(at * 1000));
+    segs.push(seg); delays.push(Math.round(at * 1000)); endAt = Math.max(endAt, at + Math.min(allowed, (b - a) / f));
   }
   const fc = `${segs.map((_, i) => `[${i}:a]adelay=delays=${delays[i]}:all=1[a${i}]`).join(";")};${segs.map((_, i) => `[a${i}]`).join("")}amix=inputs=${n}:normalize=0:dropout_transition=0,apad[a]`;
   await ff([...segs.flatMap((x) => ["-i", x]), "-filter_complex", fc, "-map", "[a]", "-t", String(seconds), "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "128k", out]);
   for (const x of segs) await rm(x, { force: true });
   await rm(src, { force: true });
-  return { path: vo.path, fitted: out, voiceId: voice.id };
+  return { path: vo.path, fitted: out, voiceId: voice.id, endAt };
 }
 /** تعديل فيديو جيميناي الجاهز: نفس الصفحة المحفوظة بنصوص/ألوان/خط جديدة، ونفس الصوت والموسيقى. يطلع فيديو جديد بسجل العميل، والأصل يبقى. */
 async function gemEditJob(job) {
@@ -1429,7 +1429,7 @@ async function gemEditJob(job) {
       await mixAudio({ video: outFile, voice: haveVoice ? vf : null, music: haveMusic ? mf : null, own: ownIn ? { ...ownIn, file: ownFile } : null, voiceVol: mixIn.voiceVol, musicVol: mixIn.musicVol, seconds, out: mixed }); finalFile = mixed;
       if (ownFile) await rm(ownFile, { force: true });
     }
-    const tr = mixIn.trim && Number(mixIn.trim.end) - Number(mixIn.trim.start) >= 1 ? { start: Math.max(0, Number(mixIn.trim.start)), end: Math.min(seconds, Number(mixIn.trim.end)) } : null;
+    const tr = mixIn.trim && Number(mixIn.trim.end) - Number(mixIn.trim.start) >= 1 ? { start: Math.max(0, Number(mixIn.trim.start)), end: Math.min(seconds, Number(mixIn.trim.end)) } : (voiceDone?.endAt && !mixIn.trim && voiceDone.endAt + 2 < seconds - 3 ? { start: 0, end: Math.round((voiceDone.endAt + 2) * 10) / 10 } : null); // a new, shorter narration: the video ends 2 s after the last word instead of staying empty
     if (tr && (tr.start > 0.05 || tr.end < seconds - 0.05)) { // cut the finished video to the chosen part
       await stage("يقصّ الفيديو…", 96);
       const cut = join(workDir, `gec-${job.id}.mp4`);
