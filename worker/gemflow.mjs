@@ -132,6 +132,11 @@ export async function geminiEdit({ html, instruction, retry, model }) {
   return geminiHtml({ model, system: EDIT_RULES, user });
 }
 
+/** Gemini often writes <script src="https://cdnjs.../gsap.min.js"> out of habit. The libraries are already available offline through the marker, so such a tag is swapped for the marker (never opened from the network) before the safety check. */
+export function normalizeLibs(html) {
+  const lib = (u) => /three/i.test(u) ? "three" : /anime/i.test(u) ? "anime" : /gsap|greensock/i.test(u) ? "gsap" : null;
+  return String(html).replace(/<script\b[^>]*\bsrc\s*=\s*["']?(https?:)?\/\/[^"'\s>]*["']?[^>]*>\s*<\/script>/gi, (m) => { const u = (m.match(/src\s*=\s*["']?([^"'\s>]+)/i) || [])[1] || ""; const l = lib(u); return l ? `<script data-lib="${l}"></script>` : m; });
+}
 /** code a video page never needs. The recorder is already offline and sandboxed; this is a second wall: such pages are rejected and regenerated. */
 export function unsafeHtml(html) {
   const bad = [[/\bfetch\s*\(/, "fetch"], [/XMLHttpRequest/, "XMLHttpRequest"], [/WebSocket|EventSource/, "WebSocket"], [/sendBeacon/, "sendBeacon"], [/importScripts|\bimport\s*\(/, "import"], [/<(iframe|object|embed|form|frame)\b/i, "iframe/form"], [/window\.open|document\.cookie|localStorage|sessionStorage|indexedDB/, "storage/open"], [/\beval\s*\(|new\s+Function\s*\(/, "eval"], [/<script[^>]+src\s*=\s*["']?(https?:)?\/\//i, "external script"], [/navigator\.(geolocation|mediaDevices|clipboard)|Notification\.request/, "device access"],

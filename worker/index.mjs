@@ -29,7 +29,7 @@ import { recordHtml, htmlStills, htmlPreviewDoc, htmlPdf } from "./htmlrec.mjs";
 import { FONT_LIB, FONT_IDS, freeFontCss } from "./fontlib.mjs";
 import { extractTexts, extractColors, applyEdits, applyFont, applyLogo, applyEls, injectShots } from "./htmlkit.mjs";
 import { prepareHtml } from "./htmlprep.mjs";
-import { planVideo, geminiHtml, geminiEdit, geminiPrompt, unsafeHtml, missingContacts, sentencesOf, timeScenes } from "./gemflow.mjs";
+import { normalizeLibs, planVideo, geminiHtml, geminiEdit, geminiPrompt, unsafeHtml, missingContacts, sentencesOf, timeScenes } from "./gemflow.mjs";
 import { resolveAssets } from "./assets.mjs";
 import { modelFor } from "./models.mjs";
 import { writePost, fillContact, editPost, stripScripts, slideCount, onlySlide, cssSize, CUT_NOTE, withIcons, styleNote, SELF_CHECK_ON, reviewPost, recheckPost, patchPost, applyPatch } from "./postflow.mjs";
@@ -1196,9 +1196,10 @@ async function gemFlowJob(job) {
       await stage(`يبني التصميم (Gemini) · محاولة ${attempt}…`, 25 + attempt * 10);
       const g = await geminiHtml({ plan, idea: ideaFull, retry, model: inp.model, images: [...(photoRes?.thumbs ?? []), ...(styleIn?.images ?? [])], ...(shots || skillTxt || styleIn || animTxt || refsRes ? { user: geminiPrompt(plan, ideaFull, retry) + (siteRes ? shotNote(inp.aspect, !!shots.data.logo) : "") + (photoRes ? photoNote(photoRes.labels, inp.aspect) : "") + animTxt + styleNote(styleIn) + skillNote(skillTxt) + (refsRes?.txt ?? "") } : {}) });
       // SECURITY: the raw answer is checked BEFORE anything reads or opens it; a page with forbidden code is never prepared, opened or recorded
+      g.html = normalizeLibs(g.html);
       const unsafe0 = unsafeHtml(g.html);
       if (unsafe0.length) {
-        retry = `The page uses forbidden code (${unsafe0.join(", ")}). A video page must be self-contained: no network, no storage, no iframes or forms, no eval, no external files. Remove all of it.`;
+        retry = `The page uses forbidden code (${unsafe0.join(", ")}). A video page must be self-contained: no network, no storage, no iframes or forms, no eval, no external files. Remove all of it. For GSAP, Anime.js or Three.js never write a src link: use only <script data-lib="gsap"></script>, <script data-lib="anime"></script> or <script data-lib="three"></script> (they are already available offline).`;
         meta.attempts.push({ attempt, model: g.model, usage: g.usage, chars: g.html.length, unsafe: unsafe0, hard: true, review: { ok: false, issues: retry } }); lap(`gemini${attempt}`);
         page = ""; continue;
       }
@@ -1238,7 +1239,7 @@ async function gemFlowJob(job) {
       if (review.ok) break;
       retry = review.issues;
     }
-    if (!page) throw new Error("التصميم رجع بكود غير مسموح بعد المحاولات"); // never recorded, for anyone (the order is refunded)
+    if (!page) throw new Error(`التصميم رجع بكود غير مسموح بعد المحاولات [unsafe:${[...new Set(meta.attempts.flatMap((a) => a.unsafe ?? []))].join("|")}]`); // never recorded, for anyone (the order is refunded)
     if (cust && meta.attempts.at(-1)?.hard) { const lr = meta.attempts.at(-1); throw new Error(`التصميم ما طلع بجودة كافية بعد المحاولات [${lr.unsafe?.length ? "unsafe" : lr.unusedPhotos?.length ? "photos" : lr.missingContacts?.length ? "contacts:" + lr.missingContacts.join("|") : lr.distinctFrames <= 2 ? "static" : String(lr.review?.issues ?? "").startsWith("Elements inside") ? "motion" : "blank"}] ${String(lr.review?.issues ?? "").slice(0, 140)}`); } // a broken design is never delivered: the order is refunded
     await stage("يرسم الفيديو…", 80);
     await recordHtml({ html: view(page), width: W, height: H, seconds, outFile, fontCss: htmlFontCss(page) });
