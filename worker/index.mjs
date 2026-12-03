@@ -1152,7 +1152,7 @@ async function gemFlowJob(job) {
   const workDir = join(here, ".free"); await mkdir(workDir, { recursive: true });
   const outFile = join(workDir, `gem-${job.id}.mp4`);
   const meta = { idea, aspect, seconds, plan_mode: ["scenes", "full"].includes(inp.plan) ? inp.plan : "text", at: new Date().toISOString(), timings: {}, attempts: [] };
-  const stage = async (txt, progress) => { try { await db.from("jobs").update({ title: txt.slice(0, 60), progress }).eq("id", job.id); } catch {} };
+  const stage = async (txt, progress) => { try { await db.from("jobs").update({ title: txt.slice(0, 60), progress, updated_at: now() }).eq("id", job.id); } catch {} };
   const t0 = Date.now(), lap = (k) => { meta.timings[k] = Math.round((Date.now() - t0) / 1000); };
   try {
     await stage("يكتب الخطة (Claude)…", 10);
@@ -1192,7 +1192,7 @@ async function gemFlowJob(job) {
     const animTxt = cust ? animNote(inp.anim, inp.aspect) : ""; // «ستايل الأنيميشن»
     const skillTxt = cust ? joinTeam(await skillFor(inp.site ? "site-free" : inp.anim ? "anim-video" : "free-motion"), inp.team_brief) : ""; // «مهارات الأدوات» from the admin panel
     let retry = "", page = "";
-    for (let attempt = 1; attempt <= 3; attempt++) { // a third try only when the first two had a serious defect (the loop stops as soon as a page passes)
+    for (let attempt = 1; attempt <= 2; attempt++) { // a third try only when the first two had a serious defect (the loop stops as soon as a page passes)
       await stage(`يبني التصميم (Gemini) · محاولة ${attempt}…`, 25 + attempt * 10);
       const g = await geminiHtml({ plan, idea: ideaFull, retry, model: inp.model, images: [...(photoRes?.thumbs ?? []), ...(styleIn?.images ?? [])], ...(shots || skillTxt || styleIn || animTxt || refsRes ? { user: geminiPrompt(plan, ideaFull, retry) + (siteRes ? shotNote(inp.aspect, !!shots.data.logo) : "") + (photoRes ? photoNote(photoRes.labels, inp.aspect) : "") + animTxt + styleNote(styleIn) + skillNote(skillTxt) + (refsRes?.txt ?? "") } : {}) });
       // SECURITY: the raw answer is checked BEFORE anything reads or opens it; a page with forbidden code is never prepared, opened or recorded
@@ -1235,8 +1235,8 @@ async function gemFlowJob(job) {
         if (!review.ok && review.major === false) { rec.minorNote = review.issues; review = { ok: true, issues: "" }; } // a small flaw is delivered as it is (no second design, no second cost); only serious defects are made again
       }
       const unsafe = unsafeHtml(g.html); if (unsafe.length) { review = { ok: false, issues: `The page uses forbidden code (${unsafe.join(", ")}). A video page must be self-contained: no network, no storage, no iframes or forms, no eval. Remove all of it.` }; rec.unsafe = unsafe; }
-      rec.review = review; rec.hard = !review.ok && (unsafe.length > 0 || blank || missing.length > 0 || distinct <= 2); page = prepared.html; // weak inner motion alone is delivered (a slightly calm video is better than a refund)
-      if (review.ok) break;
+      rec.review = review; rec.hard = !review.ok && (unsafe.length > 0 || blank || distinct <= 2 || (attempt === 1 && missing.length > 0)); page = prepared.html; // weak inner motion alone is delivered (a slightly calm video is better than a refund)
+      if (review.ok || !rec.hard) break; // only a broken video (empty, frozen, forbidden code, or missing contacts on the first try) is made again; everything else is delivered and the customer can fix details in the studio
       retry = review.issues;
     }
     if (!page) throw new Error(`التصميم رجع بكود غير مسموح بعد المحاولات [unsafe:${[...new Set(meta.attempts.flatMap((a) => a.unsafe ?? []))].join("|")}]`); // never recorded, for anyone (the order is refunded)
@@ -1310,7 +1310,7 @@ async function gemEditJob(job) {
   const inp = job.input ?? {};
   const workDir = join(here, ".free"); await mkdir(workDir, { recursive: true });
   const outFile = join(workDir, `ge-${job.id}.mp4`), mixed = join(workDir, `gem-${job.id}.mp4`), vf = join(workDir, `gev-${job.id}.mp3`), mf = join(workDir, `gem-${job.id}.mp3`);
-  const stage = async (txt, progress) => { try { await db.from("jobs").update({ title: txt.slice(0, 60), progress }).eq("id", job.id); } catch {} };
+  const stage = async (txt, progress) => { try { await db.from("jobs").update({ title: txt.slice(0, 60), progress, updated_at: now() }).eq("id", job.id); } catch {} };
   try {
     const { data: src } = await db.from("jobs").select("input,title").eq("id", String(inp.fromJob ?? "")).eq("user_id", job.user_id).eq("status", "done").maybeSingle();
     const g = src?.input?.gem;
@@ -2072,6 +2072,11 @@ async function postJob(job) {
   }
 }
 
+/** a long job (3 design attempts + recording can pass 15 minutes) keeps "updated_at" fresh every minute, so recoverStale never mistakes it for a dead one and refunds a job that is still working */
+async function withBeat(job, fn) {
+  const t = setInterval(() => { db.from("jobs").update({ updated_at: now() }).eq("id", job.id).eq("status", "running").then(() => {}, () => {}); }, 60_000);
+  try { return await fn(); } finally { clearInterval(t); }
+}
 async function recoverStale(minutes) {
   const cutoff = new Date(Date.now() - minutes * 60_000).toISOString();
   const { data: videos } = await db.from("jobs").select("id,tool_id,input").in("tool_id", ["video-editing", "motion-video", "real-scenes", "lesson-video", "quran-video"]).eq("status", "running").lt("updated_at", cutoff);
@@ -2125,9 +2130,9 @@ for (;;) {
   else if (job.tool_id === "free-motion" && job.input?.mode === "tplpreview") await tplPreviewJob(job);
   else if (job.tool_id === "free-motion" && job.input?.mode === "tplrender") await tplRenderJob(job);
   else if (job.tool_id === "free-motion" && job.input?.mode === "tplflow") await tplFlowJob(job);
-  else if (job.tool_id === "free-motion" && job.input?.mode === "gemflow") await gemFlowJob(job);
-  else if (job.tool_id === "free-motion" && job.input?.engine === "gemini" && job.input?.mode === "gemedit") await gemEditJob(job);
-  else if (job.tool_id === "free-motion" && job.input?.engine === "gemini" && job.input?.mode === "new") await gemFlowJob(job);
+  else if (job.tool_id === "free-motion" && job.input?.mode === "gemflow") await withBeat(job, () => gemFlowJob(job));
+  else if (job.tool_id === "free-motion" && job.input?.engine === "gemini" && job.input?.mode === "gemedit") await withBeat(job, () => gemEditJob(job));
+  else if (job.tool_id === "free-motion" && job.input?.engine === "gemini" && job.input?.mode === "new") await withBeat(job, () => gemFlowJob(job));
   else if (job.tool_id === "free-motion") await freeJob(job);
   else if (job.tool_id === "cv") await renderCV(job);
   else if (DESIGN_TOOLS.includes(job.tool_id)) await renderDesign(job);
