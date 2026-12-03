@@ -1235,7 +1235,7 @@ async function gemFlowJob(job) {
         if (!review.ok && review.major === false) { rec.minorNote = review.issues; review = { ok: true, issues: "" }; } // a small flaw is delivered as it is (no second design, no second cost); only serious defects are made again
       }
       const unsafe = unsafeHtml(g.html); if (unsafe.length) { review = { ok: false, issues: `The page uses forbidden code (${unsafe.join(", ")}). A video page must be self-contained: no network, no storage, no iframes or forms, no eval. Remove all of it.` }; rec.unsafe = unsafe; }
-      rec.review = review; rec.hard = !review.ok && (unsafe.length > 0 || blank || missing.length > 0 || distinct <= 2); // weak inner motion alone is delivered (a slightly calm video is better than a refund) page = prepared.html;
+      rec.review = review; rec.hard = !review.ok && (unsafe.length > 0 || blank || missing.length > 0 || distinct <= 2); page = prepared.html; // weak inner motion alone is delivered (a slightly calm video is better than a refund)
       if (review.ok) break;
       retry = review.issues;
     }
