@@ -1230,7 +1230,7 @@ async function gemFlowJob(job) {
           rec.motion = changed; const live = changed.filter((c) => c >= 6).length;
           if (live < 3) review = { ok: false, issues: `Elements inside the scenes barely move: in only ${live} of 8 sampled moments did 6 or more elements change within half a second (counts: ${changed.join(", ")}). The video looks like a slideshow of still screens. Every scene needs its own entrance and continuous motion: cards sliding and scaling in, numbers counting up, bars filling, text revealing letter by letter or line by line. Drive all of it from the timeline (requestAnimationFrame with performance.now(), or CSS animations with animation-delay) so it also plays when a scene is already active.` };
         }
-        if (review.ok) review = await reviewFree({ frames: stills, aspect, idea }).catch(() => ({ ok: true, issues: "" }));
+        if (review.ok) review = await reviewFree({ frames: stills, aspect, idea, strict: true }).catch(() => ({ ok: true, issues: "" }));
       }
       const unsafe = unsafeHtml(g.html); if (unsafe.length) { review = { ok: false, issues: `The page uses forbidden code (${unsafe.join(", ")}). A video page must be self-contained: no network, no storage, no iframes or forms, no eval. Remove all of it.` }; rec.unsafe = unsafe; }
       rec.review = review; rec.hard = !review.ok && (unsafe.length > 0 || blank || missing.length > 0 || distinct <= 2 || String(review.issues).startsWith("Elements inside")); page = prepared.html;
@@ -1389,6 +1389,7 @@ async function gemEditJob(job) {
       if (!okPage) throw new Error("التعديل بالوصف ما طلع بجودة كافية");
       page = okPage; // the logo (if any) is put back below
     }
+    if (page.length > 600_000) throw new Error("الصفحة كبرت أكثر من اللازم"); // measured BEFORE the logo goes in (the logo is a separate picture with its own limit)
     let logoKeep = null;
     const logoIn = inp.logo === undefined && instruction ? (g.logo ?? undefined) : inp.logo;
     if (logoIn === null) page = applyLogo(page, null);
@@ -1401,7 +1402,6 @@ async function gemEditJob(job) {
       page = applyLogo(page, { src: `data:${mime};base64,${buf.toString("base64")}`, x: Number(b.x) || 0.85, y: Number(b.y) || 0.09, w: Number(b.w) || 0.18 });
       logoKeep = { path: logoIn.path, box: { x: Number(b.x) || 0.85, y: Number(b.y) || 0.09, w: Number(b.w) || 0.18 } };
     } else logoKeep = g.logo ?? null;
-    if (page.length > 400_000) throw new Error("الصفحة كبرت أكثر من اللازم");
     await stage("يرسم الفيديو…", 30);
     const base = `${job.user_id}/gem-${job.id}`;
     const stills = await htmlStills({ html: injectShots(page, shotData), width: W, height: H, times: [0.5 * seconds], fontCss: htmlFontCss(page) });

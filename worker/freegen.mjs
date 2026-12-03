@@ -158,10 +158,10 @@ export async function writeNarration({ idea, brand, seconds, dialectLabel, count
 }
 
 /** A strict "art director" look at a few frames of the finished design. Returns {ok, issues}. */
-export async function reviewFree({ frames, aspect, idea }) {
+export async function reviewFree({ frames, aspect, idea, strict = false }) {
   const content = [
     ...frames.map((b) => ({ type: "image", source: { type: "base64", media_type: "image/png", data: b.toString("base64") } })),
-    { type: "text", text: `These are ${frames.length} frames (${aspect}) from one motion-graphics video made for this brief: "${String(idea).slice(0, 300)}".\nBe a strict art director. Reject if ANY frame has: text or icons that are too big (a headline over about 3 lines or over a quarter of the screen height, a single icon or logo over about a sixth of the short side), text cut by the screen edge, overlapping text, unreadable contrast, a nearly empty or fully black frame, or a crowded unbalanced layout. Answer ONLY JSON: {"ok":true|false,"issues":"short concrete fixes in English, e.g. reduce headline font to 0.07*S, move X up"}.` },
+    { type: "text", text: `These are ${frames.length} frames (${aspect}) from one motion-graphics video made for this brief: "${String(idea).slice(0, 300)}".\nBe a strict art director. Reject if ANY frame has: text or icons that are too big (a headline over about 3 lines or over a quarter of the screen height, a single icon or logo over about a sixth of the short side), text cut by the screen edge, overlapping text, unreadable contrast, a nearly empty or fully black frame, or a crowded unbalanced layout${strict ? ", or ANY of these: an icon, logo (WhatsApp, Instagram…) or drawn shape that looks distorted, lopsided, melted or unrecognisable; a photo that is stretched, squashed or cropped so that the main subject (a dish, a face, a product) is cut off; a small corner logo covering text or a button; Arabic text that looks broken, letters disconnected or reversed; a phone number or @handle that is split in two lines or cut" : ""}. Answer ONLY JSON: {"ok":true|false,"issues":"short concrete fixes in English, e.g. reduce headline font to 0.07*S, move X up"}.` },
   ];
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST", signal: AbortSignal.timeout(120_000),
