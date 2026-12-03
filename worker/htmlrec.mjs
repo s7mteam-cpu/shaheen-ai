@@ -41,12 +41,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** 3D: a page may only MARK where the library goes (<script data-lib="three"></script>). The library itself (kept with the worker, never downloaded) is put in here,
  * AFTER the page was checked, so the checks only ever see the page's own code. Nothing else is ever injected, and the page still has no network at all. */
-let THREE_SRC = null;
+const LIB_SRC = {};
+const LIB_FILES = { three: "three.min.js", anime: "anime.min.js", gsap: "gsap.min.js" };
 export function injectThree(html) {
-  const h = String(html);
-  if (!/data-lib\s*=\s*["']?three/i.test(h)) return h;
-  if (THREE_SRC == null) { try { THREE_SRC = readFileSync(fileURLToPath(new URL("./vendor/three.min.js", import.meta.url)), "utf8").replace(/<\/script/gi, "<\\/script"); } catch (e) { console.error("three.js missing", e?.message ?? e); THREE_SRC = ""; } }
-  return h.replace(/<script\b[^>]*\bdata-lib\s*=\s*["']?three["']?[^>]*>\s*<\/script>/gi, () => `<script>${THREE_SRC}</script>`);
+  let h = String(html);
+  for (const [name, file] of Object.entries(LIB_FILES)) {
+    if (!new RegExp(`data-lib\\s*=\\s*["']?${name}`, "i").test(h)) continue;
+    if (LIB_SRC[name] == null) { try { LIB_SRC[name] = readFileSync(fileURLToPath(new URL(`./vendor/${file}`, import.meta.url)), "utf8").replace(/<\/script/gi, "<\\/script"); } catch (e) { console.error(name, "missing", e?.message ?? e); LIB_SRC[name] = ""; } }
+    h = h.replace(new RegExp(`<script\\b[^>]*\\bdata-lib\\s*=\\s*["']?${name}["']?[^>]*>\\s*</script>`, "gi"), () => `<script>${LIB_SRC[name]}</script>`);
+  }
+  return h;
 }
 /** Puts our security header (the Content-Security-Policy) where the browser reads it BEFORE anything of the page.
  * Normal pages: right after their real <head>. If the page tries to hide a "<head>" inside a comment, or places a script / tag before its head,

@@ -1231,6 +1231,7 @@ async function gemFlowJob(job) {
           if (live < 3) review = { ok: false, issues: `Elements inside the scenes barely move: in only ${live} of 8 sampled moments did 6 or more elements change within half a second (counts: ${changed.join(", ")}). The video looks like a slideshow of still screens. Every scene needs its own entrance and continuous motion: cards sliding and scaling in, numbers counting up, bars filling, text revealing letter by letter or line by line. Drive all of it from the timeline (requestAnimationFrame with performance.now(), or CSS animations with animation-delay) so it also plays when a scene is already active.` };
         }
         if (review.ok) review = await reviewFree({ frames: stills, aspect, idea, strict: true }).catch(() => ({ ok: true, issues: "" }));
+        if (!review.ok && review.major === false) { rec.minorNote = review.issues; review = { ok: true, issues: "" }; } // a small flaw is delivered as it is (no second design, no second cost); only serious defects are made again
       }
       const unsafe = unsafeHtml(g.html); if (unsafe.length) { review = { ok: false, issues: `The page uses forbidden code (${unsafe.join(", ")}). A video page must be self-contained: no network, no storage, no iframes or forms, no eval. Remove all of it.` }; rec.unsafe = unsafe; }
       rec.review = review; rec.hard = !review.ok && (unsafe.length > 0 || blank || missing.length > 0 || distinct <= 2 || String(review.issues).startsWith("Elements inside")); page = prepared.html;

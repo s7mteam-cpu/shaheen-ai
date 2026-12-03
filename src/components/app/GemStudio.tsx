@@ -22,6 +22,7 @@ import "@fontsource/changa/arabic-700.css";
 import "@fontsource/amiri/arabic-400.css";
 import "@fontsource/amiri/arabic-700.css";
 import { applyEdits, applyEls, applyFont, applyLogo, currentFont, extractColors, extractTexts, injectShots } from "@/lib/htmlKit";
+import { injectLibs } from "@/lib/fxCaps";
 import { withClock } from "@/lib/gemClock";
 import { ERR_SNIPPET } from "@/lib/freeErrSnippet";
 import { ARAB_DIALECTS } from "@/lib/countries";
@@ -170,6 +171,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
         p = applyEls(p, elList);
         p = applyLogo(p, logo && logoSrc ? { src: logoSrc, ...logo.box } : null);
         p = injectShots(p, shotData);
+        p = injectLibs(p, window.location.origin); // 3D / motion libraries: the saved page only marks where they go
         setStartAt(tRef.current); setAuto(playingRef.current);
         const extra = ERR_SNIPPET + (fontCss[font] ? `<style>${fontCss[font]}</style>` : "");
         setDoc(/<head[^>]*>/i.test(p) ? p.replace(/<head[^>]*>/i, (m) => m + extra) : extra + p); setRev((x) => x + 1);
