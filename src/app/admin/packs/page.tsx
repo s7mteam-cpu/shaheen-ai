@@ -8,8 +8,7 @@ import { RECIPES, RECIPE_IDS } from "@/design/recipes";
 import { MORE_FIELDS } from "@/design/moreFields";
 import { mainFieldId } from "@/lib/fieldLabel";
 import { DESIGN_PACKS, DESIGN_TARGET, designReport } from "@/design/packs";
-import { PACKS, packReport } from "@/remotion/packs";
-import { GRAPHIC_KINDS } from "@/remotion/montage";
+import { kindOf, type VideoKind } from "@/lib/videoKinds";
 import { REF_COUNTS, REF_UPDATED, refPending, refTotal } from "@/design/refCounts";
 
 export const dynamic = "force-dynamic";
@@ -18,12 +17,10 @@ const TOOLS = [
   { id: "post", label: "البوستات", kind: "design" },
   { id: "carousel", label: "الكاروسيل", kind: "design" },
   { id: "ad-design", label: "الإعلانات", kind: "design" },
-  { id: "motion-video", label: "الموشن جرافيك", kind: "video" },
-  { id: "video-editing", label: "المونتاج", kind: "video" },
+  { id: "motion-video", label: "الموشن جرافيك", kind: "video", vk: "motion" },
+  { id: "anim-video", label: "الأنيميشن", kind: "video", vk: "anim" },
+  { id: "video-editing", label: "المونتاج", kind: "video", vk: "montage" },
 ] as const;
-
-// What "complete" means for one field, per kind of tool
-const VIDEO_TARGET = { signature: 6, recipes: 3, transitions: 4, illus: 3, boards: 3 };
 
 type Row = { id: string; label: string; group: string; cells: (string | number)[]; gaps: string[] };
 
@@ -37,19 +34,6 @@ export default async function Packs({ searchParams }: { searchParams: Promise<{ 
   const groups = [...new Set(INDUSTRIES.map((i) => i.group))];
   const g = groups.includes(gq ?? "") ? String(gq) : ""; // the section the owner opened: the page shows only its fields (light page)
 
-  // what each field borrows most from other packs (a hint for its next update)
-  const borrowedBy: Record<string, Record<string, number>> = {};
-  if (tool.kind === "video" && g) {
-    const { data } = await createAdminClient().from("jobs").select("domain:input->spec->>domain, borrowed:input->spec->borrowed").eq("tool_id", tool.id).order("created_at", { ascending: false }).limit(1000);
-    for (const j of (data ?? []) as { domain: string | null; borrowed: string[] | null }[]) {
-      if (!j.domain || !Array.isArray(j.borrowed)) continue;
-      const m = (borrowedBy[j.domain] ??= {});
-      for (const k of j.borrowed) m[k] = (m[k] ?? 0) + 1;
-    }
-  }
-  const sceneName = (k: string) => GRAPHIC_KINDS.find((g) => g[0] === k)?.[1] ?? k;
-  const topBorrowed = (id: string) => Object.entries(borrowedBy[id] ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, n]) => `${sceneName(k)} ×${n}`).join("، ") || "—";
-
   let head: string[] = [];
   let rows: Row[] = [];
   if (tool.kind === "design") {
@@ -62,21 +46,23 @@ export default async function Packs({ searchParams }: { searchParams: Promise<{ 
       return { id: i.id, label: i.label, group: i.group, cells: [`v${p.version}`, r.palettes, r.layouts, r.decos, r.frames, r.stickers, r.fonts, r.icons, r.photo, r.recipes], gaps: r.gaps };
     });
   } else {
-    head = ["الإصدار", "مشاهد خاصة", "مشاهد متاحة", "فيديوهات جاهزة", "انتقالات", "ألوان", "ترجمة", "خلفيات", "ستايلات رسم", "يستعير أكثر"];
-    const list = INDUSTRIES;
-    rows = list.map((i) => {
-      const p = PACKS.find((x) => x.id === i.id)!;
-      const r = packReport(p);
-      const gaps: string[] = [];
-      if (r.signature < VIDEO_TARGET.signature) gaps.push(`مشاهد خاصة ${r.signature}/${VIDEO_TARGET.signature}`);
-      if (r.recipes < VIDEO_TARGET.recipes) gaps.push(`فيديوهات ${r.recipes}/${VIDEO_TARGET.recipes}`);
-      if (r.transitions < VIDEO_TARGET.transitions) gaps.push(`انتقالات ${r.transitions}/${VIDEO_TARGET.transitions}`);
-      if (r.illus < VIDEO_TARGET.illus) gaps.push(`رسم ${r.illus}/${VIDEO_TARGET.illus}`);
-      if (r.boards < VIDEO_TARGET.boards) gaps.push(`خلفيات ${r.boards}/${VIDEO_TARGET.boards}`);
-      return { id: i.id, label: i.label, group: i.group, cells: [`v${p.version}`, r.signature, r.scenes, r.recipes, r.transitions, r.grades, r.captions, r.boards, r.illus, topBorrowed(i.id)], gaps };
-    });
+    // video tools: no code packs any more, the library is the reference files uploaded in «مكتبة الأساليب»
+    rows = INDUSTRIES.map((i) => ({ id: i.id, label: i.label, group: i.group, cells: [], gaps: [] }));
   }
-  const done = rows.filter((r) => !r.gaps.length).length;
+  // video references: files uploaded in «مكتبة الأساليب» (tag kind:<x> + field ids); no field = general
+  const vk: VideoKind | "" = tool.kind === "video" ? (tool as { vk: VideoKind }).vk : "";
+  const vref: Record<string, { n: number; ok: number }> = {};
+  let vGeneral = 0;
+  if (vk) {
+    const { data: tp } = await createAdminClient().from("free_templates").select("tags,status").limit(2000);
+    const mine = ((tp ?? []) as { tags: string[] | null; status: string }[]).filter((x) => kindOf(x.tags) === vk);
+    for (const x of mine) {
+      const ids = (x.tags ?? []).filter((t) => INDUSTRIES.some((i) => i.id === t));
+      if (!ids.length) { vGeneral++; continue; }
+      for (const id of ids) { const o = (vref[id] ??= { n: 0, ok: 0 }); o.n++; if (x.status === "approved") o.ok++; }
+    }
+  }
+  const vrefOf = (list: Row[]) => list.reduce((a, r) => a + (vref[r.id]?.n ?? 0), 0);
   const shown = g ? rows.filter((r) => r.group === g) : [];
   const design = tool.kind === "design";
   // how many customers work in each main field (from their identity): shows where the library should grow first
@@ -139,7 +125,6 @@ export default async function Packs({ searchParams }: { searchParams: Promise<{ 
             <div className="text-[13px] text-subtle">{groups.length} {L("أقسام")}</div>
             <ul className="mt-1 flex flex-col gap-1 text-[13px] text-navy-900">
               <li>{L("بدون صور مرجعية بعد")}: <b className="font-latin">{rows.filter((r) => refTotal(r.id) === 0).length}</b> {L("مجال رئيسي")}</li>
-              <li>{L("بدون حزمة تصميم (للجاهز)")}: <b className="font-latin">{rows.length - done}</b> {L("مجال رئيسي")}</li>
               <li className="mt-1 border-t border-line pt-1.5"><b>{L("الأكثر طلباً من العملاء")}</b> ({kitCount} {L("عميل")}):</li>
               {topFields.length ? topFields.map((f) => <li key={f.label}>{L(f.label)}: <b className="font-latin">{f.n}</b></li>) : <li className="text-subtle">{L("ما في بيانات بعد")}</li>}
               {noField > 0 && <li className="text-subtle">{L("بدون مجال محدد")}: <span className="font-latin">{noField}</span></li>}
@@ -152,11 +137,11 @@ export default async function Packs({ searchParams }: { searchParams: Promise<{ 
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {groups.map((gr) => {
             const list = rows.filter((r) => r.group === gr);
-            const ok = list.filter((r) => !r.gaps.length).length;
             return (
               <Link key={gr} href={href(isAll ? "post" : tool.id, gr)} className="card flex flex-col gap-1.5 p-4 hover:border-navy-800">
                 <div className="text-[16px] font-bold text-navy-900">{L(gr)}</div>
-                <div className="text-[13px] text-subtle">{list.length} {L("رئيسي")} + {list.reduce((a, r) => a + subsOf(r.id).length, 0)} {L("فرعي")} · <span className={ok === list.length ? "font-bold text-emerald-700" : "font-bold text-amber-700"}>{ok}/{list.length} {L("حزمتها كاملة")}</span></div>
+                <div className="text-[13px] text-subtle">{list.length} {L("رئيسي")} + {list.reduce((a, r) => a + subsOf(r.id).length, 0)} {L("فرعي")}</div>
+                {!design && <div className="text-[13px] text-subtle">{L("مراجع مرفوعة")}: <b className="font-latin text-navy-900">{vrefOf(list)}</b></div>}
                 {design && <div className="text-[13px] text-subtle">{L("تخطيطات")}: <b className="font-latin text-navy-900">{layoutsOf(list)}</b> · {L("صور مرجعية")}: <b className="font-latin text-navy-900">{refsOf(list)}</b>{list.reduce((a, r) => a + refPending(r.id), 0) > 0 && <span className="text-amber-700"> (+{list.reduce((a, r) => a + refPending(r.id), 0)} {L("بانتظار الرفع")})</span>}</div>}
               </Link>
             );
@@ -169,7 +154,7 @@ export default async function Packs({ searchParams }: { searchParams: Promise<{ 
           <div className="flex flex-wrap items-center gap-3">
             <Link href={href(tool.id)} className="chip">← {L("الأقسام")}</Link>
             <h2 className="text-[20px] font-bold text-navy-900">{L(g)}</h2>
-            <span className="text-[13px] text-subtle">{shown.length} {L("مجال")} · {shown.filter((r) => !r.gaps.length).length} {L("حزمتها كاملة")}</span>
+            <span className="text-[13px] text-subtle">{shown.length} {L("مجال")}</span>
           </div>
           {design && (
             <section className="flex flex-col gap-2">
@@ -193,48 +178,43 @@ export default async function Packs({ searchParams }: { searchParams: Promise<{ 
               <h3 className="mt-2 text-[17px] font-bold text-navy-900">{L("للبوست والكاروسيل الجاهز: حزمة التصميم")}</h3>
             </section>
           )}
-          <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+          {design && <div className="overflow-x-auto rounded-2xl border border-line bg-white">
             <table className="w-full min-w-[760px] text-[14px]">
-              <thead className="bg-tint text-navy-900"><tr><th className="p-3 text-start">{L("المجال")}</th>{head.map((h) => <th key={h} className="p-3 text-center font-semibold">{L(h)}</th>)}<th className="p-3 text-start">{L("الحالة")}</th></tr></thead>
+              <thead className="bg-tint text-navy-900"><tr><th className="p-3 text-start">{L("المجال")}</th>{head.map((h) => <th key={h} className="p-3 text-center font-semibold">{L(h)}</th>)}</tr></thead>
               <tbody>
                 {shown.map((r) => (
                   <tr key={r.id} className="border-t border-line">
                     <td className="p-3 font-semibold text-navy-900">{L(r.label)}</td>
                     {r.cells.map((c, i) => <td key={i} className={`p-3 text-center ${typeof c === "number" ? "font-latin" : "text-[13px]"}`}>{typeof c === "string" && c !== "—" && !c.startsWith("v") ? L(c) : c}</td>)}
-                    <td className="p-3">{r.gaps.length
-                      ? <span className="inline-flex flex-wrap gap-1">{r.gaps.map((x) => <span key={x} className="rounded-full bg-amber-100 px-2 py-0.5 text-[12px] font-semibold text-amber-800">{L(x)}</span>)}</span>
-                      : <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[12px] font-bold text-emerald-800">{L("حزمة كاملة")}</span>}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-          <p className="text-[13px] text-subtle">{design
-            ? L(`الهدف لكل مجال: ${DESIGN_TARGET.palettes} مجموعات ألوان، ${DESIGN_TARGET.layouts} تخطيطات، ${DESIGN_TARGET.decos} زخارف، ${DESIGN_TARGET.frames} إطارات، ${DESIGN_TARGET.stickers} ملصقات، ${DESIGN_TARGET.photo} ستايلات صور، ${DESIGN_TARGET.recipes} أفكار جاهزة. عدّاد الصور المرجعية يدوي، آخر تحديث ${REF_UPDATED}.`)
-            : L(`الهدف لكل مجال: ${VIDEO_TARGET.signature} مشاهد خاصة، ${VIDEO_TARGET.recipes} فيديوهات جاهزة، ${VIDEO_TARGET.transitions} انتقالات، ${VIDEO_TARGET.illus} ستايلات رسم، ${VIDEO_TARGET.boards} خلفيات. «يستعير أكثر» = المشاهد اللي يجيبها الذكاء الاصطناعي من حزم ثانية لهالمجال.`)}</p>
+          </div>}
+          {design && <p className="text-[13px] text-subtle">{L(`الهدف لكل مجال: ${DESIGN_TARGET.palettes} مجموعات ألوان، ${DESIGN_TARGET.layouts} تخطيطات، ${DESIGN_TARGET.decos} زخارف، ${DESIGN_TARGET.frames} إطارات، ${DESIGN_TARGET.stickers} ملصقات، ${DESIGN_TARGET.photo} ستايلات صور، ${DESIGN_TARGET.recipes} أفكار جاهزة. عدّاد الصور المرجعية يدوي، آخر تحديث ${REF_UPDATED}.`)}</p>}
+          {!design && (
+            <section className="flex flex-col gap-2">
+              <p className="text-[13px] text-subtle">{L("ارفع المراجع (ملف HTML أو كود الموشن) من «مكتبة الأساليب»، وتدخل هنا تلقائياً حسب النوع والمجال. الأداة تستلهم منها، ولو ما لقت مرجعاً للمجال تبني من الصفر.")} {L("المرفوع بدون مجال")}: <b className="font-latin">{vGeneral}</b></p>
+              <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+                <table className="w-full min-w-[420px] text-[14px]">
+                  <thead className="bg-tint text-navy-900"><tr><th className="p-3 text-start">{L("المجال")}</th><th className="p-3 text-center font-semibold">{L("مراجع")}</th><th className="p-3 text-center font-semibold">{L("معتمدة")}</th><th className="p-3 text-start font-semibold">{L("إضافة")}</th></tr></thead>
+                  <tbody>
+                    {shown.map((r) => (
+                      <tr key={r.id} className="border-t border-line">
+                        <td className="p-3 font-semibold text-navy-900">{L(r.label)}{subsOf(r.id).length > 0 && <details className="mt-1 text-[12px] font-normal text-subtle"><summary className="cursor-pointer">{subsOf(r.id).length} {L("مجال فرعي ياخذ من هالمجال")}</summary><div className="mt-1 leading-6">{subsOf(r.id).join("، ")}</div></details>}</td>
+                        <td className="p-3 text-center font-latin">{vref[r.id]?.n || "—"}</td>
+                        <td className="p-3 text-center font-latin">{vref[r.id]?.ok || "—"}</td>
+                        <td className="p-3"><Link href={`/admin/templates?kind=${vk}&f=${r.id}`} className="chip">{L("افتح وارفع")}</Link></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
         </>
       )}
 
-      {g && tool.kind === "video" && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-[18px] font-bold text-navy-900">{L("تفاصيل كل حزمة")}</h2>
-          {shown.map((row) => {
-            const p = PACKS.find((x) => x.id === row.id)!;
-            const name = (k: string) => GRAPHIC_KINDS.find((gk) => gk[0] === k)?.[1] ?? k;
-            return (
-              <details key={p.id} className="card p-4">
-                <summary className="flex cursor-pointer flex-wrap items-center gap-2.5"><span className="font-bold text-navy-900">{L(row.label)}</span><span dir="ltr" className="rounded-lg bg-navy-900 px-2 py-0.5 font-latin text-xs font-bold text-white">v{p.version}</span><span className="text-[13px] text-subtle">{p.updated}</span></summary>
-                <div className="mt-3 flex flex-col gap-2 text-[14px] leading-7 text-navy-900">
-                  <div><b>{L("المشاهد الخاصة:")}</b> {p.signature.map((k) => L(name(k))).join("، ")}</div>
-                  <div><b>{L("الفيديوهات الجاهزة:")}</b><ul className="list-disc ps-5">{p.recipes.map((x) => <li key={x.name}>{x.name}: <span className="text-subtle" dir="ltr">{x.flow}</span></li>)}</ul></div>
-                  <div><b>{L("الانتقالات:")}</b> <span dir="ltr">{p.transitions.join(", ")}</span> · <b>{L("الألوان:")}</b> <span dir="ltr">{p.grades.join(", ")}</span> · <b>{L("الخلفيات:")}</b> <span dir="ltr">{p.boards.join(", ")}</span> · <b>{L("الرسم:")}</b> <span dir="ltr">{p.illus.join(", ")}</span></div>
-                  <div><b>{L("النبرة:")}</b> {p.tone}</div>
-                </div>
-              </details>
-            );
-          })}
-        </section>
-      )}
     </div>
   );
 }

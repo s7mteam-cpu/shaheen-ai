@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/server/auth";
 import { DIALECT_NAME, pickVoice, typeToGA, type VoiceItem } from "@/lib/voiceMatch";
 import { INDUSTRIES } from "@/design/industries";
 import { cleanEngine } from "@/lib/server/freeEngine";
+import { kindOf, kindTag } from "@/lib/videoKinds";
 import { applyEdits, applyLogo, extractTexts } from "@/lib/htmlKit";
 
 async function guard() {
@@ -31,7 +32,7 @@ const looksReady = (code: string) => /export\s+(const|function)\s+Free\b/.test(c
 export async function createTemplate(form: FormData) {
   const me = await guard();
   const name = clean(form.get("name"), 60);
-  const tags = fieldIds(form.get("tags"));
+  const tags = [...fieldIds(form.get("tags")), ...kindTag(form.get("kind"))];
   let code = String(form.get("code") ?? "");
   const file = form.get("file");
   if (!code.trim() && file instanceof File && file.size > 0 && file.size < 400_000) code = await file.text();
@@ -92,8 +93,22 @@ export async function setTags(form: FormData) {
   await guard();
   const id = String(form.get("id") ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(id)) return;
-  const tags = fieldIds(form.get("tags"));
-  await createAdminClient().from("free_templates").update({ tags, updated_at: new Date().toISOString() }).eq("id", id);
+  const admin = createAdminClient();
+  const { data: cur } = await admin.from("free_templates").select("tags").eq("id", id).maybeSingle();
+  const tags = [...fieldIds(form.get("tags")), ...kindTag(kindOf(cur?.tags as string[] | null))]; // changing the fields keeps the kind
+  await admin.from("free_templates").update({ tags, updated_at: new Date().toISOString() }).eq("id", id);
+  refresh();
+}
+
+/** يغيّر نوع المرجع: موشن جرافيك / أنيميشن / إعلانات / مونتاج. */
+export async function setKind(form: FormData) {
+  await guard();
+  const id = String(form.get("id") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+  const admin = createAdminClient();
+  const { data: cur } = await admin.from("free_templates").select("tags").eq("id", id).maybeSingle();
+  const tags = [...((cur?.tags as string[] | null) ?? []).filter((t) => !t.startsWith("kind:")), ...kindTag(form.get("kind"))];
+  await admin.from("free_templates").update({ tags, updated_at: new Date().toISOString() }).eq("id", id);
   refresh();
 }
 
