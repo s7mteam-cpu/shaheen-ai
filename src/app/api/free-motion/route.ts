@@ -158,9 +158,18 @@ export async function POST(req: Request) {
   if (animTool && (!useGem || !ANIM_IDS.includes(String(b.anim)))) return NextResponse.json({ error: useGem ? "اختر ستايل الأنيميشن." : "فيديو الأنيميشن غير مفعّل حالياً." }, { status: 400 });
   const { data: animRow } = animTool ? await admin.from("tools").select("credit_cost,is_enabled").eq("id", "anim-video").maybeSingle() : { data: null };
   if (animTool && !animRow?.is_enabled) return NextResponse.json({ error: await toolOffMessage("anim-video") }, { status: 400 });
+  // the customer's own pictures: only paths inside his own folder, a short label each (checked like the idea)
+  const photos: { path: string; bucket: string; label: string }[] = [];
+  if (!from && useGem && Array.isArray(b.photos)) for (const x of b.photos.slice(0, 6)) {
+    const o = (x ?? {}) as Record<string, unknown>;
+    const pth = typeof o.path === "string" ? o.path : "";
+    if (!pth.startsWith(`${user.id}/`) || pth.includes("..") || pth.length > 300) continue;
+    photos.push({ path: pth, bucket: o.bucket === "results" ? "results" : "uploads", label: String(o.label ?? "").replace(/\s+/g, " ").trim().slice(0, 60) });
+  }
+  if (photos.length) { const bl = await guardContent(user.id, photos.map((p) => p.label).join(" "), "free-motion"); if (bl) return bl; }
   const myStyle = !from && useGem && b.useStyle !== false ? await loadStyle(user.id) : null; // «أسلوبي» (the innovative engine only)
   const cost = from ? tool.edit_cost ?? 8 : Math.max(1, Math.round(seconds / 15)) * (site ? siteTool!.credit_cost : animTool ? animRow!.credit_cost : tool.credit_cost);
-  const input = { ...(myStyle ? { style: myStyle } : {}), ...(animTool ? { anim: String(b.anim) } : {}), kind: "free", mode: from ? "similar" : "new", voiceover: !!voice, voice, dialect, dialectLabel: DIALECT_NAME[dialect], music: b.music !== false, idea: site ? siteIdea : idea, aspect, seconds, brand: { name: site ? (site.siteName || site.title).slice(0, 60) : String(b.brand ?? "").slice(0, 60) }, ...(site ? { site: { host: site.host, shots: { mobile: site.mobile.path, desktop: site.desktop.path, ...(siteLogo.startsWith(`${user.id}/`) && !siteLogo.includes("..") ? { logo: siteLogo } : {}) } } } : {}), colors: cleanColors(b.colors), ...(b.useIdentity === false && !from ? { autoStyle: true } : {}), font: FONTS.includes(String(b.font)) ? String(b.font) : "Cairo", contact: cleanContact(b.contact), ...(useGem ? { engine: "gemini", model: eng!.model, plan: eng!.plan } : {}), ...(free ? { free } : {}), ...(typeof b.logoPath === "string" && b.logoPath.startsWith(`${user.id}/`) && !b.logoPath.includes("..") ? { logoPath: b.logoPath } : {}) };
+  const input = { ...(myStyle ? { style: myStyle } : {}), ...(photos.length ? { photos } : {}), ...(animTool ? { anim: String(b.anim) } : {}), kind: "free", mode: from ? "similar" : "new", voiceover: !!voice, voice, dialect, dialectLabel: DIALECT_NAME[dialect], music: b.music !== false, idea: site ? siteIdea : idea, aspect, seconds, brand: { name: site ? (site.siteName || site.title).slice(0, 60) : String(b.brand ?? "").slice(0, 60) }, ...(site ? { site: { host: site.host, shots: { mobile: site.mobile.path, desktop: site.desktop.path, ...(siteLogo.startsWith(`${user.id}/`) && !siteLogo.includes("..") ? { logo: siteLogo } : {}) } } } : {}), colors: cleanColors(b.colors), ...(b.useIdentity === false && !from ? { autoStyle: true } : {}), font: FONTS.includes(String(b.font)) ? String(b.font) : "Cairo", contact: cleanContact(b.contact), ...(useGem ? { engine: "gemini", model: eng!.model, plan: eng!.plan } : {}), ...(free ? { free } : {}), ...(typeof b.logoPath === "string" && b.logoPath.startsWith(`${user.id}/`) && !b.logoPath.includes("..") ? { logoPath: b.logoPath } : {}) };
   if (!from) Object.assign(input, { team_brief: await teamBriefFor(site ? "site-free" : animTool ? "anim-video" : "free-motion", user.id, idea) }); // «فريق التوجيه»
   const { data: job, error } = await admin.from("jobs").insert({ user_id: user.id, tool_id: "free-motion", title: idea.slice(0, 60), status: "queued", progress: 0, input }).select("id").single();
   if (error || !job) return NextResponse.json({ error: "تعذّر بدء التصميم." }, { status: 500 });
@@ -189,9 +198,9 @@ export async function GET(req: Request) {
     const dl = (await admin.storage.from("results").createSignedUrl(vp, 60 * 60 * 3, { download: `shaheen-${id.slice(0, 6)}.mp4` })).data?.signedUrl ?? "";
     const gm = ((inp as { gem?: { mix?: Record<string, unknown> & { own?: { path?: string } | null }; musicPath?: string | null; scenes?: { text?: string }[] | null; htmlPath?: string; voicePath?: string | null; logo?: { path?: string; box?: unknown } | null; musicOff?: boolean } }).gem ?? {});
     const okp = (x?: string | null) => (x && x.startsWith(`${user.id}/`) && !x.includes("..") ? x : "");
-    const gs = (gm as { shots?: { mobile?: string; desktop?: string; logo?: string } }).shots ?? {};
+    const gs = (gm as { shots?: Record<string, string> }).shots ?? {};
     const shotUrls: Record<string, string> = {};
-    for (const k of ["mobile", "desktop", "logo"] as const) { const sp = okp(gs[k]); if (sp) { const u = (await admin.storage.from("results").createSignedUrl(sp, 60 * 60 * 3)).data?.signedUrl; if (u) shotUrls[k] = u; } }
+    for (const k of ["mobile", "desktop", "logo", "p1", "p2", "p3", "p4", "p5", "p6"] as const) { const sp = okp(gs[k]); if (sp) { const u = (await admin.storage.from("results").createSignedUrl(sp, 60 * 60 * 3)).data?.signedUrl; if (u) shotUrls[k] = u; } }
     const htmlUrl = okp(gm.htmlPath) ? (await admin.storage.from("results").createSignedUrl(gm.htmlPath!, 60 * 60 * 3)).data?.signedUrl ?? "" : "";
     const lp = okp(gm.logo?.path);
     const logoUrl = lp ? (await admin.storage.from("uploads").createSignedUrl(lp, 60 * 60 * 3)).data?.signedUrl ?? "" : "";

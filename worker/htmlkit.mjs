@@ -112,7 +112,7 @@ export const looksHtml = (s) => /<(!doctype html|html|body|div|svg|style|script)
  *  the pictures are put in only when the page is shown or drawn, so the saved page stays small and never carries a link. */
 export function injectShots(html, shots) {
   if (!shots || !Object.values(shots).some(Boolean)) return html;
-  return String(html).replace(/<img\b[^>]*\bdata-shot\s*=\s*["']?(mobile|desktop|logo|photo|bg[1-8])["']?[^>]*>/gi, (tag, k) => {
+  return String(html).replace(/<img\b[^>]*\bdata-shot\s*=\s*["']?(mobile|desktop|logo|photo|bg[1-8]|p[1-6])["']?[^>]*>/gi, (tag, k) => {
     const src = shots[String(k).toLowerCase()];
     if (typeof src !== "string" || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(src)) return tag;
     return tag.replace(/\ssrc\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "").replace(/<img\b/i, `<img src="${src}"`);

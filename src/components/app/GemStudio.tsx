@@ -32,7 +32,7 @@ import { FontPicker } from "./FontPicker";
 
 type SavedMix = { voiceVol?: number; musicVol?: number; trim?: Trim; own?: (Music & { url: string }) | null };
 export type GemData = {
-  status: "gemini"; title: string; aspect: string; seconds: number; videoUrl: string; downloadUrl: string; htmlUrl: string; shotUrls?: { mobile?: string; desktop?: string; logo?: string }; voiceUrl: string; musicUrl: string;
+  status: "gemini"; title: string; aspect: string; seconds: number; videoUrl: string; downloadUrl: string; htmlUrl: string; shotUrls?: Record<string, string>; voiceUrl: string; musicUrl: string;
   hasVoice: boolean; scenes: string[] | null; dialect: string; musicOff: boolean; editCost: number; mix: SavedMix | null; logo: { path: string; url: string; box: LogoBox } | null;
 };
 const SIZES: Record<string, [number, number]> = { "9:16": [1080, 1920], "16:9": [1920, 1080], "1:1": [1080, 1080], "4:5": [1080, 1350] };
@@ -145,13 +145,14 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
     return () => { dead = true; };
   }, []);
   // «فيديو مبتكر من موقعك»: the website pictures are put into the preview only (the saved page keeps empty marks)
-  const [shotData, setShotData] = useState<{ mobile?: string; desktop?: string; logo?: string } | null>(null);
+  const [shotData, setShotData] = useState<Record<string, string> | null>(null);
   const shotRef = useRef(data.shotUrls);
   useEffect(() => {
-    const u = shotRef.current; if (!u || (!u.mobile && !u.desktop)) return;
+    const u = shotRef.current; if (!u || !Object.keys(u).length) return;
     let dead = false;
     const one = (url?: string) => (url ? fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject())).then((bl) => new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = rej; fr.readAsDataURL(bl); })).catch(() => "") : Promise.resolve(""));
-    Promise.all([one(u.mobile), one(u.desktop), one(u.logo)]).then(([m, d, l]) => { if (!dead && (m || d)) setShotData({ ...(m ? { mobile: m } : {}), ...(d ? { desktop: d } : {}), ...(l ? { logo: l } : {}) }); });
+    const ks = Object.keys(u);
+    Promise.all(ks.map((k) => one(u[k]))).then((vals) => { const o: Record<string, string> = {}; ks.forEach((k, i) => { if (vals[i]) o[k] = vals[i]; }); if (!dead && Object.keys(o).length) setShotData(o); });
     return () => { dead = true; };
   }, []);
   const fields = useMemo(() => (raw ? extractTexts(raw) : []), [raw]);

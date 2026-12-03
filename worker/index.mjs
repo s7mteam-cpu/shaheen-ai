@@ -1071,17 +1071,49 @@ async function siteShots(job, site, base, workDir) {
   } catch (e) { console.error("site logo skipped", e?.message ?? e); }
   return out.mobile || out.desktop ? { data: out, paths } : null;
 }
+/** the customer's own pictures (his product, dish, place, himself) added in «تصميم مبتكر»: only paths inside his own folder, cut to a light JPEG, kept beside the video for later edits. Returns data: links keyed p1..p6. */
+async function custPhotos(job, photos, base, workDir) {
+  const own = (p) => typeof p === "string" && p.startsWith(`${job.user_id}/`) && !p.includes("..");
+  const out = {}, paths = {}, labels = [];
+  for (const [i, ph] of (Array.isArray(photos) ? photos : []).slice(0, 6).entries()) {
+    const k = `p${i + 1}`;
+    try {
+      if (!own(ph?.path)) continue;
+      const d = await db.storage.from(ph.bucket === "results" ? "results" : "uploads").download(ph.path); if (d.error) continue;
+      const inF = join(workDir, `cp-${job.id}-${k}.in`), outF = join(workDir, `cp-${job.id}-${k}.jpg`);
+      await writeFile(inF, Buffer.from(await d.data.arrayBuffer()));
+      await ff(["-i", inF, "-vf", "scale='min(1280,iw)':'min(1280,ih)':force_original_aspect_ratio=decrease", "-frames:v", "1", "-q:v", "4", outF]);
+      const buf = await readFile(outF); await rm(inF, { force: true }); await rm(outF, { force: true });
+      if (buf.length < 1500 || buf.length > 1_400_000) continue;
+      const dest = `${base}.shot-${k}.jpg`;
+      if ((await db.storage.from("results").upload(dest, buf, { contentType: "image/jpeg", upsert: true })).error) continue;
+      out[k] = `data:image/jpeg;base64,${buf.toString("base64")}`; paths[k] = dest;
+      labels.push([k, String(ph.label ?? "").replace(/\s+/g, " ").trim().slice(0, 60)]);
+    } catch (e) { console.error("customer photo skipped", k, e?.message ?? e); }
+  }
+  return labels.length ? { data: out, paths, labels } : null;
+}
+/** what the model is told about the customer's own pictures */
+function photoNote(labels, aspect) {
+  const tall = aspect !== "16:9";
+  const list = labels.map(([k, l]) => `- ${k}: ${l || "صورة من العميل بدون وصف"}`).join("\n");
+  return `
+
+صور العميل الحقيقية (استثناء من القاعدتين 2 و 11 لهذا الفيديو فقط؛ استخدمها، هذي صور منتجه أو مكانه أو شخصه):
+${list}
+لعرض صورة اكتب بالضبط <img data-shot="p1" alt=""> (ورقم صورتها) بدون src وبدون أي رابط، والمنصة تضع الصورة مكانها. ضعها بأسلوب سينمائي: داخل بطاقة أو إطار بزوايا مدوّرة وظل ناعم، أو ملء شاشة كامل خلف النص، مع object-fit:cover وحركة مستمرة (تكبير بطيء، انسياب، دخول من الحافة، تدرّج ضوء)، وعنصر يظهر فوقها أو حولها (سعر، شارة، عنوان) بحركة متأخرة. استخدم كل صورة مرة واحدة على الأقل في المشهد الذي يطابق وصفها، والصورة هي بطلة مشهدها ${tall ? "وتأخذ من 45% إلى 70% من ارتفاع الشاشة" : "وتأخذ من 55% إلى 80% من ارتفاع الشاشة"}. ممنوع تشويه نسبتها (استخدم object-fit فقط)، وممنوع تضيف على الصورة أي نص أو سعر أو ميزة غير مكتوبة في وصف العميل. اختر ألوان التصميم بحيث تنسجم مع ألوان الصور.`;
+}
 /** the saved pictures of an earlier «فيديو مبتكر من موقعك» (for an edit of that video) */
 async function savedShots(userId, paths) {
   const own = (p) => typeof p === "string" && p.startsWith(`${userId}/`) && !p.includes("..");
   const out = {};
-  for (const k of ["mobile", "desktop", "logo"]) {
+  for (const k of ["mobile", "desktop", "logo", "p1", "p2", "p3", "p4", "p5", "p6"]) {
     if (!own(paths?.[k])) continue;
     const d = await db.storage.from("results").download(paths[k]); if (d.error) continue;
     const buf = Buffer.from(await d.data.arrayBuffer());
     if (buf.length <= 1_500_000) out[k] = `data:image/${k === "logo" ? "png" : "jpeg"};base64,${buf.toString("base64")}`;
   }
-  return out.mobile || out.desktop ? out : null;
+  return Object.keys(out).length ? out : null;
 }
 async function gemFlowJob(job) {
   const inp = job.input ?? {};
@@ -1093,7 +1125,8 @@ async function gemFlowJob(job) {
   const base = cust ? `${job.user_id}/gem-${job.id}` : `templates/gem/${job.id}`;
   const contactsTxt = (Array.isArray(inp.contact) ? inp.contact : []).map((c) => `${String(c.icon ?? "")}: ${String(c.handle ?? "")}`).join(" | ");
   const identity = cust && inp.autoStyle !== true && inp.colors ? { bg: inp.colors.bg, accent: inp.colors.accent, text: inp.colors.text, font: inp.font || "Cairo" } : null;
-  const ideaFull = contactsTxt ? `${idea}\nحسابات التواصل (تظهر كما هي): ${contactsTxt}` : idea;
+  const photoTxt = cust && Array.isArray(inp.photos) && inp.photos.length ? "\nصور حقيقية جاهزة من العميل (ستظهر داخل الفيديو، خصّص لكل صورة مشهدها حسب وصفها ولا تخترع تفاصيل عنها):\n" + inp.photos.slice(0, 6).map((x, i) => `${i + 1}) ${String(x?.label ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || "بدون وصف"}`).join("\n") : "";
+  const ideaFull = (contactsTxt ? `${idea}\nحسابات التواصل (تظهر كما هي): ${contactsTxt}` : idea) + photoTxt;
   const voiceIn = inp.voice && typeof inp.voice.id === "string" ? inp.voice : null;
   let vo = null, musicBuf = null, sentsOrig = [];
   const workDir = join(here, ".free"); await mkdir(workDir, { recursive: true });
@@ -1116,7 +1149,9 @@ async function gemFlowJob(job) {
       if (inp.music !== false) { try { musicBuf = await makeMusic(String(inp.musicPrompt || "Warm modern upbeat background music, steady light rhythm, polished, suitable for a Gulf promo video"), seconds + 3); lap("music"); } catch (e) { meta.musicError = String(e?.message ?? e).slice(0, 120); } }
     }
     // «فيديو مبتكر من موقعك»: the real pictures of the customer's website (optional: the video is still made if they cannot be read)
-    const shots = cust && inp.site?.shots ? await siteShots(job, inp.site, base, workDir).catch(() => null) : null;
+    const siteRes = cust && inp.site?.shots ? await siteShots(job, inp.site, base, workDir).catch(() => null) : null;
+    const photoRes = cust && Array.isArray(inp.photos) && inp.photos.length ? await custPhotos(job, inp.photos, base, workDir).catch(() => null) : null;
+    const shots = siteRes || photoRes ? { data: { ...(siteRes?.data ?? {}), ...(photoRes?.data ?? {}) }, paths: { ...(siteRes?.paths ?? {}), ...(photoRes?.paths ?? {}) } } : null;
     const view = (h) => (shots ? injectShots(h, shots.data) : h);
     if (shots) meta.shots = Object.keys(shots.paths);
     const styleIn = cust ? await styleInputs(job, inp.style, workDir, { maxImages: 3, frames: 3 }).catch(() => null) : null; // «أسلوبي»: taste, reference pictures, frames of the reference video
@@ -1125,7 +1160,7 @@ async function gemFlowJob(job) {
     let retry = "", page = "";
     for (let attempt = 1; attempt <= 2; attempt++) {
       await stage(`يبني التصميم (Gemini) · محاولة ${attempt}…`, 25 + attempt * 10);
-      const g = await geminiHtml({ plan, idea: ideaFull, retry, model: inp.model, images: styleIn?.images ?? [], ...(shots || skillTxt || styleIn || animTxt ? { user: geminiPrompt(plan, ideaFull, retry) + (shots ? shotNote(inp.aspect, !!shots.data.logo) : "") + animTxt + styleNote(styleIn) + skillNote(skillTxt) } : {}) });
+      const g = await geminiHtml({ plan, idea: ideaFull, retry, model: inp.model, images: styleIn?.images ?? [], ...(shots || skillTxt || styleIn || animTxt ? { user: geminiPrompt(plan, ideaFull, retry) + (siteRes ? shotNote(inp.aspect, !!shots.data.logo) : "") + (photoRes ? photoNote(photoRes.labels, inp.aspect) : "") + animTxt + styleNote(styleIn) + skillNote(skillTxt) } : {}) });
       // SECURITY: the raw answer is checked BEFORE anything reads or opens it; a page with forbidden code is never prepared, opened or recorded
       const unsafe0 = unsafeHtml(g.html);
       if (unsafe0.length) {
@@ -1766,7 +1801,18 @@ const REF_FALLBACK = { education: "coach", teacher: "coach", driving: "coach" };
 /** a field the customer picked by name from the list is saved as «custom:<name>»: this map (made from src/design/moreFields.ts) gives the main field it belongs to, so it finds that field's reference folder */
 let FIELD_PARENTS = {};
 try { FIELD_PARENTS = JSON.parse(readFileSync(join(here, "fieldparents.json"), "utf8")); } catch { /* no map: only the keyword rule below applies */ }
-async function fieldRefs(userId, n = 3) {
+/** every .jpg under a folder (sub-folders included, e.g. refs/education/post/school/001.jpg) */
+function listJpgs(dir) {
+  const out = [];
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, e.name);
+    if (e.isDirectory()) out.push(...listJpgs(full));
+    else if (e.name.toLowerCase().endsWith(".jpg")) out.push(full);
+  }
+  return out;
+}
+/** kind = post | carousel | story. A field folder may keep its pictures in sub-folders by kind (refs/<field>/post, /carousel, /story, each may hold sub-folders by branch); a folder with plain pictures only (the first 100 of education) counts as «post». A kind with no pictures of its own borrows the post ones. */
+async function fieldRefs(userId, kind = "post", n = 3) {
   try {
     const { data } = await db.from("brand_kits").select("industry").eq("user_id", userId).maybeSingle();
     let f = String(data?.industry ?? "");
@@ -1776,9 +1822,14 @@ async function fieldRefs(userId, n = 3) {
     const dir = (x) => join(here, "refs", x);
     const d = /^[a-z]+$/.test(f) && existsSync(dir(f)) ? f : REF_FALLBACK[f];
     if (!d || !existsSync(dir(d))) { console.log(`[refs] field="${f}" has no reference folder: none used`); return []; }
-    const names = readdirSync(dir(d)).filter((x) => x.endsWith(".jpg")).sort(() => Math.random() - 0.5).slice(0, n);
-    console.log(`[refs] field="${f}" folder=${d} used=${names.join(",")}`);
-    return names.map((x) => readFileSync(join(dir(d), x)).toString("base64"));
+    const pool = (k) => { const sub = join(dir(d), k); return existsSync(sub) ? listJpgs(sub) : []; };
+    const flat = readdirSync(dir(d)).filter((x) => x.toLowerCase().endsWith(".jpg")).map((x) => join(dir(d), x));
+    let files = kind === "post" ? [...pool("post"), ...flat] : pool(kind), used = kind;
+    if (!files.length) { files = [...pool("post"), ...flat]; used = "post"; }
+    if (!files.length) { console.log(`[refs] field="${f}" folder=${d} is empty: none used`); return []; }
+    const pick = files.sort(() => Math.random() - 0.5).slice(0, n);
+    console.log(`[refs] field="${f}" folder=${d} kind=${kind}(from ${used}) pool=${files.length} used=${pick.map((x) => x.slice(dir(d).length + 1)).join(",")}`);
+    return pick.map((x) => readFileSync(x).toString("base64"));
   } catch (e) { console.error("field refs skipped", e?.message ?? e); return []; }
 }
 async function postJob(job) {
@@ -1820,7 +1871,7 @@ async function postJob(job) {
       if (!lg.error) { const buf = Buffer.from(await lg.data.arrayBuffer()); if (buf.length <= 3_000_000) { const png = buf[0] === 0x89, jpg = buf[0] === 0xff && buf[1] === 0xd8, webp = buf.slice(8, 12).toString() === "WEBP"; if (png || jpg || webp) logo = { src: `data:image/${png ? "png" : jpg ? "jpeg" : "webp"};base64,${buf.toString("base64")}`, ...logoBox }; } }
     }
     const styleIn = !edit && !restyle ? await styleInputs(job, inp.style, workDir, { maxImages: 3, frames: 1 }).catch(() => null) : null; // «أسلوبي»
-    const refs = !edit && !restyle && !POST_PDF.includes(job.tool_id) ? await fieldRefs(job.user_id) : [];
+    const refs = !edit && !restyle && !POST_PDF.includes(job.tool_id) ? await fieldRefs(job.user_id, job.tool_id === "free-carousel" ? "carousel" : aspect === "9:16" ? "story" : "post") : [];
     // the design's picture (AI-drawn or uploaded by the customer; always one of his own files): made light once, kept beside the design
     let photo = null, photoPath = null;
     try {

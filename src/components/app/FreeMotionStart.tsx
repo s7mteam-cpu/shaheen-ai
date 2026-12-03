@@ -13,6 +13,7 @@ import { VoicePick } from "@/components/app/VoicePick";
 import { voicesFor, type VoiceItem } from "@/lib/voiceMatch";
 import { GemStudio, type GemData } from "@/components/app/GemStudio";
 import { FONT_LIBRARY } from "@/lib/fonts";
+import { PhotoPicker, type Photo } from "@/components/app/PhotoPicker";
 
 type Contact = { icon: BrandId; handle: string };
 type Colors = { bg: string; accent: string; text: string };
@@ -51,6 +52,7 @@ export function FreeMotionStart({ costPer15, editCost, balance, kitLogo, kit, vo
   const [vtype, setVtype] = useState("auto");
   const [voiceId, setVoiceId] = useState("");
   const [withMusic] = useState(false); // v302: no AI background music (customers add their own sound in the studio)
+  const [photos, setPhotos] = useState<Photo[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [state, setState] = useState<State | null>(null);
@@ -105,7 +107,7 @@ export function FreeMotionStart({ costPer15, editCost, balance, kitLogo, kit, vo
       return;
     }
     setBusy(true);
-    const r = await fetch("/api/free-motion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea, aspect, seconds: secs ?? seconds, brand, colors, useIdentity, useStyle, ...(animTool ? { animTool: true, anim } : {}), font, contact, voiceover, dialect, vtype, voice: voiceId || undefined, music: withMusic }) });
+    const r = await fetch("/api/free-motion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea, aspect, seconds: secs ?? seconds, photos: photos.map((p) => ({ path: p.path, bucket: p.bucket, label: p.label })), brand, colors, useIdentity, useStyle, ...(animTool ? { animTool: true, anim } : {}), font, contact, voiceover, dialect, vtype, voice: voiceId || undefined, music: withMusic }) });
     const d = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) { setError(d.error ?? L("تعذّر البدء.")); return; }
@@ -166,6 +168,7 @@ export function FreeMotionStart({ costPer15, editCost, balance, kitLogo, kit, vo
         </div>
       </div>
       </>)}
+      <PhotoPicker photos={photos} onChange={setPhotos} max={6} title="صور من عندك (منتجاتك، مكانك، نفسك)" hint="ارفع صورك واكتب لكل صورة اسمها، وشاهين يحطها بالمشهد المناسب داخل الفيديو." />
       <div className="flex flex-col gap-2"><span className="font-semibold">{L("المقاس")}</span><div className="flex flex-wrap gap-2">{sizes.map(([v, l]) => <button key={v} type="button" aria-pressed={aspect === v} onClick={() => setAspect(v)} className="chip">{L(l)}</button>)}</div></div>
       <div className="flex flex-col gap-2"><span className="font-semibold">{L("المدة")}</span><div className="flex flex-wrap gap-2">{([[15, "15 ثانية"], [30, "30 ثانية"], [60, "دقيقة"], [120, "دقيقتين"]] as const).map(([s, l]) => <button key={s} type="button" aria-pressed={!auto && seconds === s} onClick={() => { setAuto(false); setPlan(null); setSeconds(s); }} className="chip">{L(l)}</button>)}<button type="button" aria-pressed={auto} onClick={() => { setAuto(true); setPlan(null); }} className="chip">✨ {L("تلقائي حسب فكرتي")}</button></div>{auto && <span className="text-[12px] text-subtle">{L("شاهين يقدّر المدة من فكرتك (حتى دقيقتين) ويعرض لك السعر قبل ما يخصم أي ريش.")}</span>}</div>
       <div className="flex flex-col gap-3 rounded-xl border p-4">
