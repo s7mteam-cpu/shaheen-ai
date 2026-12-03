@@ -9,7 +9,7 @@ import { MORE_FIELDS } from "@/design/moreFields";
 import { DESIGN_PACKS, DESIGN_TARGET, designReport } from "@/design/packs";
 import { PACKS, packReport } from "@/remotion/packs";
 import { GRAPHIC_KINDS } from "@/remotion/montage";
-import { REF_COUNTS, REF_UPDATED, refTotal } from "@/design/refCounts";
+import { REF_COUNTS, REF_UPDATED, refPending, refTotal } from "@/design/refCounts";
 
 export const dynamic = "force-dynamic";
 
@@ -82,6 +82,7 @@ export default async function Packs({ searchParams }: { searchParams: Promise<{ 
   const layoutsOf = (list: Row[]) => list.reduce((a, r) => a + (typeof r.cells[2] === "number" ? (r.cells[2] as number) : 0), 0);
   const href = (tl: string, gr?: string) => `/admin/packs?tool=${tl}${gr ? `&g=${encodeURIComponent(gr)}` : ""}`;
   const subsOf = (id: string) => MORE_FIELDS.filter((m) => m.parent === id).map((m) => m.label);
+  const pendingAll = rows.reduce((a, r) => a + refPending(r.id), 0);
   const chipCls = (on: boolean) => `chip ${on ? "!border-navy-800 !bg-navy-800 !text-white" : ""}`;
   const refKinds = Object.entries(REF_COUNTS).map(([id, k]) => `${INDUSTRIES.find((i) => i.id === id)?.label ?? id}: ${Object.values(k).reduce((a, b) => a + (b ?? 0), 0)}`).join(" · ");
 
@@ -100,8 +101,8 @@ export default async function Packs({ searchParams }: { searchParams: Promise<{ 
         <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <div className="card p-4"><div className="text-[13px] text-subtle">{L("تصاميم جاهزة مبنية بالكود")}</div><div className="mt-1 text-[26px] font-bold text-navy-900">{RECIPE_IDS.length}</div><div className="text-[12px] text-subtle">{L("أشكال لكل المجالات، والألوان والخط من الستايل")}</div></div>
           <div className="card p-4"><div className="text-[13px] text-subtle">{L("أنواع التخطيطات")}</div><div className="mt-1 text-[26px] font-bold text-navy-900">{LAYOUT_IDS.length}</div><div className="text-[12px] text-subtle">{L("كل مجال ياخذ 5 منها، المجموع الموزّع: ")}{layoutsOf(rows)}</div></div>
-          <div className="card p-4"><div className="text-[13px] text-subtle">{L("مجالات مكتملة")}</div><div className="mt-1 text-[26px] font-bold text-emerald-700">{done} / {rows.length}</div></div>
-          <div className="card p-4"><div className="text-[13px] text-subtle">{L("صور مرجعية")}</div><div className="mt-1 text-[26px] font-bold text-navy-900">{refsOf(rows)}</div><div className="text-[12px] text-subtle">{refKinds}</div></div>
+          <div className="card p-4"><div className="text-[13px] text-subtle">{L("مجالات حزمتها كاملة")}</div><div className="mt-1 text-[26px] font-bold text-emerald-700">{done} / {rows.length}</div><div className="text-[12px] text-subtle">{L("حزمة التصميم بالكود (ألوان وتخطيطات وزخارف...) وليست صور القوالب")}</div></div>
+          <div className="card p-4"><div className="text-[13px] text-subtle">{L("صور مرجعية")}</div><div className="mt-1 text-[26px] font-bold text-navy-900">{refsOf(rows)}</div><div className="text-[12px] text-subtle">{L("مرفوعة على الإنتاج")} · {refKinds}{pendingAll > 0 && <> · <b className="text-amber-700">{pendingAll} {L("جاهزة بانتظار الرفع")}</b></>}</div></div>
           <div className="card p-4"><div className="text-[13px] text-subtle">{L("أقسام")}</div><div className="mt-1 text-[26px] font-bold text-navy-900">{groups.length}</div></div>
         </div>
       )}
@@ -114,8 +115,8 @@ export default async function Packs({ searchParams }: { searchParams: Promise<{ 
             return (
               <Link key={gr} href={href(isAll ? "post" : tool.id, gr)} className="card flex flex-col gap-1.5 p-4 hover:border-navy-800">
                 <div className="text-[16px] font-bold text-navy-900">{L(gr)}</div>
-                <div className="text-[13px] text-subtle">{list.length} {L("رئيسي")} + {list.reduce((a, r) => a + subsOf(r.id).length, 0)} {L("فرعي")} · <span className={ok === list.length ? "font-bold text-emerald-700" : "font-bold text-amber-700"}>{ok}/{list.length} {L("مكتمل")}</span></div>
-                {design && <div className="text-[13px] text-subtle">{L("تخطيطات")}: <b className="font-latin text-navy-900">{layoutsOf(list)}</b> · {L("صور مرجعية")}: <b className="font-latin text-navy-900">{refsOf(list)}</b></div>}
+                <div className="text-[13px] text-subtle">{list.length} {L("رئيسي")} + {list.reduce((a, r) => a + subsOf(r.id).length, 0)} {L("فرعي")} · <span className={ok === list.length ? "font-bold text-emerald-700" : "font-bold text-amber-700"}>{ok}/{list.length} {L("حزمتها كاملة")}</span></div>
+                {design && <div className="text-[13px] text-subtle">{L("تخطيطات")}: <b className="font-latin text-navy-900">{layoutsOf(list)}</b> · {L("صور مرجعية")}: <b className="font-latin text-navy-900">{refsOf(list)}</b>{list.reduce((a, r) => a + refPending(r.id), 0) > 0 && <span className="text-amber-700"> (+{list.reduce((a, r) => a + refPending(r.id), 0)} {L("بانتظار الرفع")})</span>}</div>}
               </Link>
             );
           })}
@@ -127,7 +128,7 @@ export default async function Packs({ searchParams }: { searchParams: Promise<{ 
           <div className="flex flex-wrap items-center gap-3">
             <Link href={href(tool.id)} className="chip">← {L("الأقسام")}</Link>
             <h2 className="text-[20px] font-bold text-navy-900">{L(g)}</h2>
-            <span className="text-[13px] text-subtle">{shown.length} {L("مجال")} · {shown.filter((r) => !r.gaps.length).length} {L("مكتمل")}</span>
+            <span className="text-[13px] text-subtle">{shown.length} {L("مجال")} · {shown.filter((r) => !r.gaps.length).length} {L("حزمتها كاملة")}</span>
           </div>
           <div className="overflow-x-auto rounded-2xl border border-line bg-white">
             <table className="w-full min-w-[760px] text-[14px]">
@@ -137,10 +138,10 @@ export default async function Packs({ searchParams }: { searchParams: Promise<{ 
                   <tr key={r.id} className="border-t border-line">
                     <td className="p-3 font-semibold text-navy-900">{L(r.label)}{subsOf(r.id).length > 0 && <details className="mt-1 text-[12px] font-normal text-subtle"><summary className="cursor-pointer">{subsOf(r.id).length} {L("مجال فرعي ياخذ من هالمجال")}</summary><div className="mt-1 leading-6">{subsOf(r.id).map((x) => L(x)).join("، ")}</div></details>}</td>
                     {r.cells.map((c, i) => <td key={i} className={`p-3 text-center ${typeof c === "number" ? "font-latin" : "text-[13px]"}`}>{typeof c === "string" && c !== "—" && !c.startsWith("v") ? L(c) : c}</td>)}
-                    {design && <td className="p-3 text-center font-latin">{refTotal(r.id) || "—"}</td>}
+                    {design && <td className="p-3 text-center font-latin">{refTotal(r.id) || "—"}{refPending(r.id) > 0 && <div className="text-[11px] font-semibold text-amber-700">+{refPending(r.id)} {L("بانتظار الرفع")}</div>}</td>}
                     <td className="p-3">{r.gaps.length
                       ? <span className="inline-flex flex-wrap gap-1">{r.gaps.map((x) => <span key={x} className="rounded-full bg-amber-100 px-2 py-0.5 text-[12px] font-semibold text-amber-800">{L(x)}</span>)}</span>
-                      : <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[12px] font-bold text-emerald-800">{L("مكتمل")}</span>}</td>
+                      : <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[12px] font-bold text-emerald-800">{L("حزمة كاملة")}</span>}</td>
                   </tr>
                 ))}
               </tbody>
