@@ -10,6 +10,7 @@ import { AUDIT_AR } from "@/lib/server/audit";
 import { ActivatePlan, CreditsForm, DeleteCustomer, DeleteWork, BlockEmail, Impersonate, RequestAccess, CancelSub, MessageCustomer } from "@/components/admin/CustomerTools";
 import { getL, serverT } from "@/lib/server/lang";
 import { L } from "@/lib/i18n/ui";
+import { fieldLabel } from "@/lib/fieldLabel";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,8 @@ export default async function Customers({ searchParams }: { searchParams: Promis
   if (/^\d{4}-\d{2}-\d{2}$/.test(to)) query = query.lte("created_at", `${to}T23:59:59Z`);
   if (q) { const k = q.replace(/[%,()]/g, ""); query = query.or(`email.ilike.%${k}%,full_name.ilike.%${k}%,phone.ilike.%${k.replace(/\D/g, "") || k}%`); }
   const { data: users } = await query;
+  const { data: kits } = (users ?? []).length ? await admin.from("brand_kits").select("user_id,industry").in("user_id", (users ?? []).map((u) => u.id as string)) : { data: [] as { user_id: string; industry: string | null }[] };
+  const fieldOf = (uid: string) => fieldLabel((kits ?? []).find((k) => k.user_id === uid)?.industry);
   const selected = id ? users?.find((u) => u.id === id) ?? (await admin.from("profiles").select("*").eq("id", id).single()).data : null;
   const { data: ledger } = selected ? await admin.from("credit_ledger").select("amount,reason,created_at,ref").eq("user_id", selected.id).order("created_at", { ascending: false }).limit(20) : { data: null };
   const blockedRes = await admin.from("blocked_emails").select("email,reason,created_at").order("created_at", { ascending: false }).limit(100);
@@ -78,7 +81,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
                 <div className="min-w-0"><div className="font-bold text-navy-900">{u.full_name || "—"}</div><div dir="ltr" className="truncate text-right text-xs text-subtle">{u.email}</div></div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
                   {u.phone && <a href={waLink(u.phone)} target="_blank" rel="noopener" dir="ltr" className="font-latin font-semibold text-emerald-700">{u.phone}</a>}
-                  <span>{L("الباقة")}: {planName(u.plan_id)}</span><span>{L("الرصيد")}: <span className="font-latin">{u.credits}</span></span><span>{status}</span>
+                  <span>{L("المجال")}: {L(fieldOf(u.id))}</span><span>{L("الباقة")}: {planName(u.plan_id)}</span><span>{L("الرصيد")}: <span className="font-latin">{u.credits}</span></span><span>{status}</span>
                 </div>
                 <Link href={`/admin/customers?id=${u.id}${q ? `&q=${q}` : ""}#manage`} className={`btn py-2.5 text-center text-[14px] ${on ? "btn-gold" : "btn-outline"}`}>{on ? L("✓ مفتوح تحت") : L("إدارة العميل")}</Link>
               </li>
@@ -87,13 +90,13 @@ export default async function Customers({ searchParams }: { searchParams: Promis
         </ul>
         <section className="card hidden min-w-0 flex-1 overflow-x-auto p-2 md:block">
           <table className="w-full min-w-[640px] text-sm">
-            <thead><tr className="text-right text-[13px] text-subtle"><th className="p-3 font-semibold">{L("العميل")}</th><th className="p-3 font-semibold">{L("الواتساب")}</th><th className="p-3 font-semibold">{L("الباقة")}</th><th className="p-3 font-semibold">{L("الرصيد")}</th><th className="p-3 font-semibold">{L("الحالة")}</th><th className="p-3"><span className="sr-only">{L("إدارة")}</span></th></tr></thead>
+            <thead><tr className="text-right text-[13px] text-subtle"><th className="p-3 font-semibold">{L("العميل")}</th><th className="p-3 font-semibold">{L("الواتساب")}</th><th className="p-3 font-semibold">{L("المجال")}</th><th className="p-3 font-semibold">{L("الباقة")}</th><th className="p-3 font-semibold">{L("الرصيد")}</th><th className="p-3 font-semibold">{L("الحالة")}</th><th className="p-3"><span className="sr-only">{L("إدارة")}</span></th></tr></thead>
             <tbody>
               {(users ?? []).map((u) => (
                 <tr key={u.id} className="border-t border-[#EDF1F6]">
                   <td className="p-3"><div className="font-semibold">{u.full_name || "—"}</div><div dir="ltr" className="text-right text-xs text-subtle">{u.email}</div></td>
                   <td className="p-3">{u.phone ? <a href={waLink(u.phone)} target="_blank" rel="noopener" dir="ltr" className="font-latin font-semibold text-emerald-700 hover:underline">{u.phone}</a> : <span className="text-subtle">—</span>}</td>
-                  <td className="p-3">{planName(u.plan_id)}</td><td className="p-3 font-latin">{u.credits}</td>
+                  <td className="p-3">{L(fieldOf(u.id))}</td><td className="p-3">{planName(u.plan_id)}</td><td className="p-3 font-latin">{u.credits}</td>
                   <td className="p-3">{blocked.some((b) => b.email === String(u.email ?? "").toLowerCase()) ? <span className="font-semibold text-red-800">{L("محظور")}</span> : u.is_suspended ? <span className="text-red-700">{L("موقوف")}</span> : u.role === "admin" ? <span className="text-navy-700">{L("مدير")}</span> : u.role === "staff" ? <span className="text-navy-700">{L("فريق")}</span> : L("نشط")}</td>
                   <td className="p-3"><Link href={`/admin/customers?id=${u.id}${q ? `&q=${q}` : ""}`} className="font-semibold text-navy-700">{L("إدارة")}</Link></td>
                 </tr>

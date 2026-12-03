@@ -4,8 +4,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getL } from "@/lib/server/lang";
 import { INDUSTRIES } from "@/design/industries";
 import { LAYOUT_IDS } from "@/design/spec";
-import { RECIPE_IDS } from "@/design/recipes";
+import { RECIPES, RECIPE_IDS } from "@/design/recipes";
 import { MORE_FIELDS } from "@/design/moreFields";
+import { mainFieldId } from "@/lib/fieldLabel";
 import { DESIGN_PACKS, DESIGN_TARGET, designReport } from "@/design/packs";
 import { PACKS, packReport } from "@/remotion/packs";
 import { GRAPHIC_KINDS } from "@/remotion/montage";
@@ -78,13 +79,24 @@ export default async function Packs({ searchParams }: { searchParams: Promise<{ 
   const done = rows.filter((r) => !r.gaps.length).length;
   const shown = g ? rows.filter((r) => r.group === g) : [];
   const design = tool.kind === "design";
+  // how many customers work in each main field (from their identity): shows where the library should grow first
+  const clientsBy: Record<string, number> = {};
+  let noField = 0, kitCount = 0;
+  if (design) {
+    const { data: kitRows } = await createAdminClient().from("brand_kits").select("industry").limit(5000);
+    for (const k of (kitRows ?? []) as { industry: string | null }[]) { kitCount++; const id = mainFieldId(k.industry); if (id) clientsBy[id] = (clientsBy[id] ?? 0) + 1; else noField++; }
+  }
+  const topFields = Object.entries(clientsBy).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => ({ label: INDUSTRIES.find((i) => i.id === id)?.label ?? id, n }));
   const refsOf = (list: Row[]) => list.reduce((a, r) => a + refTotal(r.id), 0);
   const layoutsOf = (list: Row[]) => list.reduce((a, r) => a + (typeof r.cells[2] === "number" ? (r.cells[2] as number) : 0), 0);
   const href = (tl: string, gr?: string) => `/admin/packs?tool=${tl}${gr ? `&g=${encodeURIComponent(gr)}` : ""}`;
   const subsOf = (id: string) => MORE_FIELDS.filter((m) => m.parent === id).map((m) => m.label);
   const pendingAll = rows.reduce((a, r) => a + refPending(r.id), 0);
+  const rkey = (id: string) => { const r = RECIPES[id]; return [r.ph, r.al, r.po, r.tt, r.it, r.pn, r.ct, r.dv, r.ts, r.calm].join("|"); };
+  const distinctRecipes = new Set(RECIPE_IDS.map(rkey)).size;
+  const dist = (k: "ph" | "tt" | "it" | "pn" | "ct" | "dv") => new Set(RECIPE_IDS.map((id) => RECIPES[id][k])).size;
+  const refKindTotal = (k: "post" | "carousel" | "story") => Object.values(REF_COUNTS).reduce((a, o) => a + (o[k] ?? 0), 0);
   const chipCls = (on: boolean) => `chip ${on ? "!border-navy-800 !bg-navy-800 !text-white" : ""}`;
-  const refKinds = Object.entries(REF_COUNTS).map(([id, k]) => `${INDUSTRIES.find((i) => i.id === id)?.label ?? id}: ${Object.values(k).reduce((a, b) => a + (b ?? 0), 0)}`).join(" · ");
 
   return (
     <div className="flex max-w-6xl flex-col gap-5">
@@ -98,12 +110,41 @@ export default async function Packs({ searchParams }: { searchParams: Promise<{ 
       </nav>
 
       {isAll && (
-        <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          <div className="card p-4"><div className="text-[13px] text-subtle">{L("تصاميم جاهزة مبنية بالكود")}</div><div className="mt-1 text-[26px] font-bold text-navy-900">{RECIPE_IDS.length}</div><div className="text-[12px] text-subtle">{L("أشكال لكل المجالات، والألوان والخط من الستايل")}</div></div>
-          <div className="card p-4"><div className="text-[13px] text-subtle">{L("أنواع التخطيطات")}</div><div className="mt-1 text-[26px] font-bold text-navy-900">{LAYOUT_IDS.length}</div><div className="text-[12px] text-subtle">{L("كل مجال ياخذ 5 منها، المجموع الموزّع: ")}{layoutsOf(rows)}</div></div>
-          <div className="card p-4"><div className="text-[13px] text-subtle">{L("مجالات حزمتها كاملة")}</div><div className="mt-1 text-[26px] font-bold text-emerald-700">{done} / {rows.length}</div><div className="text-[12px] text-subtle">{L("حزمة التصميم بالكود (ألوان وتخطيطات وزخارف...) وليست صور القوالب")}</div></div>
-          <div className="card p-4"><div className="text-[13px] text-subtle">{L("صور مرجعية")}</div><div className="mt-1 text-[26px] font-bold text-navy-900">{refsOf(rows)}</div><div className="text-[12px] text-subtle">{L("مرفوعة على الإنتاج")} · {refKinds}{pendingAll > 0 && <> · <b className="text-amber-700">{pendingAll} {L("جاهزة بانتظار الرفع")}</b></>}</div></div>
-          <div className="card p-4"><div className="text-[13px] text-subtle">{L("أقسام")}</div><div className="mt-1 text-[26px] font-bold text-navy-900">{groups.length}</div></div>
+        <div className="grid gap-3 lg:grid-cols-3">
+          <div className="card flex flex-col gap-2 p-5">
+            <div className="text-[14px] font-bold text-navy-900">{L("التصاميم الجاهزة (البوست والكاروسيل الجاهز)")}</div>
+            <div className="text-[34px] font-bold leading-none text-navy-900">{RECIPE_IDS.length}</div>
+            <div className="text-[13px] text-subtle">{L("تصميم مبني بالكود")}، {distinctRecipes} {L("منها مختلف بالبنية")}</div>
+            <ul className="mt-1 flex flex-col gap-1 text-[13px] text-navy-900">
+              <li>{L("أنواع التخطيطات")}: <b className="font-latin">{LAYOUT_IDS.length}</b></li>
+              <li>{L("أشكال مكان الصورة")}: <b className="font-latin">{dist("ph")}</b></li>
+              <li>{L("أساليب العنوان")}: <b className="font-latin">{dist("tt")}</b></li>
+              <li>{L("أساليب القائمة")}: <b className="font-latin">{dist("it")}</b></li>
+              <li>{L("أنواع اللوحات")}: <b className="font-latin">{dist("pn")}</b> · {L("أزرار")}: <b className="font-latin">{dist("ct")}</b> · {L("زخارف")}: <b className="font-latin">{dist("dv")}</b></li>
+            </ul>
+          </div>
+          <div className="card flex flex-col gap-2 p-5">
+            <div className="text-[14px] font-bold text-navy-900">{L("الصور المرجعية (للبوست والكاروسيل المبتكر)")}</div>
+            <div className="text-[34px] font-bold leading-none text-navy-900">{refsOf(rows)}</div>
+            <div className="text-[13px] text-subtle">{L("صورة مرفوعة على الإنتاج")}</div>
+            <ul className="mt-1 flex flex-col gap-1 text-[13px] text-navy-900">
+              <li>{L("بوست")}: <b className="font-latin">{refKindTotal("post")}</b> · {L("كاروسيل")}: <b className="font-latin">{refKindTotal("carousel")}</b> · {L("ستوري")}: <b className="font-latin">{refKindTotal("story")}</b></li>
+              <li>{L("مجالات عندها صور")}: <b className="font-latin">{Object.keys(REF_COUNTS).length}</b> {L("من")} <span className="font-latin">{rows.length}</span></li>
+              {pendingAll > 0 && <li className="font-semibold text-amber-700">+{pendingAll} {L("جاهزة بانتظار الرفع")}</li>}
+            </ul>
+          </div>
+          <div className="card flex flex-col gap-2 p-5">
+            <div className="text-[14px] font-bold text-navy-900">{L("المجالات والناقص")}</div>
+            <div className="text-[34px] font-bold leading-none text-navy-900">{rows.length} <span className="text-[16px] font-semibold text-subtle">{L("رئيسي")}</span> + {MORE_FIELDS.length} <span className="text-[16px] font-semibold text-subtle">{L("فرعي")}</span></div>
+            <div className="text-[13px] text-subtle">{groups.length} {L("أقسام")}</div>
+            <ul className="mt-1 flex flex-col gap-1 text-[13px] text-navy-900">
+              <li>{L("بدون صور مرجعية بعد")}: <b className="font-latin">{rows.filter((r) => refTotal(r.id) === 0).length}</b> {L("مجال رئيسي")}</li>
+              <li>{L("بدون حزمة تصميم (للجاهز)")}: <b className="font-latin">{rows.length - done}</b> {L("مجال رئيسي")}</li>
+              <li className="mt-1 border-t border-line pt-1.5"><b>{L("الأكثر طلباً من العملاء")}</b> ({kitCount} {L("عميل")}):</li>
+              {topFields.length ? topFields.map((f) => <li key={f.label}>{L(f.label)}: <b className="font-latin">{f.n}</b></li>) : <li className="text-subtle">{L("ما في بيانات بعد")}</li>}
+              {noField > 0 && <li className="text-subtle">{L("بدون مجال محدد")}: <span className="font-latin">{noField}</span></li>}
+            </ul>
+          </div>
         </div>
       )}
 
@@ -130,15 +171,36 @@ export default async function Packs({ searchParams }: { searchParams: Promise<{ 
             <h2 className="text-[20px] font-bold text-navy-900">{L(g)}</h2>
             <span className="text-[13px] text-subtle">{shown.length} {L("مجال")} · {shown.filter((r) => !r.gaps.length).length} {L("حزمتها كاملة")}</span>
           </div>
+          {design && (
+            <section className="flex flex-col gap-2">
+              <h3 className="text-[17px] font-bold text-navy-900">{L("للبوست والكاروسيل المبتكر: الصور المرجعية")}</h3>
+              <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+                <table className="w-full min-w-[420px] text-[14px]">
+                  <thead className="bg-tint text-navy-900"><tr><th className="p-3 text-start">{L("المجال")}</th><th className="p-3 text-center font-semibold">{L("بوست")}</th><th className="p-3 text-center font-semibold">{L("كاروسيل")}</th><th className="p-3 text-center font-semibold">{L("ستوري")}</th><th className="p-3 text-center font-semibold">{L("المجموع")}</th><th className="p-3 text-start">{L("بانتظار الرفع")}</th><th className="p-3 text-center font-semibold">{L("عملاء بهالمجال")}</th></tr></thead>
+                  <tbody>
+                    {shown.map((r) => (
+                      <tr key={r.id} className="border-t border-line">
+                        <td className="p-3 font-semibold text-navy-900">{L(r.label)}{subsOf(r.id).length > 0 && <details className="mt-1 text-[12px] font-normal text-subtle"><summary className="cursor-pointer">{subsOf(r.id).length} {L("مجال فرعي ياخذ من هالمجال")}</summary><div className="mt-1 leading-6">{subsOf(r.id).map((x) => L(x)).join("، ")}</div></details>}</td>
+                        {(["post", "carousel", "story"] as const).map((k) => <td key={k} className="p-3 text-center font-latin">{REF_COUNTS[r.id]?.[k] || "—"}</td>)}
+                        <td className="p-3 text-center font-latin font-bold">{refTotal(r.id) || "—"}</td>
+                        <td className="p-3 text-[13px] font-semibold text-amber-700">{refPending(r.id) > 0 ? `+${refPending(r.id)}` : ""}</td>
+                        <td className="p-3 text-center font-latin">{clientsBy[r.id] || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <h3 className="mt-2 text-[17px] font-bold text-navy-900">{L("للبوست والكاروسيل الجاهز: حزمة التصميم")}</h3>
+            </section>
+          )}
           <div className="overflow-x-auto rounded-2xl border border-line bg-white">
             <table className="w-full min-w-[760px] text-[14px]">
-              <thead className="bg-tint text-navy-900"><tr><th className="p-3 text-start">{L("المجال")}</th>{head.map((h) => <th key={h} className="p-3 text-center font-semibold">{L(h)}</th>)}{design && <th className="p-3 text-center font-semibold">{L("صور مرجعية (للمبتكر)")}</th>}<th className="p-3 text-start">{L("الحالة")}</th></tr></thead>
+              <thead className="bg-tint text-navy-900"><tr><th className="p-3 text-start">{L("المجال")}</th>{head.map((h) => <th key={h} className="p-3 text-center font-semibold">{L(h)}</th>)}<th className="p-3 text-start">{L("الحالة")}</th></tr></thead>
               <tbody>
                 {shown.map((r) => (
                   <tr key={r.id} className="border-t border-line">
-                    <td className="p-3 font-semibold text-navy-900">{L(r.label)}{subsOf(r.id).length > 0 && <details className="mt-1 text-[12px] font-normal text-subtle"><summary className="cursor-pointer">{subsOf(r.id).length} {L("مجال فرعي ياخذ من هالمجال")}</summary><div className="mt-1 leading-6">{subsOf(r.id).map((x) => L(x)).join("، ")}</div></details>}</td>
+                    <td className="p-3 font-semibold text-navy-900">{L(r.label)}</td>
                     {r.cells.map((c, i) => <td key={i} className={`p-3 text-center ${typeof c === "number" ? "font-latin" : "text-[13px]"}`}>{typeof c === "string" && c !== "—" && !c.startsWith("v") ? L(c) : c}</td>)}
-                    {design && <td className="p-3 text-center font-latin">{refTotal(r.id) || "—"}{refPending(r.id) > 0 && <div className="text-[11px] font-semibold text-amber-700">+{refPending(r.id)} {L("بانتظار الرفع")}</div>}</td>}
                     <td className="p-3">{r.gaps.length
                       ? <span className="inline-flex flex-wrap gap-1">{r.gaps.map((x) => <span key={x} className="rounded-full bg-amber-100 px-2 py-0.5 text-[12px] font-semibold text-amber-800">{L(x)}</span>)}</span>
                       : <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[12px] font-bold text-emerald-800">{L("حزمة كاملة")}</span>}</td>
@@ -148,7 +210,7 @@ export default async function Packs({ searchParams }: { searchParams: Promise<{ 
             </table>
           </div>
           <p className="text-[13px] text-subtle">{design
-            ? L(`الهدف لكل مجال: ${DESIGN_TARGET.palettes} مجموعات ألوان، ${DESIGN_TARGET.layouts} تخطيطات، ${DESIGN_TARGET.decos} زخارف، ${DESIGN_TARGET.frames} إطارات، ${DESIGN_TARGET.stickers} ملصقات، ${DESIGN_TARGET.photo} ستايلات صور، ${DESIGN_TARGET.recipes} أفكار جاهزة. الصور المرجعية: عدّاد يدوي آخر تحديث ${REF_UPDATED}.`)
+            ? L(`الهدف لكل مجال: ${DESIGN_TARGET.palettes} مجموعات ألوان، ${DESIGN_TARGET.layouts} تخطيطات، ${DESIGN_TARGET.decos} زخارف، ${DESIGN_TARGET.frames} إطارات، ${DESIGN_TARGET.stickers} ملصقات، ${DESIGN_TARGET.photo} ستايلات صور، ${DESIGN_TARGET.recipes} أفكار جاهزة. عدّاد الصور المرجعية يدوي، آخر تحديث ${REF_UPDATED}.`)
             : L(`الهدف لكل مجال: ${VIDEO_TARGET.signature} مشاهد خاصة، ${VIDEO_TARGET.recipes} فيديوهات جاهزة، ${VIDEO_TARGET.transitions} انتقالات، ${VIDEO_TARGET.illus} ستايلات رسم، ${VIDEO_TARGET.boards} خلفيات. «يستعير أكثر» = المشاهد اللي يجيبها الذكاء الاصطناعي من حزم ثانية لهالمجال.`)}</p>
         </>
       )}
