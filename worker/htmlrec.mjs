@@ -2,6 +2,8 @@
 // the page cannot reach any network, its timers / requestAnimationFrame / CSS animations advance exactly 1/30 s per frame,
 // so the picture is the same as the original and never stutters even if this server is slow.
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { openBrowser } from "@remotion/renderer";
 
 const CLOCK = `(() => {
@@ -36,10 +38,21 @@ const CLOCK = `(() => {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+
+/** 3D: a page may only MARK where the library goes (<script data-lib="three"></script>). The library itself (kept with the worker, never downloaded) is put in here,
+ * AFTER the page was checked, so the checks only ever see the page's own code. Nothing else is ever injected, and the page still has no network at all. */
+let THREE_SRC = null;
+export function injectThree(html) {
+  const h = String(html);
+  if (!/data-lib\s*=\s*["']?three/i.test(h)) return h;
+  if (THREE_SRC == null) { try { THREE_SRC = readFileSync(fileURLToPath(new URL("./vendor/three.min.js", import.meta.url)), "utf8").replace(/<\/script/gi, "<\\/script"); } catch (e) { console.error("three.js missing", e?.message ?? e); THREE_SRC = ""; } }
+  return h.replace(/<script\b[^>]*\bdata-lib\s*=\s*["']?three["']?[^>]*>\s*<\/script>/gi, () => `<script>${THREE_SRC}</script>`);
+}
 /** Puts our security header (the Content-Security-Policy) where the browser reads it BEFORE anything of the page.
  * Normal pages: right after their real <head>. If the page tries to hide a "<head>" inside a comment, or places a script / tag before its head,
  * the page is wrapped instead, so the policy is always first and can never be skipped. */
-export function withHead(html, head) {
+export function withHead(html0, head) {
+  const html = injectThree(html0);
   const masked = String(html).replace(/<!--[\s\S]*?-->/g, (c) => " ".repeat(c.length));
   const m = /<head[^>]*>/i.exec(masked);
   if (m && !/<!--|<(?:script|style|link|meta|base|iframe|img|svg|object|embed|body)\b/i.test(masked.slice(0, m.index))) { const at = m.index + m[0].length; return html.slice(0, at) + head + html.slice(at); }
@@ -63,7 +76,7 @@ async function openHtmlPage({ html, width, height, fontCss, browserExecutable, b
   const csp = `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src 'none'; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'`;
   const head = `<meta http-equiv="Content-Security-Policy" content="${csp}"><style>${fontCss}html,body{margin:0;overflow:hidden}</style>`;
   const page0 = withHead(html, head);
-  const browser = await openBrowser("chrome", { browserExecutable: browserExecutable || process.env.SHAHEEN_TEST_CHROME || undefined, chromiumOptions: {}, logLevel: "error", forceDeviceScaleFactor: scale });
+  const browser = await openBrowser("chrome", { browserExecutable: browserExecutable || process.env.SHAHEEN_TEST_CHROME || undefined, chromiumOptions: { gl: "swangle" }, logLevel: "error", forceDeviceScaleFactor: scale });
   try {
     const page = await browser.newPage({ context: { indent: false, logLevel: "error" }, logLevel: "error", indent: false, pageIndex: 0, onBrowserLog: null, onLog: () => {} });
     const cdp = page._client();
