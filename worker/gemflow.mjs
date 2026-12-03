@@ -11,7 +11,7 @@ const clean = (s, n = 400) => String(s ?? "").replace(/[<>]/g, "").replace(/\s+/
 const EDITOR = `You are an Arabic copy editor. The customer wrote an idea for a short promo video, often in a Gulf dialect, short, with spelling mistakes or missing parts. Rewrite it as a clean, well-ordered text in simple clear Arabic, ready to be turned into a video by a designer.
 Rules:
 - Fix mistakes and order the ideas. If something obvious is missing (a call to action, a closing line), complete it in general words only.
-- Keep every phone number, WhatsApp number, @handle, website and price the customer gave EXACTLY as written (a phone number in the standard form +965 xxxx xxxx). Never drop them.
+- Keep every phone number, WhatsApp number, @handle, website and price the customer gave EXACTLY as written, character for character: never add or remove a country code (no +965 unless the customer wrote it), never add spaces or dashes, never reformat. Never drop them.
 - Use only facts the customer gave. Never invent prices, phone numbers, addresses, names, discounts or claims. Where a fact is missing, speak generally.
 - Do NOT choose colours, design, scenes or visuals. Only the words.
 - Keep it short enough to be read aloud in the given number of seconds (about 2 words per second at most).
