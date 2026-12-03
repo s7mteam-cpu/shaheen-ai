@@ -1074,7 +1074,7 @@ async function siteShots(job, site, base, workDir) {
 /** the customer's own pictures (his product, dish, place, himself) added in «تصميم مبتكر»: only paths inside his own folder, cut to a light JPEG, kept beside the video for later edits. Returns data: links keyed p1..p6. */
 async function custPhotos(job, photos, base, workDir) {
   const own = (p) => typeof p === "string" && p.startsWith(`${job.user_id}/`) && !p.includes("..");
-  const out = {}, paths = {}, labels = [];
+  const out = {}, paths = {}, labels = [], thumbs = [];
   for (const [i, ph] of (Array.isArray(photos) ? photos : []).slice(0, 6).entries()) {
     const k = `p${i + 1}`;
     try {
@@ -1088,10 +1088,11 @@ async function custPhotos(job, photos, base, workDir) {
       const dest = `${base}.shot-${k}.jpg`;
       if ((await db.storage.from("results").upload(dest, buf, { contentType: "image/jpeg", upsert: true })).error) continue;
       out[k] = `data:image/jpeg;base64,${buf.toString("base64")}`; paths[k] = dest;
+      thumbs.push(buf.toString("base64"));
       labels.push([k, String(ph.label ?? "").replace(/\s+/g, " ").trim().slice(0, 60)]);
     } catch (e) { console.error("customer photo skipped", k, e?.message ?? e); }
   }
-  return labels.length ? { data: out, paths, labels } : null;
+  return labels.length ? { data: out, paths, labels, thumbs } : null;
 }
 /** what the model is told about the customer's own pictures */
 function photoNote(labels, aspect) {
@@ -1101,7 +1102,7 @@ function photoNote(labels, aspect) {
 
 صور العميل الحقيقية (استثناء من القاعدتين 2 و 11 لهذا الفيديو فقط؛ استخدمها، هذي صور منتجه أو مكانه أو شخصه):
 ${list}
-لعرض صورة اكتب بالضبط <img data-shot="p1" alt=""> (ورقم صورتها) بدون src وبدون أي رابط، والمنصة تضع الصورة مكانها. ضعها بأسلوب سينمائي: داخل بطاقة أو إطار بزوايا مدوّرة وظل ناعم، أو ملء شاشة كامل خلف النص، مع object-fit:cover وحركة مستمرة (تكبير بطيء، انسياب، دخول من الحافة، تدرّج ضوء)، وعنصر يظهر فوقها أو حولها (سعر، شارة، عنوان) بحركة متأخرة. استخدم كل صورة مرة واحدة على الأقل في المشهد الذي يطابق وصفها، والصورة هي بطلة مشهدها ${tall ? "وتأخذ من 45% إلى 70% من ارتفاع الشاشة" : "وتأخذ من 55% إلى 80% من ارتفاع الشاشة"}. ممنوع تشويه نسبتها (استخدم object-fit فقط)، وممنوع تضيف على الصورة أي نص أو سعر أو ميزة غير مكتوبة في وصف العميل. اختر ألوان التصميم بحيث تنسجم مع ألوان الصور.`;
+لعرض صورة اكتب بالضبط <img data-shot="p1" alt=""> (ورقم صورتها) بدون src وبدون أي رابط، والمنصة تضع الصورة مكانها. ضعها بأسلوب سينمائي: داخل بطاقة أو إطار بزوايا مدوّرة وظل ناعم، أو ملء شاشة كامل خلف النص، مع object-fit:cover وحركة مستمرة (تكبير بطيء، انسياب، دخول من الحافة، تدرّج ضوء)، وعنصر يظهر فوقها أو حولها (سعر، شارة، عنوان) بحركة متأخرة. استخدم كل صورة مرة واحدة على الأقل في المشهد الذي يطابق وصفها، والصورة هي بطلة مشهدها ${tall ? "وتأخذ من 45% إلى 70% من ارتفاع الشاشة" : "وتأخذ من 55% إلى 80% من ارتفاع الشاشة"}. ممنوع تشويه نسبتها (استخدم object-fit فقط)، وممنوع تضيف على الصورة أي نص أو سعر أو ميزة غير مكتوبة في وصف العميل. اختر ألوان التصميم بحيث تنسجم مع ألوان الصور.\nالصور المرفقة مع هذه الرسالة: أول ${labels.length} صور هي صور العميل بنفس الترتيب (p1 ثم p2…)، انظر إليها فعلاً لتعرف محتواها وألوانها وزاويتها وأين يكون الطبق أو العنصر الرئيسي فيها، وركّز العرض عليه. أي صور بعدها هي مراجع ستايل فقط ولا تُعرض.`;
 }
 /** the saved pictures of an earlier «فيديو مبتكر من موقعك» (for an edit of that video) */
 async function savedShots(userId, paths) {
@@ -1160,7 +1161,7 @@ async function gemFlowJob(job) {
     let retry = "", page = "";
     for (let attempt = 1; attempt <= 2; attempt++) {
       await stage(`يبني التصميم (Gemini) · محاولة ${attempt}…`, 25 + attempt * 10);
-      const g = await geminiHtml({ plan, idea: ideaFull, retry, model: inp.model, images: styleIn?.images ?? [], ...(shots || skillTxt || styleIn || animTxt ? { user: geminiPrompt(plan, ideaFull, retry) + (siteRes ? shotNote(inp.aspect, !!shots.data.logo) : "") + (photoRes ? photoNote(photoRes.labels, inp.aspect) : "") + animTxt + styleNote(styleIn) + skillNote(skillTxt) } : {}) });
+      const g = await geminiHtml({ plan, idea: ideaFull, retry, model: inp.model, images: [...(photoRes?.thumbs ?? []), ...(styleIn?.images ?? [])], ...(shots || skillTxt || styleIn || animTxt ? { user: geminiPrompt(plan, ideaFull, retry) + (siteRes ? shotNote(inp.aspect, !!shots.data.logo) : "") + (photoRes ? photoNote(photoRes.labels, inp.aspect) : "") + animTxt + styleNote(styleIn) + skillNote(skillTxt) } : {}) });
       // SECURITY: the raw answer is checked BEFORE anything reads or opens it; a page with forbidden code is never prepared, opened or recorded
       const unsafe0 = unsafeHtml(g.html);
       if (unsafe0.length) {
