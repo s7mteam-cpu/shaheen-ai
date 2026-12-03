@@ -10,6 +10,8 @@ import { requireUser } from "@/lib/server/auth";
 import { guardContent } from "@/lib/server/moderation";
 import { FREE_FONTS, cleanColors, cleanContact } from "@/lib/server/freeMotion";
 import { getFreeEngine } from "@/lib/server/freeEngine";
+import { guessIndustry } from "@/lib/server/guessIndustry";
+import { industryById } from "@/design/industries";
 import { DIALECT_NAME, pickVoice, typeToGA, type VoiceItem } from "@/lib/voiceMatch";
 
 export const maxDuration = 30;
@@ -167,9 +169,23 @@ export async function POST(req: Request) {
     photos.push({ path: pth, bucket: o.bucket === "results" ? "results" : "uploads", label: String(o.label ?? "").replace(/\s+/g, " ").trim().slice(0, 60) });
   }
   if (photos.length) { const bl = await guardContent(user.id, photos.map((p) => p.label).join(" "), "free-motion"); if (bl) return bl; }
+  // the customer's field (closest of the library, read from his request first, then his identity): the worker uses the owner's approved references of that field as inspiration
+  let fieldId: string | undefined;
+  if (!from && useGem) {
+    try {
+      fieldId = await guessIndustry(idea);
+      if (!fieldId) { const { data: kr } = await admin.from("brand_kits").select("industry").eq("user_id", user.id).maybeSingle(); fieldId = industryById((kr as { industry?: string | null } | null)?.industry ?? undefined)?.id; }
+    } catch { fieldId = undefined; }
+  }
+  // his own logo from his brand kit is put on the video automatically (he can move or remove it in the studio); read here, never from the request
+  let kitLogoPath = "";
+  if (!from && useGem && !site && b.useIdentity !== false) {
+    const lp = String((await admin.from("brand_kits").select("logo_url").eq("user_id", user.id).maybeSingle()).data?.logo_url ?? "");
+    if (lp.startsWith(`${user.id}/`) && !lp.includes("..")) kitLogoPath = lp;
+  }
   const myStyle = !from && useGem && b.useStyle !== false ? await loadStyle(user.id) : null; // «أسلوبي» (the innovative engine only)
   const cost = from ? tool.edit_cost ?? 8 : Math.max(1, Math.round(seconds / 15)) * (site ? siteTool!.credit_cost : animTool ? animRow!.credit_cost : tool.credit_cost);
-  const input = { ...(myStyle ? { style: myStyle } : {}), ...(photos.length ? { photos } : {}), ...(animTool ? { anim: String(b.anim) } : {}), kind: "free", mode: from ? "similar" : "new", voiceover: !!voice, voice, dialect, dialectLabel: DIALECT_NAME[dialect], music: b.music !== false, idea: site ? siteIdea : idea, aspect, seconds, brand: { name: site ? (site.siteName || site.title).slice(0, 60) : String(b.brand ?? "").slice(0, 60) }, ...(site ? { site: { host: site.host, shots: { mobile: site.mobile.path, desktop: site.desktop.path, ...(siteLogo.startsWith(`${user.id}/`) && !siteLogo.includes("..") ? { logo: siteLogo } : {}) } } } : {}), colors: cleanColors(b.colors), ...(b.useIdentity === false && !from ? { autoStyle: true } : {}), font: FONTS.includes(String(b.font)) ? String(b.font) : "Cairo", contact: cleanContact(b.contact), ...(useGem ? { engine: "gemini", model: eng!.model, plan: eng!.plan } : {}), ...(free ? { free } : {}), ...(typeof b.logoPath === "string" && b.logoPath.startsWith(`${user.id}/`) && !b.logoPath.includes("..") ? { logoPath: b.logoPath } : {}) };
+  const input = { ...(myStyle ? { style: myStyle } : {}), ...(photos.length ? { photos } : {}), ...(fieldId ? { fieldId } : {}), ...(animTool ? { anim: String(b.anim) } : {}), kind: "free", mode: from ? "similar" : "new", voiceover: !!voice, voice, dialect, dialectLabel: DIALECT_NAME[dialect], music: b.music !== false, idea: site ? siteIdea : idea, aspect, seconds, brand: { name: site ? (site.siteName || site.title).slice(0, 60) : String(b.brand ?? "").slice(0, 60) }, ...(site ? { site: { host: site.host, shots: { mobile: site.mobile.path, desktop: site.desktop.path, ...(siteLogo.startsWith(`${user.id}/`) && !siteLogo.includes("..") ? { logo: siteLogo } : {}) } } } : {}), colors: cleanColors(b.colors), ...(b.useIdentity === false && !from ? { autoStyle: true } : {}), font: FONTS.includes(String(b.font)) ? String(b.font) : "Cairo", contact: cleanContact(b.contact), ...(useGem ? { engine: "gemini", model: eng!.model, plan: eng!.plan } : {}), ...(free ? { free } : {}), ...(kitLogoPath ? { logoPath: kitLogoPath } : typeof b.logoPath === "string" && b.logoPath.startsWith(`${user.id}/`) && !b.logoPath.includes("..") ? { logoPath: b.logoPath } : {}) };
   if (!from) Object.assign(input, { team_brief: await teamBriefFor(site ? "site-free" : animTool ? "anim-video" : "free-motion", user.id, idea) }); // «فريق التوجيه»
   const { data: job, error } = await admin.from("jobs").insert({ user_id: user.id, tool_id: "free-motion", title: idea.slice(0, 60), status: "queued", progress: 0, input }).select("id").single();
   if (error || !job) return NextResponse.json({ error: "تعذّر بدء التصميم." }, { status: 500 });

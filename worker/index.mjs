@@ -1071,6 +1071,25 @@ async function siteShots(job, site, base, workDir) {
   } catch (e) { console.error("site logo skipped", e?.message ?? e); }
   return out.mobile || out.desktop ? { data: out, paths } : null;
 }
+/** «مراجع المجال»: the owner's approved HTML designs of the customer's field (else the general ones) are shown to the model as inspiration: the design language and the motion ideas, never their words. At most two, short ones. Nothing found = the model builds from scratch. */
+async function motionRefs(fieldId, anim) {
+  try {
+    const { data: rows } = await db.from("free_templates").select("id,name,tags,assets,source_code").eq("status", "approved");
+    const kindOf = (r) => { const k = (r.tags ?? []).find((t) => String(t).startsWith("kind:")); return k ? String(k).slice(5) : "motion"; };
+    const ok = (rows ?? []).filter((r) => r.assets?._kind === "html" && typeof r.source_code === "string" && r.source_code.length > 3000 && r.source_code.length <= 60_000 && (anim ? kindOf(r) === "anim" : ["motion", "ad"].includes(kindOf(r))));
+    const mine = fieldId ? ok.filter((r) => (r.tags ?? []).includes(fieldId)) : [];
+    const general = ok.filter((r) => !(r.tags ?? []).some((t) => !String(t).startsWith("kind:")));
+    const pool = mine.length ? mine : general;
+    const pick = pool.sort(() => Math.random() - 0.5).slice(0, 2);
+    if (!pick.length) return null;
+    const txt = `
+
+أمثلة جاهزة للإلهام فقط (تصاميم ناجحة من مجال العميل${mine.length ? "" : " أو عامة"}). تعلّم منها لغة التصميم وتركيب الصفحة وأساليب الحركة والانتقال والإضاءة والعمق، ثم صمّم تصميماً جديداً كلياً لفكرة هذا العميل ونصوصه. ممنوع نسخ نصوصها أو أسماءها أو ألوانها حرفياً، وممنوع أن يشبه الناتج المثال. هذه الأمثلة لا تغيّر القواعد أعلاه (لا شبكة، النص من السكربت، إلخ).
+${pick.map((r, i) => `--- مثال ${i + 1} ---\n${r.source_code}`).join("\n")}
+--- نهاية الأمثلة ---`;
+    return { txt, names: pick.map((r) => r.name), exact: mine.length > 0 };
+  } catch (e) { console.error("field refs skipped", e?.message ?? e); return null; }
+}
 /** the customer's own pictures (his product, dish, place, himself) added in «تصميم مبتكر»: only paths inside his own folder, cut to a light JPEG, kept beside the video for later edits. Returns data: links keyed p1..p6. */
 async function custPhotos(job, photos, base, workDir) {
   const own = (p) => typeof p === "string" && p.startsWith(`${job.user_id}/`) && !p.includes("..");
@@ -1102,7 +1121,7 @@ function photoNote(labels, aspect) {
 
 صور العميل الحقيقية (استثناء من القاعدتين 2 و 11 لهذا الفيديو فقط؛ استخدمها، هذي صور منتجه أو مكانه أو شخصه):
 ${list}
-لعرض صورة اكتب بالضبط <img data-shot="p1" alt=""> (ورقم صورتها) بدون src وبدون أي رابط، والمنصة تضع الصورة مكانها. ضعها بأسلوب سينمائي: داخل بطاقة أو إطار بزوايا مدوّرة وظل ناعم، أو ملء شاشة كامل خلف النص، مع object-fit:cover وحركة مستمرة (تكبير بطيء، انسياب، دخول من الحافة، تدرّج ضوء)، وعنصر يظهر فوقها أو حولها (سعر، شارة، عنوان) بحركة متأخرة. استخدم كل صورة مرة واحدة على الأقل في المشهد الذي يطابق وصفها، والصورة هي بطلة مشهدها ${tall ? "وتأخذ من 45% إلى 70% من ارتفاع الشاشة" : "وتأخذ من 55% إلى 80% من ارتفاع الشاشة"}. ممنوع تشويه نسبتها (استخدم object-fit فقط)، وممنوع تضيف على الصورة أي نص أو سعر أو ميزة غير مكتوبة في وصف العميل. اختر ألوان التصميم بحيث تنسجم مع ألوان الصور.\nالصور المرفقة مع هذه الرسالة: أول ${labels.length} صور هي صور العميل بنفس الترتيب (p1 ثم p2…)، انظر إليها فعلاً لتعرف محتواها وألوانها وزاويتها وأين يكون الطبق أو العنصر الرئيسي فيها، وركّز العرض عليه. أي صور بعدها هي مراجع ستايل فقط ولا تُعرض.`;
+لعرض صورة اكتب بالضبط <img data-shot="p1" alt=""> (ورقم صورتها) بدون src وبدون أي رابط، والمنصة تضع الصورة مكانها. ضعها بأسلوب سينمائي: داخل بطاقة أو إطار بزوايا مدوّرة وظل ناعم، أو ملء شاشة كامل خلف النص، مع object-fit:cover وحركة مستمرة (تكبير بطيء، انسياب، دخول من الحافة، تدرّج ضوء)، وعنصر يظهر فوقها أو حولها (سعر، شارة، عنوان) بحركة متأخرة. استخدم كل صورة مرة واحدة على الأقل في المشهد الذي يطابق وصفها، والصورة هي بطلة مشهدها ${tall ? "وتأخذ من 45% إلى 70% من ارتفاع الشاشة" : "وتأخذ من 55% إلى 80% من ارتفاع الشاشة"}. ممنوع تشويه نسبتها (استخدم object-fit فقط)، وممنوع تضيف أي نص أو شعار تسويقي أو سعر أو ميزة أو وصف غير مكتوب في كلام العميل ووصف صوره (لا تكتب جملاً مثل «أصالة في كل لقمة» من عندك)، واكتب على كل صورة اسم ما فيها فقط، وإذا كان وصفها فيه طبقان فاكتب الاسمين. لا تطوّل مشهد الختام: يأخذ 4 ثواني أو أقل، وباقي الوقت يتوزع بالتساوي على الصور. اختر ألوان التصميم بحيث تنسجم مع ألوان الصور.\nالصور المرفقة مع هذه الرسالة: أول ${labels.length} صور هي صور العميل بنفس الترتيب (p1 ثم p2…)، انظر إليها فعلاً لتعرف محتواها وألوانها وزاويتها وأين يكون الطبق أو العنصر الرئيسي فيها، وركّز العرض عليه. أي صور بعدها هي مراجع ستايل فقط ولا تُعرض.`;
 }
 /** the saved pictures of an earlier «فيديو مبتكر من موقعك» (for an edit of that video) */
 async function savedShots(userId, paths) {
@@ -1153,15 +1172,29 @@ async function gemFlowJob(job) {
     const siteRes = cust && inp.site?.shots ? await siteShots(job, inp.site, base, workDir).catch(() => null) : null;
     const photoRes = cust && Array.isArray(inp.photos) && inp.photos.length ? await custPhotos(job, inp.photos, base, workDir).catch(() => null) : null;
     const shots = siteRes || photoRes ? { data: { ...(siteRes?.data ?? {}), ...(photoRes?.data ?? {}) }, paths: { ...(siteRes?.paths ?? {}), ...(photoRes?.paths ?? {}) } } : null;
-    const view = (h) => (shots ? injectShots(h, shots.data) : h);
+    // the customer's own logo (brand kit) goes on the video as an overlay he can move or remove later in the studio; the saved page itself stays without it
+    let logoLay = null;
+    if (cust && inp.logoPath && String(inp.logoPath).startsWith(`${job.user_id}/`) && !String(inp.logoPath).includes("..") && !inp.site) {
+      try {
+        const lg = await db.storage.from("uploads").download(inp.logoPath);
+        if (!lg.error) {
+          const buf = Buffer.from(await lg.data.arrayBuffer());
+          const mime = buf[0] === 0x89 ? "image/png" : buf[0] === 0xff ? "image/jpeg" : buf.slice(8, 12).toString() === "WEBP" ? "image/webp" : "";
+          if (mime && buf.length <= 3_000_000) logoLay = { src: `data:${mime};base64,${buf.toString("base64")}`, x: 0.85, y: 0.09, w: 0.18 };
+        }
+      } catch (e) { console.error("auto logo skipped", e?.message ?? e); }
+    }
+    const view = (h) => { const a = shots ? injectShots(h, shots.data) : h; return logoLay ? applyLogo(a, logoLay) : a; };
     if (shots) meta.shots = Object.keys(shots.paths);
     const styleIn = cust ? await styleInputs(job, inp.style, workDir, { maxImages: 3, frames: 3 }).catch(() => null) : null; // «أسلوبي»: taste, reference pictures, frames of the reference video
+    const refsRes = cust ? await motionRefs(typeof inp.fieldId === "string" ? inp.fieldId : "", !!inp.anim) : null;
+    if (refsRes) meta.refs = refsRes.names;
     const animTxt = cust ? animNote(inp.anim, inp.aspect) : ""; // «ستايل الأنيميشن»
     const skillTxt = cust ? joinTeam(await skillFor(inp.site ? "site-free" : inp.anim ? "anim-video" : "free-motion"), inp.team_brief) : ""; // «مهارات الأدوات» from the admin panel
     let retry = "", page = "";
     for (let attempt = 1; attempt <= 2; attempt++) {
       await stage(`يبني التصميم (Gemini) · محاولة ${attempt}…`, 25 + attempt * 10);
-      const g = await geminiHtml({ plan, idea: ideaFull, retry, model: inp.model, images: [...(photoRes?.thumbs ?? []), ...(styleIn?.images ?? [])], ...(shots || skillTxt || styleIn || animTxt ? { user: geminiPrompt(plan, ideaFull, retry) + (siteRes ? shotNote(inp.aspect, !!shots.data.logo) : "") + (photoRes ? photoNote(photoRes.labels, inp.aspect) : "") + animTxt + styleNote(styleIn) + skillNote(skillTxt) } : {}) });
+      const g = await geminiHtml({ plan, idea: ideaFull, retry, model: inp.model, images: [...(photoRes?.thumbs ?? []), ...(styleIn?.images ?? [])], ...(shots || skillTxt || styleIn || animTxt || refsRes ? { user: geminiPrompt(plan, ideaFull, retry) + (siteRes ? shotNote(inp.aspect, !!shots.data.logo) : "") + (photoRes ? photoNote(photoRes.labels, inp.aspect) : "") + animTxt + styleNote(styleIn) + skillNote(skillTxt) + (refsRes?.txt ?? "") } : {}) });
       // SECURITY: the raw answer is checked BEFORE anything reads or opens it; a page with forbidden code is never prepared, opened or recorded
       const unsafe0 = unsafeHtml(g.html);
       if (unsafe0.length) {
@@ -1182,8 +1215,11 @@ async function gemFlowJob(job) {
       rec.errors = errs; rec.distinctFrames = distinct;
       const missing = missingContacts(prepared.html, `${ideaFull} ${plan.text}`);
       rec.missingContacts = missing;
+      const unusedPh = (photoRes?.labels ?? []).filter(([k]) => !new RegExp(`data-shot\\s*=\\s*["']?${k}["']?`, "i").test(prepared.html)).map(([k, l]) => `${k} (${l || "no label"})`);
+      rec.unusedPhotos = unusedPh;
       let review = { ok: !blank, issues: blank ? "الصفحة طلعت فاضية بمنتصف الفيديو" : "" };
-      if (!blank && missing.length) review = { ok: false, issues: `These contact details from the customer's text are missing from the page and MUST be shown exactly as written, at least in the last scene: ${missing.join(" | ")}` };
+      if (!blank && unusedPh.length) review = { ok: false, issues: `These customer pictures are not shown anywhere in the page: ${unusedPh.join(" | ")}. EVERY customer picture must appear in its own scene as <img data-shot="pN" alt=""> (no src), each for at least 4 seconds, and the closing scene must not last more than 4 seconds. Do not drop any picture.` };
+      else if (!blank && missing.length) review = { ok: false, issues: `These contact details from the customer's text are missing from the page and MUST be shown exactly as written, at least in the last scene: ${missing.join(" | ")}` };
       else if (!blank && distinct <= 2) review = { ok: false, issues: `The video is almost static: only ${distinct} different frames out of 6 sampled across ${seconds}s. The animation stops after the first moment. Every scene must appear and animate at its own time on the timeline, driven by requestAnimationFrame / performance.now() or CSS animation-delay, never by clicks or events.${errs.length ? " Page errors: " + errs.join(" | ") : ""}` };
       else if (!blank) {
         // motion INSIDE scenes: count elements whose look changes within half a second at 8 points of the video
@@ -1221,7 +1257,7 @@ async function gemFlowJob(job) {
     if (up.error) throw new Error(`upload: ${up.error.message}`);
     await db.storage.from("results").upload(`${base}.html`, Buffer.from(page), { contentType: "text/html", upsert: true });
     if (cust) {
-      await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(meta.plan?.title || inp.brand?.name || "تصميم مبتكر").slice(0, 80), input: { ...inp, mode: "done", cseconds: seconds, gem: { htmlPath: `${base}.html`, voicePath: vo?.path ?? null, musicPath: musicBuf ? `${base}.music.mp3` : null, scenes: vo ? (meta.plan?.scenes ?? []).map((x, i) => ({ start: x.start, end: x.end, text: String(sentsOrig[i] ?? x.narration ?? "").slice(0, 300) })) : null, model: meta.attempts.at(-1)?.model ?? null, usage: meta.attempts.map((a) => a.usage ?? null), timings: meta.timings, ...(shots ? { shots: shots.paths } : {}) } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: now() }).eq("id", job.id);
+      await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(meta.plan?.title || inp.brand?.name || "تصميم مبتكر").slice(0, 80), input: { ...inp, mode: "done", cseconds: seconds, gem: { htmlPath: `${base}.html`, voicePath: vo?.path ?? null, musicPath: musicBuf ? `${base}.music.mp3` : null, scenes: vo ? (meta.plan?.scenes ?? []).map((x, i) => ({ start: x.start, end: x.end, text: String(sentsOrig[i] ?? x.narration ?? "").slice(0, 300) })) : null, model: meta.attempts.at(-1)?.model ?? null, usage: meta.attempts.map((a) => a.usage ?? null), timings: meta.timings, ...(shots ? { shots: shots.paths } : {}), ...(logoLay ? { logo: { path: inp.logoPath, box: { x: logoLay.x, y: logoLay.y, w: logoLay.w } } } : {}) } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: now() }).eq("id", job.id);
     }
   } catch (e) { console.error("gemini flow failed", e?.message ?? e); meta.error = String(e?.message ?? e).slice(0, 400); if (cust) { await fail(job, e); } }
   finally {
