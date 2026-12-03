@@ -42,7 +42,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** 3D: a page may only MARK where the library goes (<script data-lib="three"></script>). The library itself (kept with the worker, never downloaded) is put in here,
  * AFTER the page was checked, so the checks only ever see the page's own code. Nothing else is ever injected, and the page still has no network at all. */
 const LIB_SRC = {};
-const LIB_FILES = { three: "three.min.js", anime: "anime.min.js", gsap: "gsap.min.js" };
+const LIB_FILES = { three: "three.min.js", anime: "anime.min.js", gsap: "gsap.min.js", studio3d: "studio3d.min.js" };
 export function injectThree(html) {
   let h = String(html);
   for (const [name, file] of Object.entries(LIB_FILES)) {
