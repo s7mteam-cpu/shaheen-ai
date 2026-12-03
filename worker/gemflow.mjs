@@ -153,8 +153,9 @@ export function contactsOf(text) {
 export function missingContacts(html, idea) {
   const c = contactsOf(idea); const h = String(html).toLowerCase(); const dg = h.replace(/\D/g, "");
   const miss = [];
+  const hn = h.replace(/[^a-z0-9]/g, ""); // letters and digits only: "@smile.kw" written as "@smile.kw", "smile .kw" or split over two lines still counts
   for (const p of c.phones) if (!(dg.includes(p) || dg.includes(p.slice(-8)) || dg.includes(p.slice(0, 8)))) miss.push(p);
-  for (const x of [...c.handles, ...c.sites]) if (!h.includes(x)) miss.push(x);
+  for (const x of [...c.handles, ...c.sites]) if (!h.includes(x) && !hn.includes(x.replace(/[^a-z0-9]/g, ""))) miss.push(x);
   return miss;
 }
 

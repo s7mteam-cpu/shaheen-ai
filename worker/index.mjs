@@ -1192,7 +1192,7 @@ async function gemFlowJob(job) {
     const animTxt = cust ? animNote(inp.anim, inp.aspect) : ""; // «ستايل الأنيميشن»
     const skillTxt = cust ? joinTeam(await skillFor(inp.site ? "site-free" : inp.anim ? "anim-video" : "free-motion"), inp.team_brief) : ""; // «مهارات الأدوات» from the admin panel
     let retry = "", page = "";
-    for (let attempt = 1; attempt <= 2; attempt++) {
+    for (let attempt = 1; attempt <= 3; attempt++) { // a third try only when the first two had a serious defect (the loop stops as soon as a page passes)
       await stage(`يبني التصميم (Gemini) · محاولة ${attempt}…`, 25 + attempt * 10);
       const g = await geminiHtml({ plan, idea: ideaFull, retry, model: inp.model, images: [...(photoRes?.thumbs ?? []), ...(styleIn?.images ?? [])], ...(shots || skillTxt || styleIn || animTxt || refsRes ? { user: geminiPrompt(plan, ideaFull, retry) + (siteRes ? shotNote(inp.aspect, !!shots.data.logo) : "") + (photoRes ? photoNote(photoRes.labels, inp.aspect) : "") + animTxt + styleNote(styleIn) + skillNote(skillTxt) + (refsRes?.txt ?? "") } : {}) });
       // SECURITY: the raw answer is checked BEFORE anything reads or opens it; a page with forbidden code is never prepared, opened or recorded
@@ -1234,12 +1234,12 @@ async function gemFlowJob(job) {
         if (!review.ok && review.major === false) { rec.minorNote = review.issues; review = { ok: true, issues: "" }; } // a small flaw is delivered as it is (no second design, no second cost); only serious defects are made again
       }
       const unsafe = unsafeHtml(g.html); if (unsafe.length) { review = { ok: false, issues: `The page uses forbidden code (${unsafe.join(", ")}). A video page must be self-contained: no network, no storage, no iframes or forms, no eval. Remove all of it.` }; rec.unsafe = unsafe; }
-      rec.review = review; rec.hard = !review.ok && (unsafe.length > 0 || blank || missing.length > 0 || distinct <= 2 || String(review.issues).startsWith("Elements inside")); page = prepared.html;
+      rec.review = review; rec.hard = !review.ok && (unsafe.length > 0 || blank || missing.length > 0 || distinct <= 2); // weak inner motion alone is delivered (a slightly calm video is better than a refund) page = prepared.html;
       if (review.ok) break;
       retry = review.issues;
     }
-    if (!page) throw new Error("التصميم رجع بكود غير مسموح بعد محاولتين"); // never recorded, for anyone (the order is refunded)
-    if (cust && meta.attempts.at(-1)?.hard) throw new Error("التصميم ما طلع بجودة كافية بعد محاولتين"); // a broken design is never delivered: the order is refunded
+    if (!page) throw new Error("التصميم رجع بكود غير مسموح بعد المحاولات"); // never recorded, for anyone (the order is refunded)
+    if (cust && meta.attempts.at(-1)?.hard) { const lr = meta.attempts.at(-1); throw new Error(`التصميم ما طلع بجودة كافية بعد المحاولات [${lr.unsafe?.length ? "unsafe" : lr.unusedPhotos?.length ? "photos" : lr.missingContacts?.length ? "contacts:" + lr.missingContacts.join("|") : lr.distinctFrames <= 2 ? "static" : String(lr.review?.issues ?? "").startsWith("Elements inside") ? "motion" : "blank"}] ${String(lr.review?.issues ?? "").slice(0, 140)}`); } // a broken design is never delivered: the order is refunded
     await stage("يرسم الفيديو…", 80);
     await recordHtml({ html: view(page), width: W, height: H, seconds, outFile, fontCss: htmlFontCss(page) });
     lap("record");
