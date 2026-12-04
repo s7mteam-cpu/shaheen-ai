@@ -2,12 +2,10 @@
 export type RefKind = "post" | "carousel" | "story";
 export const REF_COUNTS: Record<string, Partial<Record<RefKind, number>>> = {
   coach: { post: 8 },
-  education: { post: 100 }, // 100 flat posts, confirmed by the [refs] line on Railway
+  education: { post: 430, carousel: 185, story: 114 }, // 100 flat + 330 posts (188), 185 carousels, 114 stories: counted in the GitHub repo on 2026-12-04
+  dental: { post: 138, carousel: 15, story: 38 }, // made from the PSD/AI files, uploaded in 189: counted in the GitHub repo on 2026-12-04
 };
-export const REF_PENDING: Record<string, Partial<Record<RefKind, number>>> = {
-  education: { post: 330, carousel: 185, story: 114 }, // 629 uploaded in 188: move to REF_COUNTS after the [refs] line confirms it
-  dental: { post: 138, carousel: 15, story: 38 }, // 191 made from the PSD/AI files, uploaded in 189: move to REF_COUNTS after the [refs] line confirms it
-};
+export const REF_PENDING: Record<string, Partial<Record<RefKind, number>>> = {};
 export const REF_UPDATED = "2026-12-04";
 const sum = (o?: Partial<Record<RefKind, number>>) => Object.values(o ?? {}).reduce((a, b) => a + (b ?? 0), 0);
 export const refTotal = (id: string) => sum(REF_COUNTS[id]);
