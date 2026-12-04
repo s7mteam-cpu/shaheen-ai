@@ -1,0 +1,1379 @@
+{
+ "updated": "2026-12-04",
+ "buttons": {
+  "أكل وشرب/آيس كريم": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/بقالة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/تمور": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/جمعية تعاونية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/خضار وفواكه": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/دواجن وبيض": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/شوكولاتة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/ضيافة وبوفيه": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/طبخ بيتي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/عسل": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/عصائر وسموذي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/فطور وبرانش": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/فود تراك": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/قهوة مختصة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/كافيه": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/كريب ووافل": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/كيك وحلويات منزلية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/محل حلويات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/محمصة مكسرات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/مخبز": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/مطعم آسيوي وسوشي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/مطعم برجر": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/مطعم بيتزا وإيطالي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/مطعم دجاج": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/مطعم شاورما": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/مطعم صحي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/مطعم كويتي ومأكولات شعبية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/مطعم مأكولات بحرية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/مطعم مندي ومشاوي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/مطعم هندي وباكستاني": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "أكل وشرب/ملحمة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/أثاث": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/ألمنيوم وزجاج": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/إدارة أملاك": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/تركيب أرضيات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/تصميم داخلي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/جبس وأسقف": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/حداد": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/دهانات وديكور جدران": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/ستائر وورق جدران": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/سجاد": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/مسابح": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/مصمم ديكور": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/مطابخ وخزائن": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/مقاول بناء": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/مقاولات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/مكتب عقار": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/مكتب عقاري": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/مكتب هندسي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/مهندس مدني": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "بناء وعقار/نجار": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "تعليم وتدريب/أكاديمية تعليمية": {
+   "post": 100,
+   "carousel": 0,
+   "story": 114,
+   "video": 0
+  },
+  "تعليم وتدريب/أنشطة أطفال": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "تعليم وتدريب/استشارات إدارية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "تعليم وتدريب/تحفيظ قرآن": {
+   "post": 0,
+   "carousel": 1,
+   "story": 0,
+   "video": 0
+  },
+  "تعليم وتدريب/جامعة وكلية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "تعليم وتدريب/حضانة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "تعليم وتدريب/دروس موسيقى وفنون": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "تعليم وتدريب/دورات أونلاين": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "تعليم وتدريب/كوتش حياة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "تعليم وتدريب/مدرب": {
+   "post": 8,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "تعليم وتدريب/مدرب تطوير": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "تعليم وتدريب/مدرب معتمد": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "تعليم وتدريب/مدرسة": {
+   "post": 221,
+   "carousel": 15,
+   "story": 0,
+   "video": 0
+  },
+  "تعليم وتدريب/مدرسة تعليم قيادة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "تعليم وتدريب/مركز تدريب": {
+   "post": 103,
+   "carousel": 169,
+   "story": 0,
+   "video": 0
+  },
+  "تعليم وتدريب/مركز دروس": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "تعليم وتدريب/معلم خصوصي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "تعليم وتدريب/معلمة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "تعليم وتدريب/معهد لغات": {
+   "post": 6,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/أحذية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/أخصائي مساج": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/أزياء أطفال": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/أزياء رجالية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/أزياء نسائية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/بخور ودخون": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/بوتيك": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/تاجر ملابس": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/تجميل وليزر": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/حلاق أطفال": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/حلاق رجالي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/حناء ونقش": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/خبيرة مكياج": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/خياط": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/رموش وحواجب": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/ساعات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/سبا ومساج": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/شنط": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/صالون تجميل": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/صالون رجالي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/صالون نسائي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/عباية": {
+   "post": 100,
+   "carousel": 0,
+   "story": 87,
+   "video": 0
+  },
+  "جمال وأزياء/عطور": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/عناية بالبشرة والشعر": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/عناية باللحية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/مجوهرات وذهب": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/مصمم أزياء": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/مكياج ومستحضرات تجميل": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/ملابس رياضية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/ملابس مواليد": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "جمال وأزياء/نيل وأظافر": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/أعراس وأفراح": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/أمن وحراسة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/استشارات مالية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/استوديو تصوير": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/بنك وخدمات مالية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/تأجير معدات مناسبات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/تنسيق حدائق": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/تنظيف سجاد وكنب": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/تنظيم حفلات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/توصيل طلبات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/جمعية خيرية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/خدمات تنظيف": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/خدمات منزلية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/رحلات بحرية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/زراعة ومزرعة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/سباك": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/سفر وسياحة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/شاليه ومنتجع": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/شحن وتخليص جمركي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/شركة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/شركة نظافة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/صيانة وتركيب مكيفات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/صيد وبر": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/فندق": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/قاعة مناسبات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/كاتب عدل ومعقب": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/كاميرات مراقبة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/كهربائي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/مؤسسة حكومية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/مبادرة تطوعية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/محاسب قانوني": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/محامي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/مستشار قانوني": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/مشتل": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/مصعد وتكييف مركزي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/مصور": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/مصور فوتوغرافي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/مطبعة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/مغسلة ملابس": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/مكافحة حشرات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/مكتب": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/مكتب خدم": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/مكتب سفريات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/منسق مناسبات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/موسيقى وفرقة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/مونتاج وفيديو": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/نظافة منازل": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/نقل ركاب": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/نقل عفش وأثاث": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/هدايا وتوزيعات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/ورد وهدايا": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "خدمات/وسيط تأمين": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "سيارات وخدمات/بنشرجي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "سيارات وخدمات/بيع سيارات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "سيارات وخدمات/تأجير سيارات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "سيارات وخدمات/تظليل وحماية سيارات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "سيارات وخدمات/تغيير زيت وصيانة سريعة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "سيارات وخدمات/تلميع وعناية بالسيارات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "سيارات وخدمات/دراجات نارية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "سيارات وخدمات/سطحة ونقل سيارات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "سيارات وخدمات/قطع غيار سيارات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "سيارات وخدمات/كهربائي سيارات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "سيارات وخدمات/محل إطارات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "سيارات وخدمات/مغسلة سيارات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "سيارات وخدمات/ميكانيكي سيارات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "سيارات وخدمات/ورشة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "سيارات وخدمات/ورشة سمكرة ودهان": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/أخصائي تغذية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/أخصائي تقويم أسنان": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/أكاديمية رياضية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/أنف وأذن وحنجرة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/تمريض منزلي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/جيم ولياقة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/حمية وتخسيس": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/صيدلاني": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/صيدلية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/طب بديل وحجامة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/طبيب أسنان": {
+   "post": 138,
+   "carousel": 15,
+   "story": 38,
+   "video": 0
+  },
+  "صحة ورياضة/طبيب أطفال": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/طبيب باطنية وقلب": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/طبيب بيطري": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/طبيب جلدية وتجميل": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/طبيب عام": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/طبيب عظام": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/طبيب عيون": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/طبيب نفسي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/طبيبة أسنان": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/طبيبة نساء وولادة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/علاج طبيعي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/عيادة أسنان": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/عيادة بيطرية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/مختبر طبي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/مدرب رياضي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/مدرب شخصي": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/مركز أشعة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/مركز تخاطب وتأهيل": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/مستشفى": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/مستلزمات حيوانات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/مكملات غذائية وفيتامينات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/نظارات وبصريات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/وجبات صحية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "صحة ورياضة/يوغا وبيلاتس": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/أجهزة منزلية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/أسر منتجة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/ألعاب فيديو": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/استيراد وتصدير": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/بيع بالجملة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/تسويق إلكتروني": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/دار نشر": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/دروب شيبينغ": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/شاعر وفنان": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/شركة تقنية": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/صالة ألعاب": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/صانع محتوى": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/صيانة أجهزة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/علاقات عامة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/كاتب محتوى": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/مبرمج": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/متجر إلكتروني": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/متجر جوالات": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/مترجم": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/مدير سوشيال ميديا": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/مستلزمات أطفال": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/مصمم جرافيك": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/مصمم مواقع": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/مصنع": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/مكتبة": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  },
+  "متاجر وتقنية/ممثل ومذيع": {
+   "post": 0,
+   "carousel": 0,
+   "story": 0,
+   "video": 0
+  }
+ }
+}

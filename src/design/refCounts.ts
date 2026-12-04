@@ -1,18 +1,17 @@
-/** reference pictures kept in worker/refs/library/<section>/<button>/<kind>/ (a main field's pictures sit in its home button's folder; the designer LOOKS at 3 of them). Typed by hand and updated after every upload that is CONFIRMED on production; pictures made ready but not uploaded yet go to REF_PENDING. */
-export type RefKind = "post" | "carousel" | "story";
-export const REF_COUNTS: Record<string, Partial<Record<RefKind, number>>> = {
-  coach: { post: 8 },
-  education: { post: 430, carousel: 185, story: 114 }, // 100 flat + 330 posts (188), 185 carousels, 114 stories: counted in the GitHub repo on 2026-12-04
-  dental: { post: 138, carousel: 15, story: 38 }, // made from the PSD/AI files; in library/صحة ورياضة/طبيب أسنان (carousel 008+009 added in 201)
-  abaya: { post: 100, story: 87 }, // Canva abaya search; in library/جمال وأزياء/عباية: counted in the GitHub repo on 2026-12-04 (198)
-};
-export const REF_PENDING: Record<string, Partial<Record<RefKind, number>>> = {
-};
-export const REF_UPDATED = "2026-12-04";
-const sum = (o?: Partial<Record<RefKind, number>>) => Object.values(o ?? {}).reduce((a, b) => a + (b ?? 0), 0);
-export const refTotal = (id: string) => sum(REF_COUNTS[id]);
-export const refPending = (id: string) => sum(REF_PENDING[id]);
+import data from "./refCounts.generated.json";
 
-/** pictures kept for ONE button (worker/refs/buttons/<slug>/<kind>/): typed by hand after upload is confirmed, like REF_COUNTS. Empty until the first button-specific upload. */
-export const REF_BUTTONS: Record<string, Partial<Record<RefKind, number>>> = {};
-export const buttonTotal = (label: string) => sum(REF_BUTTONS[label]);
+/** Reference pictures kept in worker/refs/library/<section>/<button>/<kind>/.
+ *  The numbers are COUNTED from the project files by scripts/ref-counts.mjs before every build (no typing by hand). */
+export type RefKind = "post" | "carousel" | "story";
+export type ButtonRefs = { post: number; carousel: number; story: number; video: number };
+const BUTTONS = (data as { buttons: Record<string, ButtonRefs> }).buttons;
+export const REF_UPDATED = (data as { updated: string }).updated;
+const ZERO: ButtonRefs = { post: 0, carousel: 0, story: 0, video: 0 };
+
+/** pictures held for one button (its own folder); section = the customer-facing section name */
+export const buttonRefs = (section: string, label: string): ButtonRefs => BUTTONS[`${section}/${label}`] ?? ZERO;
+export const picsOf = (r: ButtonRefs) => r.post + r.carousel + r.story;
+
+/** Main fields whose pictures the worker reads for the whole field (worker/index.mjs HOME + REF_FALLBACK); keep in step with it. */
+export const HOME_FIELDS = ["dental", "abaya", "education", "coach"];
+export const REF_FALLBACK: Record<string, string> = { education: "coach", teacher: "coach", driving: "coach" };
