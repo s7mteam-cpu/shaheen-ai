@@ -1851,7 +1851,7 @@ function listJpgs(dir) {
   return out;
 }
 /** kind = post | carousel | story. The designer LOOKS at 3 reference pictures and never copies. Search order, closest first, each level fills what the one before could not:
- 1. the customer's own button (refs/buttons/<slug>/, e.g. the dermatologist button), 2. his main field (refs/<field>/), 3. the other main fields of the same section (e.g. Health & sports). A folder may keep pictures in sub-folders by kind (post / carousel / story) or plain pictures (counted as post). A story with no story pictures borrows posts; a carousel takes at most 1 carousel picture and fills the rest from posts. */
+ 1. the customer's own button (refs/library/<section>/<button>/, e.g. the dermatologist button), 2. his main field (refs/<field>/), 3. the other main fields of the same section (e.g. Health & sports). A folder may keep pictures in sub-folders by kind (post / carousel / story) or plain pictures (counted as post). A story with no story pictures borrows posts; a carousel takes at most 1 carousel picture and fills the rest from posts. */
 let BUTTONS = {}, GROUPS = {};
 try { BUTTONS = JSON.parse(readFileSync(join(here, "fieldbuttons.json"), "utf8")); } catch { /* no map: no button level */ }
 try { GROUPS = JSON.parse(readFileSync(join(here, "fieldgroups.json"), "utf8")); } catch { /* no map: no section level */ }
@@ -1901,9 +1901,9 @@ async function fieldRefs(userId, kind = "post", n = 3) {
       if (kind === "carousel") return [...shuf(own).slice(0, 1), ...shuf(posts)];
       return own.length ? shuf(own) : shuf(posts);
     };
-    const btnSlug = label ? BUTTONS[label] : "";
+    const btnRoot = label && GROUPS[f] ? join(dir("library"), GROUPS[f], label) : ""; // refs/library/<section>/<button>/
     const sibs = GROUPS[f] ? Object.keys(GROUPS).filter((x) => GROUPS[x] === GROUPS[f] && x !== main && existsSync(dir(x))) : [];
-    const levels = [["button", btnSlug ? level(join(dir("buttons"), btnSlug)) : []], ["field", main ? level(dir(main)) : []], ["section", shuf(sibs.flatMap((x) => level(dir(x))))]];
+    const levels = [["button", btnRoot ? level(btnRoot) : []], ["field", main ? level(dir(main)) : []], ["section", shuf(sibs.flatMap((x) => level(dir(x))))]];
     const pick = [], from = [];
     for (const [name, files] of levels) {
       const take = files.filter((x) => !pick.includes(x)).slice(0, n - pick.length);
