@@ -1889,7 +1889,11 @@ async function fieldRefs(userId, kind = "post", n = 3) {
     if (f.startsWith("custom:") && /مدرب|مدربة|كوتش|تدريب|تطوير|دورة|دورات|محاضر|استشار|ورشة|ورش/.test(f)) f = "coach";
     if (f.startsWith("custom:")) { const near = await nearestButton(label); if (near) { label = near; f = FIELD_PARENTS[near] ?? f; } } // his own words → the closest button (70%+), else no reference level
     const dir = (x) => join(here, "refs", x);
-    const main = /^[a-z]+$/.test(f) && existsSync(dir(f)) ? f : REF_FALLBACK[f];
+    // a main field's pictures live in refs/<field>/ (old) or inside one of its buttons' folders in refs/library/<section>/<button>/ (after the owner tidied them there)
+    const HOME = { dental: ["طبيب أسنان", "عيادة أسنان", "طبيبة أسنان", "أخصائي تقويم أسنان"], abaya: ["عباية"], education: ["أكاديمية تعليمية", "مدرسة", "معلم خصوصي", "مركز دروس", "جامعة وكلية"], coach: ["مدرب", "كوتش حياة", "مدرب تطوير", "مركز تدريب"] };
+    const hasPics = (r) => existsSync(r) && listJpgs(r).length > 0;
+    const mainDir = (x) => { if (hasPics(dir(x))) return dir(x); for (const l of HOME[x] ?? []) { const r = join(dir("library"), GROUPS[x] ?? "", l); if (hasPics(r)) return r; } return ""; };
+    const main = /^[a-z]+$/.test(f) && mainDir(f) ? f : (REF_FALLBACK[f] && mainDir(REF_FALLBACK[f]) ? REF_FALLBACK[f] : undefined);
     const shuf = (a) => a.slice().sort(() => Math.random() - 0.5);
     const level = (root) => { // the pictures of one folder, for this kind
       if (!root || !existsSync(root)) return [];
@@ -1902,8 +1906,8 @@ async function fieldRefs(userId, kind = "post", n = 3) {
       return own.length ? shuf(own) : shuf(posts);
     };
     const btnRoot = label && GROUPS[f] ? join(dir("library"), GROUPS[f], label) : ""; // refs/library/<section>/<button>/
-    const sibs = GROUPS[f] ? Object.keys(GROUPS).filter((x) => GROUPS[x] === GROUPS[f] && x !== main && existsSync(dir(x))) : [];
-    const levels = [["button", btnRoot ? level(btnRoot) : []], ["field", main ? level(dir(main)) : []], ["section", shuf(sibs.flatMap((x) => level(dir(x))))]];
+    const sibs = GROUPS[f] ? Object.keys(GROUPS).filter((x) => GROUPS[x] === GROUPS[f] && x !== main && mainDir(x)) : [];
+    const levels = [["button", btnRoot ? level(btnRoot) : []], ["field", main ? level(mainDir(main)) : []], ["section", shuf(sibs.flatMap((x) => level(mainDir(x))))]];
     const pick = [], from = [];
     for (const [name, files] of levels) {
       const take = files.filter((x) => !pick.includes(x)).slice(0, n - pick.length);
