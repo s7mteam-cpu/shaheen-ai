@@ -11,7 +11,7 @@ import { createClient } from "@supabase/supabase-js";
 import { PDFDocument } from "pdf-lib";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, openSync, readSync, closeSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, writeFile, rm, mkdir, rename } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -1841,12 +1841,13 @@ const REF_FALLBACK = { education: "coach", teacher: "coach", driving: "coach" };
 let FIELD_PARENTS = {};
 try { FIELD_PARENTS = JSON.parse(readFileSync(join(here, "fieldparents.json"), "utf8")); } catch { /* no map: only the keyword rule below applies */ }
 /** every .jpg under a folder (sub-folders included, e.g. refs/education/post/school/001.jpg) */
+function isRealJpeg(p) { try { const fd = openSync(p, "r"); const b = Buffer.alloc(3); readSync(fd, b, 0, 3, 0); closeSync(fd); return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff; } catch { return false; } }
 function listJpgs(dir) {
   const out = [];
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, e.name);
     if (e.isDirectory()) out.push(...listJpgs(full));
-    else if (e.name.toLowerCase().endsWith(".jpg")) out.push(full);
+    else if (e.name.toLowerCase().endsWith(".jpg") && isRealJpeg(full)) out.push(full); // a file named .jpg that is really WebP/PNG would make the AI refuse the whole job
   }
   return out;
 }
