@@ -10,7 +10,8 @@ import { getL } from "@/lib/server/lang";
 import { MODEL_CATALOG, FAMILY_NAME, cleanModelMap, type ModelFamily } from "@/lib/models";
 import { BACKGROUND_AI, TOOL_AI, familyOfModel } from "@/lib/aiMap";
 import { ModelsForm } from "./models/ModelsForm";
-import { pauseProvider, setToolAi, setToolEnabled, setToolMsg } from "./hubActions";
+import { pauseProvider, setToolAi, setToolEnabled, setToolMsg, set3d } from "./hubActions";
+import { feat3dOn } from "@/lib/server/feat3d";
 
 export const dynamic = "force-dynamic";
 const ENV: Record<ModelFamily, string> = { claude: "ANTHROPIC_API_KEY", google: "GEMINI_API_KEY", elevenlabs: "ELEVENLABS_API_KEY", fal: "FAL_KEY" };
@@ -51,6 +52,7 @@ export default async function AiHub() {
   const famOf = (m: string) => (m === "chat" ? FAM_OF_PROVIDER[ai.chat_provider] : m === "copy" ? FAM_OF_PROVIDER[ai.copy_provider] : familyOfModel(m)) ?? "claude";
   const Model = ({ m }: { m: string }) => { const f = famOf(m), r = real(m); return <code dir="ltr" className={`inline-block rounded px-1.5 py-0.5 text-[12px] font-bold ${PILL[f]}`}>{r || "—"}</code>; };
 
+  const on3d = await feat3dOn();
   const rows = tools.map((t) => {
     const allowed = Object.keys(toolProviders[t.id] ?? {}) as ProviderId[];
     const provider = (t.provider && (allowed.includes(t.provider as ProviderId) || !allowed.length) ? t.provider : allowed[0] ?? t.provider ?? "") as string;
@@ -77,6 +79,15 @@ export default async function AiHub() {
       </div>
       {bad?.to && <p className="rounded-lg bg-red-50 p-3 text-sm font-semibold text-red-800">تنبيه: النموذج «{bad.to}» (بدل «{bad.from}») رفضه المزوّد{bad.at ? ` بتاريخ ${new Date(bad.at).toLocaleString("ar-KW", { timeZone: "Asia/Kuwait" })}` : ""}، فاشتغل الأصلي مكانه. صحّح الاسم بالقسم 3 أو رجّع الأصلي.</p>}
 
+
+      {/* ميزة الـ3D */}
+      <section className="card flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[16px] font-bold text-navy-900">{L("ميزة الـ3D")} · <span className={on3d ? "text-emerald-700" : "text-red-700"}>{on3d ? L("شغّالة") : L("مطفية")}</span></h2>
+          <p className="mt-1 text-[13px] leading-6 text-subtle">{L("تخص أداة الموشن جرافيك فقط. لما تكون مطفية: رسمات «زجاج» و«صلصال» تطلع بالشكل العادي (ماركر)، وخيار «زجاج» يختفي من القائمة. باقي الأدوات ما تتأثر.")}</p>
+        </div>
+        <form action={set3d}><input type="hidden" name="on" value={on3d ? "0" : "1"} /><button className={`btn px-4 py-2 text-[13px] ${on3d ? "btn-outline text-red-700" : "btn-primary"}`}>{on3d ? L("طفّها") : L("شغّلها")}</button></form>
+      </section>
 
       {/* 1 */}
       <section className="flex flex-col gap-3">

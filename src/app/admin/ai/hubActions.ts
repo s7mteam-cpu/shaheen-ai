@@ -79,3 +79,14 @@ export async function setToolMsg(form: FormData) {
   done();
   revalidatePath("/app/tools");
 }
+
+/** «ميزة الـ3D» switch: off by default. Off = the 3D library and the ready 3D studio are not offered to the designer, and the 3D drawing looks are hidden. */
+export async function set3d(form: FormData) {
+  const me = await requireAdmin("tools");
+  if (!me) throw new Error("تشغيل وإيقاف الأدوات يحتاج صلاحية «الأدوات والأسعار».");
+  const on = form.get("on") === "1";
+  const { error } = await createAdminClient().from("site_content").upsert({ key: "feat3d", value: { enabled: on }, updated_at: new Date().toISOString() });
+  if (error) throw new Error("ما انحفظ التغيير.");
+  await audit(me, on ? "feat3d_on" : "feat3d_off", undefined, "ميزة الـ3D");
+  done(); revalidatePath("/app", "layout");
+}

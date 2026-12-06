@@ -47,6 +47,7 @@ import { getL } from "@/lib/server/lang";
 import { LikeNote } from "@/components/app/LikeNote";
 import { loadTemplate } from "@/lib/server/templates";
 import { loadLike } from "@/lib/server/like";
+import { feat3dOn } from "@/lib/server/feat3d";
 import { DemoVideo } from "@/components/DemoVideo";
 
 type P = { params: Promise<{ id: string }>; searchParams: Promise<{ fm?: string; job?: string; like?: string; idea?: string; tpl?: string }> };
@@ -157,7 +158,7 @@ async function motion(jobId: string | undefined, tool: ToolRow, balance: number,
   const { data: kit } = await supabase.from("brand_kits").select("business_name,industry").maybeSingle();
   const savedInd = savedField(String(kit?.industry ?? ""));
   if (toolId === "real-scenes") return <RealScenesStart costPer15={tool.credit_cost} aiX={(await extraPricing()).ai_clip_x} balance={balance} brand={kit?.business_name ?? undefined} voices={content.voices.items} industry={savedInd} />;
-  return <MotionStart template={template} likeId={likeId} idea={idea} costPer15={tool.credit_cost} balance={balance} brand={kit?.business_name ?? undefined} voices={content.voices.items} industry={savedInd} />;
+  return <MotionStart template={template} likeId={likeId} idea={idea} costPer15={tool.credit_cost} balance={balance} brand={kit?.business_name ?? undefined} voices={content.voices.items} industry={savedInd} allow3d={await feat3dOn()} />;
 }
 
 /** Smart montage: once the worker planned the edit, the customer edits it live here. */

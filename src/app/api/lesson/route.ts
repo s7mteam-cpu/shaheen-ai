@@ -4,6 +4,7 @@ import { CHAR_GENDER } from "@/remotion/characters";
 import { resolveTerrain } from "@/lib/server/maptiler";
 import { voiceGender } from "@/lib/voiceGender";
 import { loadLike, likeText } from "@/lib/server/like";
+import { feat3dOn } from "@/lib/server/feat3d";
 import { loadTemplate, templateText } from "@/lib/server/templates";
 import { NextResponse } from "next/server";
 import { guardContent } from "@/lib/server/moderation";
@@ -308,7 +309,9 @@ export async function POST(req: Request) {
     const forced = motion && (b.panel === "light" || b.panel === "dark");
     const fits = (x: BoardStyle) => !forced || DARK_BOARDS.includes(x) === (panel === "dark");
     // three separate choices: the look of the pictures, the look of the cartoon character, and the background
-    const dstyle = look !== "images" ? DSTYLES.find((x) => x[0] === b.dstyle)?.[0] : undefined;
+    // «glass» and «clay» drawings are real 3D objects: while the admin's 3D switch is off they are drawn as the normal marker look
+    const want3d = look !== "images" ? DSTYLES.find((x) => x[0] === b.dstyle)?.[0] : undefined;
+    const dstyle = (want3d === "glass" || want3d === "clay") && !(await feat3dOn()) ? undefined : want3d;
     const cstyle = look === "cartoon" ? DSTYLES.find((x) => x[0] === b.cstyle)?.[0] : undefined;
     const chosenBoard = boards.includes(b.board as BoardStyle) ? (b.board as BoardStyle) : undefined;
     const forcedBoard = chosenBoard ? undefined : (cstyle && cstyle !== "marker" ? DSTYLE_BOARD[cstyle] : undefined) ?? (dstyle && dstyle !== "marker" ? DSTYLE_BOARD[dstyle] : undefined); // only when the customer left the background on «auto»
