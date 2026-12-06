@@ -14,6 +14,5 @@ export async function is3dOn() {
   return cache.on;
 }
 
-/** when 3D is off the designer is never told about it: rules 1ج (three), 1ط (physical subject), 1ي (studio3d), 1د (model quality) are dropped.
- * TEST (temporary): 1ز (Anime.js) and 1ح (GSAP) are dropped too, to find out whether the motion libraries changed the look. */
-export const strip3dRules = (text) => String(text).split("\n").filter((l) => !/^1[جطيدزح]\./.test(l)).join("\n");
+/** when 3D is off the designer is never told about it: rules 1ج (three), 1ط (physical subject), 1ي (studio3d), 1د (model quality) are dropped */
+export const strip3dRules = (text) => String(text).split("\n").filter((l) => !/^1[جطيد]\./.test(l)).join("\n");
