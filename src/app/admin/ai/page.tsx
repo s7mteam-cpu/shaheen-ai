@@ -84,7 +84,7 @@ export default async function AiHub() {
       <section className="card flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="min-w-0 flex-1">
           <h2 className="text-[16px] font-bold text-navy-900">{L("ميزة الـ3D")} · <span className={on3d ? "text-emerald-700" : "text-red-700"}>{on3d ? L("شغّالة") : L("مطفية")}</span></h2>
-          <p className="mt-1 text-[13px] leading-6 text-subtle">{L("تخص أداة الموشن جرافيك فقط. لما تكون مطفية: رسمات «زجاج» و«صلصال» تطلع بالشكل العادي (ماركر)، وخيار «زجاج» يختفي من القائمة. باقي الأدوات ما تتأثر.")}</p>
+          <p className="mt-1 text-[13px] leading-6 text-subtle">{L("تخص أدوات الموشن جرافيك فقط (التصميم بالذكاء + الدروس والإعلانات). لما تكون مطفية: الذكاء ما يعرف مكتبة الـ3D ولا استوديو الـ3D الجاهز (أسنان، جوال، بطاقة، عملة…)، ورسمات «زجاج» و«صلصال» تطلع بالشكل العادي. المونتاج المبتكر وباقي الأدوات ما تتأثر.")}</p>
         </div>
         <form action={set3d}><input type="hidden" name="on" value={on3d ? "0" : "1"} /><button className={`btn px-4 py-2 text-[13px] ${on3d ? "btn-outline text-red-700" : "btn-primary"}`}>{on3d ? L("طفّها") : L("شغّلها")}</button></form>
       </section>

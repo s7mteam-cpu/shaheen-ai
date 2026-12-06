@@ -3,6 +3,7 @@
 import { claude } from "./freegen.mjs";
 import { geminiFetch } from "./gemgate.mjs";
 import { modelFor } from "./models.mjs";
+import { is3dOn, strip3dRules } from "./feat3d.mjs";
 import { BRAND_PATHS } from "./brandpaths.mjs";
 import { ICONS } from "./iconlib.mjs";
 
@@ -85,10 +86,12 @@ export function geminiPrompt(plan, idea, retry) {
 /** Calls Gemini (key + model come from Railway variables). Returns { html, usage }. */
 export async function geminiHtml({ plan, idea, retry, model: pick, system, user, images = [] }) {
   const model = await modelFor(/^gemini-[a-z0-9.-]{2,40}$/.test(String(pick ?? "")) ? pick : (process.env.GEMINI_MODEL || "gemini-3.8-flash"));
+  // «ميزة الـ3D» off: only the main designer rules (no custom system text) lose the 3D library/studio lines; the other callers keep their own rules
+  const sysText = system == null && !(await is3dOn()) ? strip3dRules(RULES) : (system ?? RULES);
   // streaming (SSE): the answer arrives in pieces, so a long thinking + long code never hits Node's 5-minute "waiting for headers" limit
   let res;
   try {
-    ({ res } = await geminiFetch({ model, method: "streamGenerateContent", sse: true, timeout: 900_000, body: JSON.stringify({ systemInstruction: { parts: [{ text: system ?? RULES }] }, contents: [{ role: "user", parts: [...images.map((data) => ({ inlineData: { mimeType: "image/jpeg", data } })), { text: user ?? geminiPrompt(plan, idea, retry) }] }], generationConfig: { temperature: 1, maxOutputTokens: 60000 } }) }));
+    ({ res } = await geminiFetch({ model, method: "streamGenerateContent", sse: true, timeout: 900_000, body: JSON.stringify({ systemInstruction: { parts: [{ text: sysText }] }, contents: [{ role: "user", parts: [...images.map((data) => ({ inlineData: { mimeType: "image/jpeg", data } })), { text: user ?? geminiPrompt(plan, idea, retry) }] }], generationConfig: { temperature: 1, maxOutputTokens: 60000 } }) }));
   } catch (e) { throw new Error(`gemini اتصال فشل (النموذج: ${model}): ${String(e?.cause?.code ?? e?.cause?.message ?? e?.message ?? e).slice(0, 160)}`); }
   if (!res.ok) throw new Error(`gemini ${res.status} (النموذج: ${model}): ${(await res.text()).slice(0, 220)}`);
   let txt = "", usage = null, finish = "", buf = "";
