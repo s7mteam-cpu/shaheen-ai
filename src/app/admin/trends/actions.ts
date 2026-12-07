@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/server/auth";
-import { GROUPS, learnFromCustomers, researchGroup } from "@/lib/server/trends";
+import { learnFromCustomers, researchGroup, RESEARCH_GROUPS } from "@/lib/server/trends";
 
 async function guard() {
   if (!(await requireAdmin("trends"))) throw new Error("غير مصرّح");
@@ -25,7 +25,7 @@ export async function setTrend(form: FormData) {
 export async function runResearch(form: FormData) {
   await guard();
   const g = String(form.get("group"));
-  if (!GROUPS.includes(g)) return;
+  if (!RESEARCH_GROUPS.includes(g)) return;
   await researchGroup(g);
   done();
 }

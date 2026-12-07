@@ -31,7 +31,7 @@ const uiPick = (id) => {
   const c = ui().cues.find((x) => x.cue === m[1]);
   const file = join(UI_DIR, m[2], `${m[1]}.mp3`);
   if (!c || !ui().packs.some((p) => p.name === m[2]) || !existsSync(file)) return null;
-  return { id: `ui-${m[2]}-${m[1]}`, file, sync: 0, vo: Math.max(-14, Math.min(-3, 20 * Math.log10(Math.max(0.05, c.vol) * 2.2))) };
+  return { id: `ui-${m[2]}-${m[1]}`, file, rel: `ui/${m[2]}/${m[1]}.mp3`, sync: 0, vo: Math.max(-14, Math.min(-3, 20 * Math.log10(Math.max(0.05, c.vol) * 2.2))) };
 };
 
 const SYSTEM = `You are the sound designer of a short vertical motion-graphics promo (Arabic voice-over).
@@ -46,7 +46,7 @@ Answer with ONE JSON object only, no markdown: {"sfx":[{"at":0.3,"id":"","text":
 const SOFT = 0.7; // «soft» is 3 dB under «normal»
 
 /** returns [{ file, t, vol, dur?, keep? }] ready for the mixer, or [] */
-export async function sceneSfx({ scenes, idea, seconds, dir, id }) {
+export async function sceneSfx({ scenes, idea, seconds, dir, id, libOnly = false }) {
   if (!Array.isArray(scenes) || !scenes.length) return [];
   const lib = kit(), byId = new Map(lib.map((x) => [x.id, x]));
   let list = [];
@@ -67,9 +67,9 @@ export async function sceneSfx({ scenes, idea, seconds, dir, id }) {
   const one = async (x, i) => {
     if (x.k) { // from the library: line its sync point up with the moment, level as the kit says for under a voice
       const g = Math.pow(10, (Number(x.k.vo) || -6) / 20) * (x.soft ? SOFT : 1);
-      return { file: x.k.file ?? join(KIT_DIR, `${x.k.id}.mp3`), t: +Math.max(0, x.at - (Number(x.k.sync) || 0)).toFixed(3), vol: +g.toFixed(3), text: x.k.id, keep: true };
+      return { file: x.k.file ?? join(KIT_DIR, `${x.k.id}.mp3`), t: +Math.max(0, x.at - (Number(x.k.sync) || 0)).toFixed(3), vol: +g.toFixed(3), text: x.k.id, rel: x.k.rel ?? `kit/${x.k.id}.mp3`, keep: true };
     }
-    if (!key) return null;
+    if (!key || libOnly) return null; // the montage keeps only library sounds (its studio mixes them again later)
     try {
       const call = () => fetch("https://api.elevenlabs.io/v1/sound-generation?output_format=mp3_44100_128", {
         method: "POST", signal: AbortSignal.timeout(60_000),

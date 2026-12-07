@@ -1,0 +1,100 @@
+// «لقطات التغطية المتحركة» for the creative montage: every cutaway picture (drawn for a "cutaway" cue) is turned into a short moving clip by Google's
+// video model (the same model as «مشاهد واقعية»), then laid INTO the customer's video at the cue's seconds, under the graphics layer, so the big words stay on top.
+// Best-effort: a clip that fails or comes late is skipped and that cutaway stays the still picture with its camera push.
+import { readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { modelFor } from "./models.mjs";
+import { noteUsage } from "./usage.mjs";
+
+const BASE = "https://generativelanguage.googleapis.com/v1beta";
+const MODEL = "gemini-omni-1.1-flash";
+
+function findVideo(o) {
+  if (!o || typeof o !== "object") return null;
+  if (o.type === "video" || (typeof o.mime_type === "string" && o.mime_type.startsWith("video/"))) {
+    const data = typeof o.data === "string" ? o.data : undefined;
+    const uri = typeof o.uri === "string" ? o.uri : typeof o.url === "string" ? o.url : undefined;
+    if (data || uri) return { data, uri };
+  }
+  for (const v of Object.values(o)) { const f = findVideo(v); if (f) return f; }
+  return null;
+}
+
+/** one picture → one moving clip (mp4 file), or null */
+async function animate({ still, prompt, aspect, out, deadline }) {
+  const key = process.env.GEMINI_VIDEO_API_KEY || process.env.GEMINI_API_KEY;
+  if (!key) return null;
+  const text = `Use the attached image as the very first frame of the video and animate it naturally and cinematically: ${String(prompt).slice(0, 700)}. Smooth realistic motion, slow camera push, dramatic light, no on-screen text, no letters, no logos, no subtitles.`;
+  try {
+    const img = await readFile(still);
+    const r = await fetch(`${BASE}/interactions`, {
+      method: "POST", signal: AbortSignal.timeout(90_000), headers: { "x-goog-api-key": key, "content-type": "application/json" },
+      body: JSON.stringify({ model: await modelFor(MODEL), input: [{ type: "image", data: img.toString("base64"), mime_type: "image/jpeg" }, { type: "text", text }], background: true, store: true, response_format: { type: "video", aspect_ratio: aspect === "16:9" ? "16:9" : "9:16", resolution: "720p" } }),
+    });
+    let d = await r.json().catch(() => ({}));
+    if (!r.ok) { console.error("fx clip start", r.status, d?.error?.message ?? ""); return null; }
+    const id = String(d.id ?? d.name ?? "").replace(/^interactions\//, "");
+    let v = findVideo(d);
+    while (!v && id && Date.now() < deadline) {
+      await new Promise((res) => setTimeout(res, 6000));
+      const p = await fetch(`${BASE}/interactions/${id}`, { headers: { "x-goog-api-key": key }, signal: AbortSignal.timeout(60_000) }).catch(() => null);
+      if (!p) continue;
+      d = await p.json().catch(() => ({}));
+      if (!p.ok) { console.error("fx clip poll", p.status, d?.error?.message ?? ""); return null; }
+      v = findVideo(d);
+      if (!v && /fail|cancel|error|incomplete/i.test(String(d.status ?? ""))) { console.error("fx clip", d.status); return null; }
+    }
+    if (!v) { console.error("fx clip timeout"); return null; }
+    let buf;
+    if (v.data) buf = Buffer.from(v.data, "base64");
+    else {
+      let host = ""; try { const u = new URL(v.uri); host = u.protocol === "https:" ? u.hostname : ""; } catch { /* not a url */ }
+      if (!/(^|\.)googleapis\.com$/i.test(host) && !/(^|\.)googleusercontent\.com$/i.test(host)) { console.error("fx clip link", host); return null; } // only Google's own file hosts
+      const res = await fetch(v.uri, { headers: { "x-goog-api-key": key }, redirect: "follow", signal: AbortSignal.timeout(180_000) });
+      if (!res.ok) { console.error("fx clip download", res.status); return null; }
+      buf = Buffer.from(await res.arrayBuffer());
+    }
+    if (buf.length < 10_000) return null;
+    await writeFile(out, buf);
+    noteUsage({ provider: "google", model: MODEL, source: "فيديو Google", units: 8 });
+    return out;
+  } catch (e) { console.error("fx clip", e?.message ?? e); return null; }
+}
+
+/** every cutaway that has its picture → [{ id, s, e, file }] (the ones Google made in time). Two at a time. */
+export async function cutawayClips({ items, aspect, dir, deadline }) {
+  const out = [];
+  for (let i = 0; i < items.length; i += 2) {
+    const got = await Promise.all(items.slice(i, i + 2).map(async (x) => {
+      if (!existsSync(x.still)) return null;
+      const f = await animate({ still: x.still, prompt: x.prompt, aspect, out: join(dir, `clip-${x.id}.mp4`), deadline });
+      return f ? { id: x.id, s: x.s, e: x.e, file: f } : null;
+    }));
+    out.push(...got.filter(Boolean));
+  }
+  console.log(`fx clips: asked ${items.length}, made ${out.length}`);
+  return out;
+}
+
+/** lays the clips into the video at their seconds (picture only; his voice stays). The length and the frame count never change. Returns the new file, or "" */
+export async function layClips({ d, base, clips, out, W, H, FPS }) {
+  const ok = clips.filter((c) => existsSync(c.file) && c.e - c.s >= 0.8);
+  if (!ok.length) return "";
+  try {
+    const args = ["-i", base];
+    const chains = []; let cur = "[0:v]";
+    ok.forEach((c, i) => {
+      const len = (c.e - c.s).toFixed(3);
+      args.push("-i", c.file);
+      // the middle of the clip (where the motion is steady), filled to the frame, shifted to start at its cue
+      chains.push(`[${i + 1}:v]trim=start=0.6:duration=${len},setpts=PTS-STARTPTS+${c.s.toFixed(3)}/TB,scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=${FPS},format=yuv420p[k${i}]`);
+      chains.push(`${cur}[k${i}]overlay=enable='between(t,${c.s.toFixed(3)},${c.e.toFixed(3)})':eof_action=pass[v${i}]`);
+      cur = `[v${i}]`;
+    });
+    await d.ff([...args, "-filter_complex", chains.join(";"), "-map", cur, "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", "-c:a", "copy", "-r", String(FPS), out]);
+    const a = await d.countFrames(base).catch(() => 0), b = await d.countFrames(out).catch(() => -1);
+    if (a && Math.abs(a - b) > 1) { console.error("fx clips frames", a, b); return ""; } // never trade sync for a clip
+    return out;
+  } catch (e) { console.error("fx lay clips", e?.message ?? e); return ""; }
+}

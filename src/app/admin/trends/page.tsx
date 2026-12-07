@@ -2,7 +2,7 @@ import { guardPage } from "@/lib/server/auth";
 import { getL } from "@/lib/server/lang";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { INDUSTRIES } from "@/design/industries";
-import { GROUPS, SCOPES } from "@/lib/server/trends";
+import { RESEARCH_GROUPS, SCOPES } from "@/lib/server/trends";
 import { runCustomers, runResearch, setTrend } from "./actions";
 import { Pending } from "./pending";
 
@@ -61,7 +61,7 @@ export default async function Trends({ searchParams }: { searchParams: Promise<{
       <details className="card p-4">
         <summary className="cursor-pointer font-semibold text-navy-900">{L("⚡ شغّل البحث الحين")}</summary>
         <div className="mt-3 flex flex-wrap gap-2">
-          {GROUPS.map((g) => <form key={g} action={runResearch}><input type="hidden" name="group" value={g} /><button className="chip">{L(g)}</button></form>)}
+          {RESEARCH_GROUPS.map((g) => <form key={g} action={runResearch}><input type="hidden" name="group" value={g} /><button className="chip">{L(g)}</button></form>)}
           <form action={runCustomers}><button className="chip">{L("📊 تعلّم من العملاء")}</button></form>
         </div>
         <p className="mt-2 text-[13px] text-subtle">{L("البحث ياخذ دقيقة أو دقيقتين، خلّ الصفحة مفتوحة.")}</p>

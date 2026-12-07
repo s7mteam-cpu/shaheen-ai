@@ -9,6 +9,14 @@ import { cleanMine, mineBlock } from "@/lib/mine";
 export type Scope = "all" | "post" | "ads" | "carousel" | "motion" | "montage" | "bcard" | "invite";
 export const SCOPES: [Scope, string][] = [["all", "الكل"], ["post", "البوستات"], ["carousel", "الكاروسيل"], ["ads", "الإعلانات"], ["motion", "الموشن جرافيك"], ["montage", "المونتاج"], ["bcard", "بطاقات العمل"], ["invite", "دعوات المناسبات"]];
 export const GROUPS = [...new Set(INDUSTRIES.map((i) => i.group))];
+/** «أساليب المونتاج والموشن»: one research for every field, about the editing craft itself (fonts, kinetic words, captions, cutaways, transitions, sound) */
+export const STYLE_GROUP = "أساليب المونتاج والموشن";
+export const RESEARCH_GROUPS = [...GROUPS, STYLE_GROUP];
+const STYLE_SYSTEM = `أنت باحث ترندات مونتاج وموشن جرافيك. تبحث بالإنترنت عن أقوى أساليب التحرير المنتشرة هالفترة بالريلز والتيك توك والشورتس (عربي وخليجي أولاً، ثم عالمي)، لكل المجالات.
+المصادر: TikTok Creative Center، حسابات المونتيرز المعروفة وتحليلاتهم، مواقع ومدونات المونتاج والموشن المعروفة (Adobe وCanva وCapCut وMotion Array وSchool of Motion وغيرها)، وأي تحليل موثوق لفيديوهات ناجحة.
+استخرج الأساليب اللي تتكرر عند الأقوى أداءً: الخطوط العربية الرائجة وتنسيقها، حركة دخول وخروج الكلمات، ستايلات الترجمة (عدد الكلمات، الحجم، تمييز الكلمة)، النص خلف المتحدث أو حوله، لقطات التغطية (B-roll) ومدتها، الانتقالات، الإيقاع والقطع، والمؤثرات الصوتية. لا تنسخ عمل أحد، فقط الأسلوب.
+لا تخترع أرقام ولا مصادر: كل اقتراح لازم له مصدر حقيقي فتحته. "instruction" تعليمات عملية مباشرة للمخرج والمصمم الآليين (جملة أو جملتين)، بدون ذكر أسماء خطوط أجنبية لا تدعم العربي.
+أعد JSON فقط: [{"title": "عنوان قصير", "insight": "وش لاحظت ولماذا ينجح (جملتين)", "instruction": "...", "scope": "montage|motion|all", "industry": "all", "sources": [{"title": "...", "url": "https://..."}]}] بحد أقصى 8.`;
 const DROP_DAYS = 90;               // …and is ignored after three
 
 const TREND_SCOPE: Partial<Record<TeamScope, Scope>> = { deck: "post", photo: "post", clip: "motion", lesson: "motion" };
@@ -64,12 +72,13 @@ type Found = { title?: string; insight?: string; instruction?: string; scope?: s
 /** Weekly research for one group of fields: Claude searches the web for what performs best now. */
 export async function researchGroup(group: string) {
   const fields = INDUSTRIES.filter((i) => i.group === group);
-  const system = `أنت باحث ترندات تسويق ومحتوى خليجي. تبحث بالإنترنت عن أقوى المحتوى انتشاراً وأداءً هالفترة (البوستات، الإعلانات، الكاروسيل، الموشن جرافيك، المونتاج والريلز) لمجالات: ${fields.map((f) => `${f.id} (${f.label})`).join("، ")}.
+  const style = group === STYLE_GROUP;
+  const system = style ? STYLE_SYSTEM : `أنت باحث ترندات تسويق ومحتوى خليجي. تبحث بالإنترنت عن أقوى المحتوى انتشاراً وأداءً هالفترة (البوستات، الإعلانات، الكاروسيل، الموشن جرافيك، المونتاج والريلز) لمجالات: ${fields.map((f) => `${f.id} (${f.label})`).join("، ")}.
 المصادر الأهم: TikTok Creative Center (Top Ads والترندات، الكويت والخليج)، Meta Ad Library، تقارير ترندات Canva وAdobe وFigma، مواقع التسويق والتصميم المعروفة، وأي تحليل لإعلانات خليجية ناجحة.
 استخرج الأنماط اللي تتكرر عند الأقوى أداءً (الهوك، الطول، ترتيب المشاهد، الألوان، الخطوط، أسلوب النص، الترجمة، الملصقات، التخطيط) — لا تنسخ تصميم أو نص أحد، فقط الأسلوب.
 ركّز على اللي يناسب السوق الخليجي والكويتي. لا تخترع أرقام ولا مصادر: كل اقتراح لازم له مصدر حقيقي فتحته.
 أعد JSON فقط: [{"title": "عنوان قصير", "insight": "وش لاحظت ولماذا ينجح (جملتين)", "instruction": "تعليمات عملية مباشرة للمصمم الآلي (جملة أو جملتين)", "scope": "all|post|ads|carousel|motion|montage|bcard|invite|lesson", "industry": "id المجال أو ${group}", "sources": [{"title": "...", "url": "https://..."}]}] — من 3 إلى 6 اقتراحات.`;
-  const ask = `ابحث الحين (${new Date().toISOString().slice(0, 10)}) عن أحدث وأقوى المحتوى لمجالات «${group}» وأعد الاقتراحات.`;
+  const ask = style ? `ابحث الحين (${new Date().toISOString().slice(0, 10)}) عن أحدث وأقوى أساليب المونتاج والموشن المنتشرة وأعد الاقتراحات.` : `ابحث الحين (${new Date().toISOString().slice(0, 10)}) عن أحدث وأقوى المحتوى لمجالات «${group}» وأعد الاقتراحات.`;
   // Works with whichever AI the site has: Claude (web search) or Gemini (Google Search). Nothing here is tied to one provider.
   // Cheapest first: Gemini (Google Search has a free daily allowance), then Claude's small model.
   // Set TRENDS_PROVIDER=claude in Vercel to always use Claude.
@@ -84,7 +93,7 @@ export async function researchGroup(group: string) {
   }
   const a = text.indexOf("["), b = text.lastIndexOf("]");
   const list = (a >= 0 && b > a ? JSON.parse(text.slice(a, b + 1)) : []) as Found[];
-  return save(list, "research", group);
+  return save(list, "research", style ? "all" : group);
 }
 
 async function viaClaude(system: string, ask: string) {

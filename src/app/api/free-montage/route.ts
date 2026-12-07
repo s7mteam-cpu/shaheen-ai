@@ -93,9 +93,12 @@ export async function POST(req: Request) {
   const music = false; // v302: no AI background music (the customer uploads their own); was: !musicFile && b.music === true && eng.fxMusic; // «موسيقى خلفية»: only when the admin offers it (it calls a paid music service)
   // v295: the AI pictures are priced like every AI picture (one price each). The worker draws round(seconds / 8) of them, 1 to 8 per video (see fxflow.mjs).
   const picCount = img ? Math.max(1, Math.min(8, Math.round(bsecs / 8))) : 0;
-  const picsCost = picCount * (await extraPricing()).ai_image_cost;
-  const cost = Math.ceil((bsecs * tool.credit_cost) / 30) + Math.ceil((bsecs * ((behind || bgImg ? eng.fxBehindCost : 0) + (music ? eng.fxMusicCost : 0))) / 60) + picsCost;
-  const input = { kind: "fx", mode: "new", video, seconds: bsecs, ...(limit ? { limit } : {}), notes, fx, styles, depth, ...(styleDesc ? { styleDesc } : {}), captions: b.captions !== false, model: eng.model, maxSeconds, ...(eng.fxReview ? { review: true } : {}), ...(behind ? { behind: true } : {}), ...(img ? { img } : {}), ...(music ? { music: true } : {}), ...(bgImg ? { bg: bgText, bgImg } : {}), ...(musicFile ? { musicFile } : {}), ...(b.tight === true ? { tight: true } : {}), ...(b.sfx === false ? { sfx: false } : {}), ...(b.moves === false ? { moves: false } : {}), ...(photos.length ? { photos } : {}), ...(colors.length ? { colors } : {}) };
+  const xp = await extraPricing();
+  const picsCost = picCount * xp.ai_image_cost;
+  const clips = b.clips === true && !!img; // «لقطات تغطية متحركة»: each picture can become a moving Google clip, priced as «ai_clip_x» pictures
+  const clipsCost = clips ? picCount * xp.fx_clip_cost : 0; // its own price in «أسعار إضافية»
+  const cost = Math.ceil((bsecs * tool.credit_cost) / 30) + Math.ceil((bsecs * ((behind || bgImg ? eng.fxBehindCost : 0) + (music ? eng.fxMusicCost : 0))) / 60) + picsCost + clipsCost;
+  const input = { kind: "fx", mode: "new", video, seconds: bsecs, ...(limit ? { limit } : {}), notes, fx, styles, depth, ...(styleDesc ? { styleDesc } : {}), captions: b.captions !== false, model: eng.model, maxSeconds, ...(eng.fxReview ? { review: true } : {}), ...(behind ? { behind: true } : {}), ...(img ? { img } : {}), ...(clips ? { clips: true } : {}), ...(music ? { music: true } : {}), ...(bgImg ? { bg: bgText, bgImg } : {}), ...(musicFile ? { musicFile } : {}), ...(b.tight === true ? { tight: true } : {}), ...(b.sfx === false ? { sfx: false } : {}), ...(b.moves === false ? { moves: false } : {}), ...(photos.length ? { photos } : {}), ...(colors.length ? { colors } : {}) };
   Object.assign(input, { team_brief: await teamBriefFor("free-montage", user.id, notes) }); // «فريق التوجيه»
   const { data: job, error } = await admin.from("jobs").insert({ user_id: user.id, tool_id: TOOL, title: (notes || "مونتاج مبتكر").slice(0, 60), status: "queued", progress: 0, input }).select("id").single();
   if (error || !job) return NextResponse.json({ error: "تعذّر بدء المونتاج." }, { status: 500 });

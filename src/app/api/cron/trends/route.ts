@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { GROUPS, learnFromCustomers, researchGroup } from "@/lib/server/trends";
+import { GROUPS, STYLE_GROUP, learnFromCustomers, researchGroup } from "@/lib/server/trends";
 
 export const maxDuration = 300;
 
@@ -11,7 +11,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const week = Math.floor(Date.now() / (7 * 864e5));
-  const picks = [GROUPS[(week * 2) % GROUPS.length], GROUPS[(week * 2 + 1) % GROUPS.length]];
+  const picks = [GROUPS[(week * 2) % GROUPS.length], GROUPS[(week * 2 + 1) % GROUPS.length], STYLE_GROUP]; // the editing craft every week
   const out: Record<string, unknown> = { groups: picks };
   for (const g of picks) {
     try { out[g] = await researchGroup(g); } catch (e) { out[`${g}:error`] = String(e instanceof Error ? e.message : e).slice(0, 300); }

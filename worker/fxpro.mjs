@@ -59,14 +59,16 @@ const VOL = { whoosh: 0.3, pop: 0.38, ding: 0.2 };
  *  gSfx / gMusic are the studio's volume sliders (1 = as made, 0 = off). Returns "" when nothing was added or it failed. */
 export async function mixSound({ d, voice, out, sfx = [], music = "", seconds, gSfx = 1, gMusic = 1 }) {
   const g1 = Math.min(2, Math.max(0, Number(gSfx) || 0)), g2 = Math.min(2, Math.max(0, Number(gMusic) || 0));
-  const ev = g1 > 0 ? sfx.filter((e) => VOL[e?.k] && Number.isFinite(Number(e?.t)) && existsSync(join(SFX_DIR, `${e.k}.mp3`))).slice(0, 60) : [];
+  const file = (e) => typeof e?.f === "string" && /^(kit\/[a-z0-9-]+|ui\/[a-z0-9-]+\/[a-z0-9-]+)\.mp3$/.test(e.f) ? join(SFX_DIR, e.f) : VOL[e?.k] ? join(SFX_DIR, `${e.k}.mp3`) : ""; // «مكتبة الأصوات» files or the three house sounds
+  const gain = (e) => (typeof e?.f === "string" ? Math.min(0.9, Math.max(0.05, Number(e.v) || 0.3)) : VOL[e.k]);
+  const ev = g1 > 0 ? sfx.filter((e) => file(e) && Number.isFinite(Number(e?.t)) && existsSync(file(e))).slice(0, 60) : [];
   const mus = g2 > 0 ? music : "";
   if (!ev.length && !mus) return "";
   try {
     const args = ["-i", voice], chains = ["[0:a]aresample=44100,aformat=channel_layouts=stereo[a0]"], labels = ["[a0]"];
     let n = 1;
     if (mus) { args.push("-stream_loop", "-1", "-i", mus); chains.push(`[${n}:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:${seconds.toFixed(2)},volume=${(0.11 * g2).toFixed(3)},afade=t=in:st=0:d=1.2,afade=t=out:st=${Math.max(0, seconds - 2.5).toFixed(2)}:d=2.5[m]`); labels.push("[m]"); n++; }
-    for (const e of ev) { args.push("-i", join(SFX_DIR, `${e.k}.mp3`)); const ms = Math.max(0, Math.round(Number(e.t) * 1000)); chains.push(`[${n}:a]aresample=44100,aformat=channel_layouts=stereo,volume=${(VOL[e.k] * g1).toFixed(3)},adelay=${ms}|${ms}[s${n}]`); labels.push(`[s${n}]`); n++; }
+    for (const e of ev) { args.push("-i", file(e)); const ms = Math.max(0, Math.round(Number(e.t) * 1000)); chains.push(`[${n}:a]aresample=44100,aformat=channel_layouts=stereo,volume=${(gain(e) * g1).toFixed(3)},adelay=${ms}|${ms}[s${n}]`); labels.push(`[s${n}]`); n++; }
     const script = out + ".txt";
     await writeFile(script, `${chains.join(";")};${labels.join("")}amix=inputs=${labels.length}:normalize=0:duration=first:dropout_transition=0,alimiter=limit=0.97[o]`);
     await d.ff([...args, "-filter_complex_script", script, "-map", "[o]", "-vn", "-t", seconds.toFixed(3), "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2", out]);
