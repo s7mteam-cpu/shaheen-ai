@@ -118,6 +118,11 @@ function extractAction(raw: string, c: { agent: AgentKey; mates: string[]; talkO
     const allowed = base === "reel" ? [15, 30, 60] : [30, 60, 90, 120];
     const asked = Number(secRaw);
     const seconds = allowed.includes(asked) ? asked : base === "reel" ? 30 : 60;
+    // the ready-made motion tool is paused: a reel / motion-graphics request is made with the creative tool «تصميم موشن جرافيك مبتكر» (same «أكّد» button, its own price and its own page for the result)
+    if (base === "reel" && c.tools.some((t) => t.id === "free-motion")) {
+      const fcost = Math.max(1, Math.round(seconds / 15)) * price("free-motion");
+      return { text, action: { kind: "make", format: "reel", label: `موشن جرافيك مبتكر ${seconds} ثانية`, cost: fcost, enough: c.credits >= fcost, url: "/api/free-motion", body: { idea: brief.slice(0, 1500), aspect: "9:16", seconds, dialect: c.prefs.dialect || "kuwaiti" }, open: "/app/tools/free-motion?job=" } };
+    }
     const cost = Math.max(1, Math.round(seconds / 15)) * price("motion-video");
     const rq = itemRequest({ week: 1, day: "السبت", date: "", format: "reel", pillar: "", topic: brief.slice(0, 160), hook: "", goal: "", prompt: brief, caption: "" } as PlanItem, c.prefs, SLIDES);
     const body = { ...rq.body, seconds, ...(base === "lesson" ? { mode: "lesson", audience: "students" } : {}) };

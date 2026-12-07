@@ -7,6 +7,8 @@ export function KindSwitch({ current, templates, fresh, L, paused }: { current: 
     { t: templates, icon: "🎨", title: "قوالب جاهزة", desc: ["cv", "site-video"].includes(templates.id) ? "اختر من 50 ستايل مجرّب. نتيجة مضمونة وسريعة." : "اختر من مئات الستايلات المجرّبة. نتيجة مضمونة وسريعة." },
     { t: fresh, icon: "✨", title: "مبتكر", desc: "تصميم جديد من الصفر حسب وصفك. كل مرة مختلف. (تجريبي)" },
   ];
+  // the ready-made motion tool is paused for good: its card is hidden, and with only «مبتكر» left there is nothing to switch
+  if (templates.id === "motion-video" && paused?.[templates.id]) return null;
   return (
     <nav aria-label={L("طريقة التصميم")}>
       <ul className="grid gap-3 sm:grid-cols-2">
