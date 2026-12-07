@@ -1,0 +1,1 @@
+The recipe cards in this folder are copied unchanged from Vincentwei1021/video-shotcraft (references/shots), Apache License 2.0.

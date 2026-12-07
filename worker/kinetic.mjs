@@ -75,3 +75,24 @@ export const KINETIC = [
 ];
 export const KINETIC_IDS = KINETIC.map(([k]) => k);
 export const kineticGuide = () => KINETIC.map(([k, t]) => `   - ${k}: ${t}`).join("\n");
+
+// «وصفات shotcraft الكاملة» (Vincentwei1021/video-shotcraft, Apache-2.0): 124 recipe cards kept unchanged in worker/shotcraft/<category>/<id>.md.
+// The director sees each card's id and its one-line summary; the designer gets the WHOLE card of every move the director named.
+import { readdirSync as _rd, readFileSync as _rf } from "node:fs";
+import { join as _join, dirname as _dirname } from "node:path";
+import { fileURLToPath as _fu } from "node:url";
+const SHOT_DIR = _join(_dirname(_fu(import.meta.url)), "shotcraft");
+export const SHOTS = (() => {
+  const out = [];
+  try {
+    for (const cat of _rd(SHOT_DIR, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => x.name))
+      for (const f of _rd(_join(SHOT_DIR, cat)).filter((x) => /^[a-z0-9-]+\.md$/.test(x))) {
+        const text = _rf(_join(SHOT_DIR, cat, f), "utf8");
+        const line = (/^一句话[:：]\s*(.+)$/m.exec(text)?.[1] ?? "").slice(0, 150);
+        out.push({ id: f.slice(0, -3), cat, line, text });
+      }
+  } catch { /* no cards: the Arabic moves above still work */ }
+  return out;
+})();
+export const shotList = () => SHOTS.map((x) => `${x.id} (${x.cat}): ${x.line}`).join("\n");
+export const shotCard = (id) => SHOTS.find((x) => x.id === id)?.text ?? "";

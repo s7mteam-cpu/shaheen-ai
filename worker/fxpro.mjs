@@ -93,7 +93,7 @@ export async function findCuts({ d, norm, seconds, FPS }) {
     const starts = [...String(stderr).matchAll(/silence_start: (-?[\d.]+)/g)].map((m) => Number(m[1])), ends = [...String(stderr).matchAll(/silence_end: ([\d.]+)/g)].map((m) => Number(m[1]));
     const keep = []; let at = 0, cut = 0;
     for (let i = 0; i < starts.length && keep.length < 70; i++) {
-      const s = Math.max(0, starts[i]) + 0.22, e = (ends[i] ?? seconds) - 0.22; // a breath stays on both sides
+      const s = Math.max(0, starts[i]) + 0.15, e = (ends[i] ?? seconds) - 0.15; // a breath stays on both sides (inside video-use's 30–200 ms window, which absorbs the transcript's drift)
       if (e - s < 0.35 || s <= at) continue;
       if (s - at >= 0.2) keep.push([at, s]);
       cut += e - s; at = e;
