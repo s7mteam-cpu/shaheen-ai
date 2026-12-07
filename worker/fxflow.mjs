@@ -514,10 +514,10 @@ async function cutPerson({ db, d, norm, base, dir, seconds }) {
 const BEHIND = /class\s*=\s*["'][^"']*\bfx-behind\b/i;
 const onlyLayer = (page, which) => { const css = `<style>${which === "back" ? ".cue:not(.fx-behind)" : ".cue.fx-behind"}{display:none!important}</style>`; const at = page.toLowerCase().lastIndexOf("</head>"); return at > 0 ? page.slice(0, at) + css + page.slice(at) : css + page; };
 /** One piece of the video. Normally: the graphics page drawn straight over the video. With a cut-out speaker and graphics marked «behind»: background video → graphics behind → the speaker → graphics in front (and the captions). */
-async function drawPiece({ d, page, caps, capsBehind = false, W, H, seconds, start, norm, matte, out, dir, n, onProgress }) {
+async function drawPiece({ d, page, caps, capsBehind = false, W, H, seconds, start, norm, bgBase = "", matte, out, dir, n, onProgress }) {
   page = injectLibs(page);
   const cb = !!(capsBehind && caps && matte); // «ترجمة خلف المتحدث»: the captions go on the back layer, he stands in front of them
-  if (!matte || (!BEHIND.test(page) && !cb)) { const html = withCaps(page, caps); return recordOverlay({ html, width: W, height: H, seconds, fps: FPS, base: norm, start, outFile: out, fontCss: d.htmlFontCss(html), onProgress }); }
+  if (!matte || (!BEHIND.test(page) && !cb)) { const html = withCaps(page, caps); return recordOverlay({ html, width: W, height: H, seconds, fps: FPS, base: bgBase || norm, start, outFile: out, fontCss: d.htmlFontCss(html), onProgress }); }
   const back = join(dir, `back${n}.mov`), front = join(dir, `front${n}.mov`);
   const hb = cb ? withCaps(onlyLayer(page, "back"), caps) : onlyLayer(page, "back"), hf = cb ? onlyLayer(page, "front") : withCaps(onlyLayer(page, "front"), caps);
   const frames = Math.max(1, Math.round(seconds * FPS));
@@ -532,9 +532,10 @@ async function drawPiece({ d, page, caps, capsBehind = false, W, H, seconds, sta
     r1 = await recordAlpha({ html: hb, width: W, height: H, seconds, fps: FPS, outFile: back, fontCss: d.htmlFontCss(hb), onProgress: (p) => onProgress(p * 0.45) });
     r2 = await recordAlpha({ html: hf, width: W, height: H, seconds, fps: FPS, outFile: front, fontCss: d.htmlFontCss(hf), onProgress: (p) => onProgress(0.45 + p * 0.45) });
   }
-  await d.ff(["-ss", start.toFixed(3), "-i", norm, "-i", back, "-c:v", "libvpx-vp9", "-ss", start.toFixed(3), "-i", matte, "-i", front,
+  const two = !!bgBase && bgBase !== norm; // the background may move (a clip behind him) while he stays himself
+  await d.ff(["-ss", start.toFixed(3), "-i", two ? bgBase : norm, "-i", back, "-c:v", "libvpx-vp9", "-ss", start.toFixed(3), "-i", matte, "-i", front, ...(two ? ["-ss", start.toFixed(3), "-i", norm] : []),
     // The speaker's PICTURE is taken from the customer's own video (full quality); only the SHAPE (the see-through mask) comes from the cutting service, whose own copy of the picture is softer.
-    "-filter_complex", `[0:v]fps=${FPS},setpts=PTS-STARTPTS,split[b][sp];[1:v]format=rgba[k];[b][k]overlay=eof_action=pass:format=auto[b1];[2:v]fps=${FPS},setpts=PTS-STARTPTS,scale=${W}:${H}:flags=bicubic,format=yuva420p,alphaextract[m];[sp][m]alphamerge[p];[b1][p]overlay=eof_action=pass:format=auto[b2];[3:v]format=rgba[f];[b2][f]overlay=eof_action=pass:format=auto[v]`,
+    "-filter_complex", `${two ? `[0:v]fps=${FPS},setpts=PTS-STARTPTS[b];[4:v]fps=${FPS},setpts=PTS-STARTPTS[sp];` : `[0:v]fps=${FPS},setpts=PTS-STARTPTS,split[b][sp];`}[1:v]format=rgba[k];[b][k]overlay=eof_action=pass:format=auto[b1];[2:v]fps=${FPS},setpts=PTS-STARTPTS,scale=${W}:${H}:flags=bicubic,format=yuva420p,alphaextract[m];[sp][m]alphamerge[p];[b1][p]overlay=eof_action=pass:format=auto[b2];[3:v]format=rgba[f];[b2][f]overlay=eof_action=pass:format=auto[v]`,
     "-map", "[v]", "-an", "-frames:v", String(frames), "-r", String(FPS), "-c:v", "libx264", "-preset", "faster", "-crf", "16", "-pix_fmt", "yuv420p", out]);
   await rm(back, { force: true }); await rm(front, { force: true });
   onProgress(1);
@@ -685,7 +686,9 @@ export async function fxJob(job, d) {
       }));
     }
     // «لقطات التغطية المتحركة»: each cutaway picture becomes a short moving clip (Google), made while the designers work
-    const cutItems = asked.map((c, k) => ({ c, id: `g${k + 1}` })).filter(({ c }) => c.type === "cutaway" && c.image).map(({ c, id }) => ({ id, still: join(dir, `${id}.jpg`), prompt: c.image, s: c.s, e: c.e }));
+    // the pictures that move: a cutaway (covers him) and a full background behind him (he stays in front)
+    const cutItems = asked.map((c, k) => ({ c, id: `g${k + 1}` })).filter(({ c }) => c.image && (c.type === "cutaway" || (c.layer === "behind" && c.imageShape === "tall"))).map(({ c, id }) => ({ id, still: join(dir, `${id}.jpg`), prompt: c.image, s: c.s, e: c.e, back: c.type !== "cutaway" }));
+    if (inp.clips === true) console.log(`fx clips: eligible ${cutItems.length} (cutaways ${cutItems.filter((x) => !x.back).length}, backgrounds ${cutItems.filter((x) => x.back).length})`);
     const clipsP = inp.clips !== true || !cutItems.length ? Promise.resolve([]) : cutawayClips({ items: cutItems, aspect, dir, deadline: Date.now() + 9 * 60_000 }).catch(() => []);
     // «لمسات المونتير»: the punch-ins are baked into the prepared video now, so the cut-out speaker and every later step see the same picture. The music is asked for now and waits until the end.
     if (plan.zooms.length) { await stage("يضيف حركة الكاميرا…", 22); const z = await zoomBase({ d, norm, out: join(dir, "basez.mp4"), zooms: plan.zooms, fx, fy, W, H, FPS, frames }); if (z) norm = z; else plan.zooms = []; }
@@ -772,17 +775,21 @@ export async function fxJob(job, d) {
       } catch (e) { console.error("fx grade", e?.message ?? e); }
     }
     // the moving cutaway clips go INTO the video now, under the graphics layer; their picture in the page becomes see-through
-    const clipsKept = [];
+    const clipsKept = []; let bgBase = ""; // bgBase: his video with the moving backgrounds laid in (only what is seen behind him)
     { const clips = await clipsP;
       if (clips.length) {
         await stage("يركّب لقطات التغطية المتحركة…", 55);
-        const laid = await layClips({ d, base: norm, clips, out: join(dir, "basek.mp4"), W, H, FPS });
-        if (laid) {
-          norm = laid;
-          for (const [k, c] of clips.entries()) {
+        const cov = clips.filter((c) => !c.back), bk = clips.filter((c) => c.back);
+        const laidCov = cov.length ? await layClips({ d, base: norm, clips: cov, out: join(dir, "basek.mp4"), W, H, FPS }) : "";
+        if (laidCov) norm = laidCov;
+        const laidBk = bk.length ? await layClips({ d, base: norm, clips: bk, out: join(dir, "basebk.mp4"), W, H, FPS }) : "";
+        if (laidBk) bgBase = laidBk;
+        const kept = [...(laidCov ? cov : []), ...(laidBk ? bk : [])];
+        if (kept.length) {
+          for (const [k, c] of kept.entries()) {
             photoData[c.id] = CLEAR;
             const path = `${base}.k${k}.mp4`;
-            if (!(await db.storage.from("results").upload(path, await readFile(c.file), { contentType: "video/mp4", upsert: true })).error) clipsKept.push({ id: c.id, s: c.s, e: c.e, path });
+            if (!(await db.storage.from("results").upload(path, await readFile(c.file), { contentType: "video/mp4", upsert: true })).error) clipsKept.push({ id: c.id, s: c.s, e: c.e, path, ...(c.back ? { back: true } : {}) });
           }
         }
       }
@@ -791,7 +798,7 @@ export async function fxJob(job, d) {
     const parts = new Array(chunks.length), prog = new Array(chunks.length).fill(0); let last = 0, nextPiece = 0;
     const drawOne = async (i) => {
       const c = chunks[i], out = join(dir, `p${i}.mp4`);
-      const r1 = await drawPiece({ d, dir, n: i, W, H, norm, matte, capsBehind: !!plan.spec?.capsBehind, out, seconds: c.b - c.a, start: c.a, page: injectPhotos(pages[i] || EMPTY, photoData), caps: (captions ? captionLayer(words, c.a, c.b, { tall, accent: (Array.isArray(inp.colors) && inp.colors[1]) || "#ffd400", font: plan.spec?.fonts?.body || plan.spec?.fonts?.head || "", headFont: plan.spec?.fonts?.head || "", skin: plan.spec?.captions, behind: !!(plan.spec?.capsBehind && matte) }) : "") + beatLayer(plan.beats, c.a, c.b), onProgress: (p) => { if (cancelled) throw STOP; prog[i] = p; if (Date.now() - last > 8000) { last = Date.now(); stage("يركّب الغرافيكس فوق الفيديو…", 56 + (prog.reduce((x, y) => x + y, 0) / chunks.length) * 36).catch(() => {}); } } });
+      const r1 = await drawPiece({ d, dir, n: i, W, H, norm, bgBase: bgBase || "", matte, capsBehind: !!plan.spec?.capsBehind, out, seconds: c.b - c.a, start: c.a, page: injectPhotos(pages[i] || EMPTY, photoData), caps: (captions ? captionLayer(words, c.a, c.b, { tall, accent: (Array.isArray(inp.colors) && inp.colors[1]) || "#ffd400", font: plan.spec?.fonts?.body || plan.spec?.fonts?.head || "", headFont: plan.spec?.fonts?.head || "", skin: plan.spec?.captions, behind: !!(plan.spec?.capsBehind && matte) }) : "") + beatLayer(plan.beats, c.a, c.b), onProgress: (p) => { if (cancelled) throw STOP; prog[i] = p; if (Date.now() - last > 8000) { last = Date.now(); stage("يركّب الغرافيكس فوق الفيديو…", 56 + (prog.reduce((x, y) => x + y, 0) / chunks.length) * 36).catch(() => {}); } } });
       prog[i] = 1; report[i].drawn = `${r1.drawn}/${r1.frames}`; parts[i] = out;
       await db.storage.from("results").upload(`${base}.p${i}.mp4`, await readFile(out), { contentType: "video/mp4", upsert: true }).catch(() => {}); // kept: a studio export draws again only the pieces that changed
       if (pages[i]) await db.storage.from("results").upload(`${base}.c${i}.html`, Buffer.from(pages[i]), { contentType: "text/html", upsert: true });
@@ -888,7 +895,7 @@ async function fxExport(job, d) {
     let matte = null;
     const getMatte = async () => { if (matte != null) return matte; matte = ""; if (own(fr.matte)) { const m = await db.storage.from("results").download(fr.matte); if (!m.error) { matte = join(dir, "matte.webm"); await writeFile(matte, Buffer.from(await m.data.arrayBuffer())); } } return matte; };
     const norm = join(dir, "base.mp4");
-    let frames = 0, seconds = 0, prepared = "";
+    let frames = 0, seconds = 0, prepared = "", preparedBg = "";
     const cutsKept = cleanCuts(fr.cuts, FPS);
     // The prepared video (with the same cuts and zooms as the first run) is built only when a piece really has to be drawn again.
     const prepare = async () => {
@@ -929,9 +936,12 @@ async function fxExport(job, d) {
       const kc = (Array.isArray(fr.clips) ? fr.clips : []).filter((x) => own(x?.path) && Number.isFinite(Number(x?.s)) && Number(x?.e) > Number(x?.s)).slice(0, 12);
       if (kc.length) { // the moving cutaway clips, laid in again at the same seconds
         const got = [];
-        for (const [k, x] of kc.entries()) { const dl = await db.storage.from("results").download(x.path); if (!dl.error) { const fk = join(dir, `clipk${k}.mp4`); await writeFile(fk, Buffer.from(await dl.data.arrayBuffer())); got.push({ id: x.id, s: Number(x.s), e: Number(x.e), file: fk }); } }
-        const laid = got.length ? await layClips({ d, base: cur, clips: got, out: join(dir, "basek.mp4"), W, H, FPS }) : "";
+        for (const [k, x] of kc.entries()) { const dl = await db.storage.from("results").download(x.path); if (!dl.error) { const fk = join(dir, `clipk${k}.mp4`); await writeFile(fk, Buffer.from(await dl.data.arrayBuffer())); got.push({ id: x.id, s: Number(x.s), e: Number(x.e), file: fk, back: x.back === true }); } }
+        const cov = got.filter((x) => !x.back), bk = got.filter((x) => x.back);
+        const laid = cov.length ? await layClips({ d, base: cur, clips: cov, out: join(dir, "basek.mp4"), W, H, FPS }) : "";
         if (laid) cur = laid;
+        const laidBk = bk.length ? await layClips({ d, base: cur, clips: bk, out: join(dir, "basebk.mp4"), W, H, FPS }) : "";
+        if (laidBk) preparedBg = laidBk;
       }
       if (!frames) { frames = f; seconds = f / FPS; }
       prepared = cur; return cur;
@@ -993,7 +1003,7 @@ async function fxExport(job, d) {
         page = done; els = []; // the page was rewritten: the old element positions no longer point at the same elements
       }
       const base2 = await prepare();
-      await drawPiece({ d, dir, n: i, W, H, norm: base2, matte: await getMatte(), capsBehind: !!fr.spec?.capsBehind, out, seconds: c.b - c.a, start: c.a, page: injectPhotos(applyEls(page || EMPTY, els), photoData), caps: (captions ? captionLayer(words, c.a, c.b, { tall, accent, font: fr.spec?.fonts?.body || fr.spec?.fonts?.head || "", headFont: fr.spec?.fonts?.head || "", skin: fr.spec?.captions, behind: !!fr.spec?.capsBehind }) : "") + beatLayer(beats, c.a, c.b), onProgress: (p) => { if (cancelled) throw STOP; if (Date.now() - last > 8000) { last = Date.now(); stage(`يركّب الغرافيكس فوق الفيديو (${i + 1} من ${chunks.length})…`, 15 + ((i + p) / chunks.length) * 77).catch(() => {}); } } });
+      await drawPiece({ d, dir, n: i, W, H, norm: base2, bgBase: preparedBg, matte: await getMatte(), capsBehind: !!fr.spec?.capsBehind, out, seconds: c.b - c.a, start: c.a, page: injectPhotos(applyEls(page || EMPTY, els), photoData), caps: (captions ? captionLayer(words, c.a, c.b, { tall, accent, font: fr.spec?.fonts?.body || fr.spec?.fonts?.head || "", headFont: fr.spec?.fonts?.head || "", skin: fr.spec?.captions, behind: !!fr.spec?.capsBehind }) : "") + beatLayer(beats, c.a, c.b), onProgress: (p) => { if (cancelled) throw STOP; if (Date.now() - last > 8000) { last = Date.now(); stage(`يركّب الغرافيكس فوق الفيديو (${i + 1} من ${chunks.length})…`, 15 + ((i + p) / chunks.length) * 77).catch(() => {}); } } });
       parts.push(out); drawnAgain++;
       const path = page ? `${base}.c${i}.html` : null;
       if (path) await db.storage.from("results").upload(path, Buffer.from(page), { contentType: "text/html", upsert: true });
