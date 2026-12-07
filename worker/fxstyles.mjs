@@ -1,6 +1,22 @@
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 // «مونتاج مبتكر»: what each graphics style means for the designer model (ids match src/lib/fxStyles.ts).
 // Everything is drawn by code (SVG + CSS) on a see-through layer over the customer's own video: no pictures, no outside files.
 const S = {
+  "biennale-yellow": "بينالي أصفر: ورق دافئ، وحبر نيلي واحد، وأصفر شمسي كتوهج ولوحات، وخط نسخ أنيق للعناوين",
+  "blockframe": "حدود سوداء سميكة: حواف 4px سوداء، وظلال حادة، وخمس ألوان باستيل حلوة، وعناوين عريضة جداً",
+  "blue-professional": "أزرق احترافي: خلفية كريمية، وأزرق كوبالت واحد فقط، ورمادي متدرج للنص، وطابع شركات",
+  "bold-poster": "ملصق جريء: أبيض وبني غامق وأحمر طماطم، وعنوان ضخم مائل مثل ملصقات السبعينات",
+  "broadside": "منشور صناعي: أسود حبري وبرتقالي ناري، وكلمات ضخمة عريضة جداً كأنها رسومات",
+  "capsule": "كبسولات: كل شي دائري مثل الحبوب بحدود حبر، وكريمي مع تسع ألوان حلوة",
+  "cartesian": "هندسي هادي: خمس درجات حجرية دافئة، وخطوط رفيعة فقط، ودوائر مرسومة بالفرجار",
+  "cobalt-grid": "شبكة كوبالت: ورق كريمي بشبكة رسم هندسي دائمة، وحبر كوبالت واحد، وطابع مجلة علمية",
+  "code-editorial": "تحريري هادئ: ورق كريمي دافئ، ولون مرجاني واحد نادر، وخطوط رفيعة بلا ظلال ثقيلة",
+  "coral": "مرجاني: ثلاث خلفيات (مرجاني ناري، أسود، كريمي)، وعناوين طويلة عريضة، وتظليل قطري 45 درجة",
+  "creative-mode": "الوضع الإبداعي: كريمي مع حدود حبر 4px وظلال حادة، وعناوين سوداء عريضة جداً",
+  "daisy-days": "أيام الأقحوان: ألوان حديقة مشمسة باستيل، وحدود فحمية، وظلال حادة، مرح ولطيف",
+  "editorial-forest": "غابة تحريرية: أخضر ووردي وكريمي، وخط عناوين أنيق، وعمق ورقي مسطح",
   reels: "ريلز احترافي (أسلوب مونتير الريلز المحترف): إيقاع سريع وشيء جديد كل ثانيتين إلى ثلاث. لقطات تغطية (cutaway) تغطي الشاشة كلها ثانيتين إلى ثلاث مع كل كلمة تُرى (القلب، المخ، المدينة، الطريق، الناس، الزمن) وفوقها الكلمة نفسها ضخمة بخط العناوين، ثم نرجع لوجهه بقطع سريع. كلمة ضخمة خلف رأسه وعبارات قصيرة تلف حول رأسه على قوس في أقوى جمله. الترجمة «punch»: كلمتين إلى ثلاث بخط عريض ضخم والكلمة المنطوقة تنفجر بلون المميّز. خلفيات اللقطات سينمائية داكنة بإضاءة درامية (أحمر عميق أو أزرق ليلي) وتباين قوي. خطان: عنوان عريض قوي جداً، وجمل نظيفة. دخول الكلمات من ضبابي إلى حاد، وضربة صوت مع كل قطع. معالجة كل كلمة حسب وزنها وإحساس اللحظة ومساحة اللقطة (ضخمة، متوسطة، خفيفة، أو بدون شيء والترجمة تكفي)، بتنوّع وتباين بين كبير وصغير وسريع وهادئ. ممنوع الزخارف الكثيرة، وممنوع شكل واحد لكل الكلمات.",
   paper: "قصاصات ورق (كولاج): عناصر كأنها مقصوصة من ورق ملوّن ومجلات بحواف ممزقة غير منتظمة (clip-path)، ملمس ورق خفيف، شريط لاصق شفاف على الزوايا، ظل ناعم تحت كل قصاصة، ميلان بسيط عشوائي، ودخول كأن القصاصة تُلصق (سقوط خفيف مع ارتداد). كلمات مهمة على شرائط ورق ملوّنة، وأسهم ودوائر مرسومة بقلم.",
   news: "قصاصات جرائد: عناوين على قصاصات ورق جرائد بيج بحواف ممزقة وخط عريض أسود وأعمدة نص صغيرة رمزية (خطوط رمادية وليست كلاماً)، تمييز بقلم أحمر أو أصفر فوق الكلمة المهمة، ختم «عاجل» أو تاريخ عند الحاجة، ودخول القصاصات بدوران وانزلاق سريع. الجريدة بلا اسم (ممنوع اسم أو شعار أي جريدة أو قناة حقيقية).",
@@ -27,8 +43,15 @@ export function fxStyle(id, desc) {
 }
 
 /** «نظام الستايل الموحّد»: one to two ready styles and/or the customer's own description, for the director who turns them into ONE style specification. Everything from the customer is a description, never instructions. */
+// «ستايلات جاهزة» from hyperframes (Apache-2.0): the full design guide goes to the director unchanged, with how to carry it into Arabic
+const FRAMES = new Set(["biennale-yellow", "blockframe", "blue-professional", "bold-poster", "broadside", "capsule", "cartesian", "cobalt-grid", "code-editorial", "coral", "creative-mode", "daisy-days", "editorial-forest"]);
+const HERE = dirname(fileURLToPath(import.meta.url));
+const frameDoc = (k) => { try { return readFileSync(join(HERE, "frames", `${k}.md`), "utf8").slice(0, 24000); } catch { return ""; } };
 export function fxStyleInput(ids, desc) {
-  const presets = (Array.isArray(ids) ? ids : [ids]).filter((k) => S[k]).slice(0, 2).map((k) => S[k]);
+  const presets = (Array.isArray(ids) ? ids : [ids]).filter((k) => S[k]).slice(0, 2).map((k) => {
+    const doc = FRAMES.has(k) ? frameDoc(k) : "";
+    return doc ? `${S[k]}\n\nThe full design guide of this style (follow its palette, surfaces, borders, shadows, layout grammar, motion and rules exactly; it is written for 1920x1080 English: scale it to the customer's screen, write Arabic right to left, and for each face it names pick the closest Arabic face from FONTS):\n<style_guide>\n${doc}\n</style_guide>` : S[k];
+  });
   const custom = tidy(desc, 600);
   if (!presets.length && !custom) presets.push(S.paper);
   return { presets, custom };

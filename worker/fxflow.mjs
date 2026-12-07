@@ -37,16 +37,22 @@ const tidy = (s, n) => String(s ?? "").replace(/[<>`]/g, "").replace(/\s+/g, " "
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 const DIRECTOR = () => `You are a senior video editor and motion-graphics director for Arabic social videos. You get the word-timed transcript of a customer's own video (he talks to the camera), his wishes, and the graphics style. You plan the graphics layer that is drawn OVER his video (the video itself is never changed): what appears, exactly when, and what it looks like. Answer with ONE JSON object only, no markdown:
-{"title":"short Arabic title of the video","zooms":[{"s":0,"e":0}],"beats":[0],"music":"","background":"","spell":[{"from":"a word as the transcript wrote it","to":"the same word as the customer spelled it in his wishes"}],"spec":{"palette":["#rrggbb","#rrggbb","#rrggbb","#rrggbb","#rrggbb"],"type":"typography in Arabic: weights, sizes feel, how the key word is marked","materials":"surfaces and textures in Arabic (paper, glass, neon, metal, flat…) and how shadows and borders look","depth":"2d|2.5d|3d","motion":"the motion language in Arabic: speed, easing, the ONE family of entrances and exits, the idle motion","elements":"the vocabulary of shapes and graphic elements this style uses, in Arabic","avoid":"what this style never does, in Arabic","techniques":["up to 5 of: ${TECH_IDS.join(", ")}"],"fonts":{"head":"display font for big words, exact name from FONTS","body":"readable font for sentences and captions, exact name from FONTS"},"captions":"bold|punch|clean"},"overFace":false,"note":"empty, or ONE short Arabic sentence for the customer when part of his style request cannot be done exactly and what was done instead","look":"art direction in Arabic, 3 to 5 sentences that sum the spec up for the designers","cues":[{"s":0.0,"e":3.2,"type":"hook|title|keyword|number|list|quote|sticker|clipping|map|compare|arrow|lowerthird|full|outro","layer":"front|behind","image":"","imageShape":"square|tall|wide","text":"the Arabic words shown, taken from his speech, short","visual":"what is drawn and how it moves, in Arabic, concrete and drawable"}]}
+{"title":"short Arabic title of the video","zooms":[{"s":0,"e":0}],"beats":[0],"music":"","background":"","spell":[{"from":"a word as the transcript wrote it","to":"the same word as the customer spelled it in his wishes"}],"spec":{"palette":["#rrggbb","#rrggbb","#rrggbb","#rrggbb","#rrggbb"],"type":"typography in Arabic: weights, sizes feel, how the key word is marked","materials":"surfaces and textures in Arabic (paper, glass, neon, metal, flat…) and how shadows and borders look","depth":"2d|2.5d|3d","motion":"the motion language in Arabic: speed, easing, the ONE family of entrances and exits, the idle motion","elements":"the vocabulary of shapes and graphic elements this style uses, in Arabic","avoid":"what this style never does, in Arabic","techniques":["up to 5 of: ${TECH_IDS.join(", ")}"],"fonts":{"head":"display font for big words, exact name from FONTS","body":"readable font for sentences and captions, exact name from FONTS"},"captions":"${CAP_SKIN_IDS.join("|")}"},"overFace":false,"note":"empty, or ONE short Arabic sentence for the customer when part of his style request cannot be done exactly and what was done instead","look":"art direction in Arabic, 3 to 5 sentences that sum the spec up for the designers","cues":[{"s":0.0,"e":3.2,"type":"hook|title|keyword|number|list|quote|sticker|clipping|map|compare|arrow|lowerthird|full|outro","layer":"front|behind","image":"","imageShape":"square|tall|wide","text":"the Arabic words shown, taken from his speech, short","visual":"what is drawn and how it moves, in Arabic, concrete and drawable"}]}
 The style specification ("spec") comes FIRST and everything else obeys it:
 - "style.presets" are ready styles and "style.custom" is the customer's own description of the look. Turn them into ONE coherent visual system. With two presets or a preset plus a description: MERGE them (structure and layout from the first, materials, colours and accents from the second or from the description); never alternate between two looks. With only a description: build the whole system from it with the same completeness as a ready style, filling what he did not say with choices that fit what he did say.
 - Follow every concrete thing the customer described (mood, motion, colours, kind of scenes) exactly. His brand colours, when given, lead the palette.
 - palette: exactly 5 colours: [dark base, light base, main accent, second accent, text-on-accent]. They must read well over any video.
 - depth: "style.depth" is what he asked ("auto" = you choose what fits, never "3d" unless his words ask for 3D). "2d" = flat. "2.5d" = layered depth: parallax layers, cards rotating in 3D with CSS perspective, simple extruded shapes, soft camera push. "3d" = real rendered 3D objects (the technique "three" MUST then be in "techniques"): solid lit objects that turn in space (a coin, a globe, cubes, rings, an arrow, a trophy, a 3D chart, big 3D numbers built from shapes), with Arabic text staying as designed HTML cards above them. Use 3D objects for about half of the cues and describe each object by simple solids.
 - What this engine can do: everything is drawn by code over the video: 2D, 2.5D, and real 3D objects made of simple solids. It cannot make realistic footage or photo-real scenes, and never shows real people or real logos. It places graphics behind the speaker only when "behindSpeaker" is true. When he asks for something outside this, do the closest thing possible (for example solid 3D objects instead of a realistic scene) and say so in "note". Otherwise "note" is empty.
+Plan the picture line by line, like a b-roll editor (rules from iart-ai/b-roll-skills «talking-head-b-roll», MIT, kept as written where they fit this platform). The recording's words and delivery are final; the job is to decide, for each stretch of speech, what the picture shows. Three treatments:
+- A. Speaker: the video alone, nothing over it (the captions still run). Use where the person is the point: the opening line, a personal opinion or story, an emotional beat, the call to action, the closing line.
+- B. Overlay: the video stays visible; a transparent motion layer sits on top: a keyword or short phrase, a number counting up, an icon, an arrow, a logo, a short list building item by item. Use when a line has one concrete thing to show.
+- C. Cover ("full" or "cutaway"): an opaque full-frame scene hides the speaker while the voice carries on. Use when the line is better shown than said by a face: numbers and comparisons, a process or sequence of steps, how something works, a place or an object.
+Rhythm: open on A so the viewer meets the person, and close on A; no stretch of A longer than about 8 seconds (break it with B or C); a C stretch runs about 3 to 8 seconds, then return to the speaker so the film does not become a slideshow with a voice-over; change treatment at line boundaries and reveal overlays at the words they illustrate; prefer fewer, clearer treatments over a change every line.
+Timing per element: context the eye can prepare (cards, axes, objects, the structure of a process) leads its word by about six frames; new key facts (amounts, percentages, prices, ranks, final values) are readable exactly on the word; punchlines, negations, withheld answers and conclusions wait for the revealing word. A B overlay's text is a few key words, not the sentence being spoken. Text on screen uses words the speaker actually says, or numbers and names from the transcript or the customer's materials; never invent figures, claims or quotes.
 Typography is the heart of this edit (as important as the palette):
 - FONTS you may use (exact names): ${FONT_IDS.join(", ")}. Choose "fonts.head" (a display face for hero words, numbers and titles) and "fonts.body" (a clean readable face for sentences, cards and captions) that fit his field, his mood and the style: a doctor or a firm gets a serious clean pair, a coach or a creator a bold expressive one, heritage or poetry a calligraphic display face over a clean body. Two different faces that contrast in weight and character, never both 'Cairo' unless his wishes ask for it. Write the faces into "type" as well (sizes feel, weights, how the key word is marked).
-- "captions": the caption skin under his words: "punch" (2 to 3 huge words at a time, the spoken word pops in the accent colour, for energetic talks and reels), "clean" (calm single line, the spoken word underlined, for serious or calm talks), "bold" (the default middle). Pick what fits his energy.
+- "captions": the caption skin under his words, picked for his energy and field: "punch" (2 to 3 huge words, the spoken word pops), "clean" (calm line, the spoken word underlined), "bold" (the default middle), "highlight" (a colour block sweeps behind each spoken word, TikTok style), "pill" (a dark capsule, spoken words light up like karaoke), "gradient" (big words in a colour gradient with an elastic pop), "neon" (glowing neon, for night or tech moods), "editorial" (calm line with the last word of each group big in the display font), "wipe" (each word wipes in), "weight" (light words turn bold as he says them), "blend" (white text that inverts against the picture, for very busy footage), "glitch" (colour-split jolt per word, for tech or bold), "slam" (one huge word at a time, very high energy). The customer's own wish always wins.
 - Kinetic text like a top editor: decide each word's treatment from the moment itself — how heavy the word is in his sentence, its emotion, his energy and gesture, the free space in that shot, and what came just before — the way a senior editor feels it, not from a fixed recipe. Name the moves you choose in each cue's "visual" from the kinetic moves: ${KINETIC_IDS.join(", ")} (one or two per cue, a different mix across the video; a stretch or slam on his strongest words, calm moves on calm lines). Your toolbox (pick and mix per moment, never one look for every word): a hero word that fills the screen; a medium word in a free area; a light word with only a shadow; a word that slams in on the beat; words that blur in one by one; a word drawn or underlined as he says it; a word behind his head; a phrase on an arc around his head; a word over a cutaway; or nothing at all when the captions carry it. Contrast big and small, fast and calm, so the video breathes. The only fixed rules: everything is readable at a glance, nothing hides his face unless the customer asked, Arabic letters stay joined (animate whole words), and a landed word holds still until it leaves.
 - Text with the person (when "behindSpeaker" is true): one big word behind his head, 30 to 55 percent covered by him; or a short phrase running on an arc around his head (say in "visual": "arc text around the head", with where the arc sits from "speakerFace"). About one such moment every 10 to 15 seconds, on his strongest words.
 - Cutaways (type "cutaway"): a full-screen picture that takes the screen away from him for 1.5 to 3.5 seconds on a word that names something to SEE (an organ, a place, an object, a crowd, an era, a feeling shown by a scene), exactly like a pro reel editor. Only when "aiPictures" is above 0: the cue has an "image" (tall) and "imageShape":"tall"; its "visual" says the picture fills the whole screen with a slow camera push or pan, and which 1 to 3 words of his sentence appear big over it. Not in the first second, not on personal or emotional lines about himself, at least 2 seconds of his face between two cutaways, about one every 6 to 10 seconds, and they count against "aiPictures".
@@ -113,7 +119,7 @@ async function directFx({ sents, seconds, aspect, notes, style, faceTxt, closeUp
   if (cues.length < 2) throw new Error("FX_NO_PLAN");
   const sp = j.spec && typeof j.spec === "object" ? j.spec : {};
   const palette = (Array.isArray(sp.palette) ? sp.palette : []).map((c) => String(c)).filter((c) => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 5);
-  const spec = { palette, type: tidy(sp.type, 300), materials: tidy(sp.materials, 300), depth: sp.depth === "3d" ? "3d" : sp.depth === "2.5d" ? "2.5d" : "2d", motion: tidy(sp.motion, 300), elements: tidy(sp.elements, 300), avoid: tidy(sp.avoid, 200), techniques: (Array.isArray(sp.techniques) ? sp.techniques : []).filter((k) => TECH_IDS.includes(k)).slice(0, 5), fonts: { head: FONT_IDS.includes(sp.fonts?.head) ? sp.fonts.head : "", body: FONT_IDS.includes(sp.fonts?.body) ? sp.fonts.body : "" }, captions: ["punch", "clean", "bold"].includes(sp.captions) ? sp.captions : "bold" };
+  const spec = { palette, type: tidy(sp.type, 300), materials: tidy(sp.materials, 300), depth: sp.depth === "3d" ? "3d" : sp.depth === "2.5d" ? "2.5d" : "2d", motion: tidy(sp.motion, 300), elements: tidy(sp.elements, 300), avoid: tidy(sp.avoid, 200), techniques: (Array.isArray(sp.techniques) ? sp.techniques : []).filter((k) => TECH_IDS.includes(k)).slice(0, 5), fonts: { head: FONT_IDS.includes(sp.fonts?.head) ? sp.fonts.head : "", body: FONT_IDS.includes(sp.fonts?.body) ? sp.fonts.body : "" }, captions: CAP_SKIN_IDS.includes(sp.captions) ? sp.captions : "bold" };
   if (spec.depth === "3d" && !spec.techniques.includes("three")) spec.techniques = ["three", ...spec.techniques].slice(0, 5);
   if (spec.depth !== "3d") spec.techniques = spec.techniques.filter((k) => k !== "three");
   // names the customer spelled himself: only a single word that really stands in his wishes and is a letter or two away from what the transcript wrote
@@ -231,12 +237,64 @@ async function reviewFx({ frames, aspect, spec, overFace }) {
 }
 
 /** «ترجمة كلمة كلمة»: written by us (never by the model) from the real word times, so it is always in step with the voice. Pure CSS. */
-export function captionLayer(words, a, b, { tall = true, accent = "#ffd400", font = "", skin = "bold" } = {}) {
+/** «ستايلات الترجمة»: the caption skin under his words (several follow hyperframes' caption identities, Apache-2.0, rebuilt for Arabic: whole words only). */
+const CAP_SKINS = {
+  bold: () => "",
+  punch: ({ tall, hi }) => `
+#fxcaps .fxc{font-size:${tall ? 9.6 : 4.6}vw;line-height:1.25}
+#fxcaps .fxc span{animation:fxwp .22s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes fxwp{0%{color:#fff;transform:scale(.6);opacity:.2}60%{transform:scale(1.28);opacity:1}100%{color:${hi};transform:scale(1)}}`,
+  clean: ({ tall, hi }) => `
+#fxcaps .fxc{font-size:${tall ? 5.4 : 2.8}vw;font-weight:700;text-shadow:0 .25vw 1vw rgba(0,0,0,.75),0 0 .4vw rgba(0,0,0,.6)}
+#fxcaps .fxc span{text-decoration:underline;text-decoration-thickness:.11em;text-underline-offset:.28em;animation:fxwc .25s ease-out both}
+@keyframes fxwc{0%{text-decoration-color:transparent}100%{text-decoration-color:${hi}}}`,
+  highlight: ({ hi }) => `
+#fxcaps .fxc{text-shadow:0 .3vw 1vw rgba(0,0,0,.5)}
+#fxcaps .fxc span{padding:0 .18em;border-radius:.18em;background-image:linear-gradient(${hi},${hi});background-repeat:no-repeat;background-position:right center;background-size:0% 100%;animation:fxwh .22s ease-out both}
+@keyframes fxwh{0%{background-size:0% 100%;color:#fff}100%{background-size:100% 100%;color:#111}}`,
+  pill: ({ tall, hi }) => `
+#fxcaps .fxc{display:table;margin:0 auto;left:0;right:0;width:max-content;max-width:90vw;padding:.15em .6em;border-radius:999px;background:rgba(10,10,14,.78);text-shadow:none;font-size:${tall ? 5.8 : 3}vw}
+#fxcaps .fxc span{animation:fxwk .2s ease-out both}
+@keyframes fxwk{0%{color:rgba(255,255,255,.55)}100%{color:${hi}}}`,
+  gradient: ({ tall, hi }) => `
+#fxcaps .fxc{font-size:${tall ? 9 : 4.4}vw;text-shadow:none;filter:drop-shadow(0 .5vw .8vw rgba(0,0,0,.6))}
+#fxcaps .fxc span{background:linear-gradient(90deg,#fff,${hi},#ff5fa2);-webkit-background-clip:text;background-clip:text;color:transparent;animation:fxwg .45s cubic-bezier(.2,1.8,.4,1) both}
+@keyframes fxwg{0%{transform:scale(.4) translateY(.3em);opacity:0}100%{transform:scale(1);opacity:1}}`,
+  neon: ({ hi }) => `
+#fxcaps .fxc{color:#eaffff;text-shadow:0 0 .4vw #00e5ff,0 0 1.2vw #00e5ff,0 0 2.4vw #ff2bd6}
+#fxcaps .fxc span{animation:fxwn .3s steps(3,end) both}
+@keyframes fxwn{0%{opacity:.2}50%{opacity:1}70%{opacity:.5}100%{opacity:1;color:${hi};text-shadow:0 0 .5vw ${hi},0 0 1.6vw ${hi}}}`,
+  editorial: ({ tall, hi, head }) => `
+#fxcaps .fxc{font-weight:700;font-size:${tall ? 5.6 : 2.9}vw;text-shadow:0 .3vw 1.2vw rgba(0,0,0,.7)}
+#fxcaps .fxc span.em{font-family:${head ? `'${head}',` : ""}'Cairo',sans-serif;font-size:1.7em;color:${hi};vertical-align:-.08em}
+#fxcaps .fxc span{animation:fxwe .3s ease-out both}
+@keyframes fxwe{0%{opacity:0;transform:translateY(.25em)}100%{opacity:1;transform:none}}`,
+  wipe: ({ hi }) => `
+#fxcaps .fxc span{clip-path:inset(0 0 0 100%);animation:fxwi .24s ease-out both}
+@keyframes fxwi{0%{clip-path:inset(0 0 0 100%)}100%{clip-path:inset(0 0 0 0);color:${hi}}}`,
+  weight: ({ tall, hi }) => `
+#fxcaps .fxc{font-weight:400;font-size:${tall ? 6 : 3.1}vw}
+#fxcaps .fxc span{animation:fxwt .3s ease-out both}
+@keyframes fxwt{0%{font-weight:400;color:#fff}100%{font-weight:900;color:${hi}}}`,
+  blend: ({ tall }) => `
+#fxcaps .fxc{color:#fff;mix-blend-mode:difference;text-shadow:none;font-size:${tall ? 7.4 : 3.6}vw}`,
+  glitch: ({ tall, hi }) => `
+#fxcaps .fxc{font-size:${tall ? 8.6 : 4.2}vw}
+#fxcaps .fxc span{animation:fxwr .28s steps(4,end) both}
+@keyframes fxwr{0%{text-shadow:.6vw 0 #ff2a2a,-.6vw 0 #2ad4ff;transform:translateX(.4vw)}50%{text-shadow:-.4vw 0 #ff2a2a,.4vw 0 #2ad4ff;transform:translateX(-.3vw)}100%{color:${hi};transform:none}}`,
+  slam: ({ tall, hi }) => `
+#fxcaps{top:${tall ? 62 : 70}vh}
+#fxcaps .fxc{font-size:${tall ? 15 : 7}vw;line-height:1.1}
+#fxcaps .fxc span{animation:fxws .2s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes fxws{0%{transform:scale(2.2);opacity:0}100%{transform:scale(1);opacity:1;color:${hi}}}`,
+};
+export const CAP_SKIN_IDS = Object.keys(CAP_SKINS);
+export function captionLayer(words, a, b, { tall = true, accent = "#ffd400", font = "", skin = "bold", headFont = "" } = {}) {
   const ws = words.filter((w) => w.s >= a - 0.01 && w.s < b && String(w.t).trim() && !/^(?:[أاآإ]+[مه]+|م{2,}|[أاآ]ه+|ه+م+)[،,.!؟?]*$/.test(String(w.t).trim())); // hesitation sounds are not written
   if (!ws.length) return "";
-  const max = skin === "punch" ? (tall ? 3 : 4) : skin === "clean" ? (tall ? 5 : 8) : tall ? 4 : 7, groups = []; let cur = [];
+  const sk = CAP_SKINS[skin] ? skin : "bold", max = sk === "slam" ? 1 : ["punch", "gradient", "glitch"].includes(sk) ? (tall ? 3 : 4) : ["clean", "blend", "weight"].includes(sk) ? (tall ? 5 : 8) : tall ? 4 : 7, groups = []; let cur = [];
   for (const w of ws) {
-    if (cur.length && (w.s - cur.at(-1).e > 0.45 || cur.length >= max || w.s - cur[0].s > 2.4 || cur.reduce((n, x) => n + String(x.t).length + 1, 0) + String(w.t).length > (skin === "punch" ? (tall ? 14 : 28) : tall ? 18 : 40))) { groups.push(cur); cur = []; } // one line only
+    if (cur.length && (w.s - cur.at(-1).e > 0.45 || cur.length >= max || w.s - cur[0].s > 2.4 || cur.reduce((n, x) => n + String(x.t).length + 1, 0) + String(w.t).length > (["punch", "gradient", "glitch", "slam"].includes(sk) ? (tall ? 14 : 28) : tall ? 18 : 40))) { groups.push(cur); cur = []; } // one line only
     cur.push(w);
   }
   if (cur.length) groups.push(cur);
@@ -246,19 +304,13 @@ export function captionLayer(words, a, b, { tall = true, accent = "#ffd400", fon
   const rows = groups.map((g, i) => {
     const s = Math.max(0, g[0].s - a - 0.06), next = groups[i + 1] ? groups[i + 1][0].s - a - 0.06 : b - a;
     const e = Math.max(s + 0.4, Math.min(next, g.at(-1).e - a + 0.4));
-    return `<div class="fxc" style="animation-delay:${s.toFixed(2)}s;animation-duration:${(e - s).toFixed(2)}s">${g.map((w) => `<span style="animation-delay:${Math.max(0, w.s - a).toFixed(2)}s">${esc(w.t)}</span>`).join(" ")}</div>`;
+    return `<div class="fxc" style="animation-delay:${s.toFixed(2)}s;animation-duration:${(e - s).toFixed(2)}s">${g.map((w, k) => `<span${sk === "editorial" && k === g.length - 1 && g.length > 1 ? ' class="em"' : ""} style="animation-delay:${Math.max(0, w.s - a).toFixed(2)}s">${esc(w.t)}</span>`).join(" ")}</div>`;
   }).join("");
   return `<style>#fxcaps{position:fixed;left:5vw;right:5vw;top:${tall ? 73 : 82}vh;height:0;z-index:2147483000;direction:rtl;pointer-events:none;font-family:${/^[A-Za-z0-9 ]{2,40}$/.test(font) ? `'${font}',` : ""}'Cairo',sans-serif}
 #fxcaps .fxc{position:absolute;left:0;right:0;top:0;text-align:center;font-weight:900;font-size:${tall ? 6.8 : 3.4}vw;line-height:1.4;color:#fff;opacity:0;transform:translateY(-50%);animation-name:fxc;animation-timing-function:linear;animation-fill-mode:both;text-shadow:${ring},0 .5vw 1.6vw rgba(0,0,0,.6)}
 #fxcaps .fxc span{display:inline-block;margin:0 .14em;animation:fxw .16s ease-out both}
 @keyframes fxc{0%{opacity:0;transform:translateY(-50%) scale(.9)}6%{opacity:1;transform:translateY(-50%) scale(1)}94%{opacity:1}100%{opacity:0}}
-@keyframes fxw{0%{color:#fff;transform:scale(1)}50%{transform:scale(1.16)}100%{color:${hi};transform:scale(1)}}${skin === "punch" ? `
-#fxcaps .fxc{font-size:${tall ? 9.6 : 4.6}vw;line-height:1.25}
-#fxcaps .fxc span{animation:fxwp .22s cubic-bezier(.2,1.6,.4,1) both}
-@keyframes fxwp{0%{color:#fff;transform:scale(.6);opacity:.2}60%{transform:scale(1.28);opacity:1}100%{color:${hi};transform:scale(1)}}` : skin === "clean" ? `
-#fxcaps .fxc{font-size:${tall ? 5.4 : 2.8}vw;font-weight:700;text-shadow:0 .25vw 1vw rgba(0,0,0,.75),0 0 .4vw rgba(0,0,0,.6)}
-#fxcaps .fxc span{text-decoration:underline;text-decoration-thickness:.11em;text-underline-offset:.28em;animation:fxwc .25s ease-out both}
-@keyframes fxwc{0%{text-decoration-color:transparent}100%{text-decoration-color:${hi}}}` : ""}</style><div id="fxcaps" aria-hidden="true">${rows}</div>`;
+@keyframes fxw{0%{color:#fff;transform:scale(1)}50%{transform:scale(1.16)}100%{color:${hi};transform:scale(1)}}${CAP_SKINS[sk]({ tall, hi, head: /^[A-Za-z0-9 ]{2,40}$/.test(headFont) ? headFont : "" })}</style><div id="fxcaps" aria-hidden="true">${rows}</div>`;
 }
 /** «صور العميل»: the page only marks the place (<img data-shot="p1">, no src); the customer's own picture is put in when the page is checked, drawn or previewed, so saved pages stay small and carry no link. */
 export function injectPhotos(html, photos) {
@@ -692,7 +744,7 @@ export async function fxJob(job, d) {
     const parts = new Array(chunks.length), prog = new Array(chunks.length).fill(0); let last = 0, nextPiece = 0;
     const drawOne = async (i) => {
       const c = chunks[i], out = join(dir, `p${i}.mp4`);
-      const r1 = await drawPiece({ d, dir, n: i, W, H, norm, matte, out, seconds: c.b - c.a, start: c.a, page: injectPhotos(pages[i] || EMPTY, photoData), caps: (captions ? captionLayer(words, c.a, c.b, { tall, accent: (Array.isArray(inp.colors) && inp.colors[1]) || "#ffd400", font: plan.spec?.fonts?.body || plan.spec?.fonts?.head || "", skin: plan.spec?.captions }) : "") + beatLayer(plan.beats, c.a, c.b), onProgress: (p) => { if (cancelled) throw STOP; prog[i] = p; if (Date.now() - last > 8000) { last = Date.now(); stage("يركّب الغرافيكس فوق الفيديو…", 56 + (prog.reduce((x, y) => x + y, 0) / chunks.length) * 36).catch(() => {}); } } });
+      const r1 = await drawPiece({ d, dir, n: i, W, H, norm, matte, out, seconds: c.b - c.a, start: c.a, page: injectPhotos(pages[i] || EMPTY, photoData), caps: (captions ? captionLayer(words, c.a, c.b, { tall, accent: (Array.isArray(inp.colors) && inp.colors[1]) || "#ffd400", font: plan.spec?.fonts?.body || plan.spec?.fonts?.head || "", headFont: plan.spec?.fonts?.head || "", skin: plan.spec?.captions }) : "") + beatLayer(plan.beats, c.a, c.b), onProgress: (p) => { if (cancelled) throw STOP; prog[i] = p; if (Date.now() - last > 8000) { last = Date.now(); stage("يركّب الغرافيكس فوق الفيديو…", 56 + (prog.reduce((x, y) => x + y, 0) / chunks.length) * 36).catch(() => {}); } } });
       prog[i] = 1; report[i].drawn = `${r1.drawn}/${r1.frames}`; parts[i] = out;
       await db.storage.from("results").upload(`${base}.p${i}.mp4`, await readFile(out), { contentType: "video/mp4", upsert: true }).catch(() => {}); // kept: a studio export draws again only the pieces that changed
       if (pages[i]) await db.storage.from("results").upload(`${base}.c${i}.html`, Buffer.from(pages[i]), { contentType: "text/html", upsert: true });
@@ -893,7 +945,7 @@ async function fxExport(job, d) {
         page = done; els = []; // the page was rewritten: the old element positions no longer point at the same elements
       }
       const base2 = await prepare();
-      await drawPiece({ d, dir, n: i, W, H, norm: base2, matte: await getMatte(), out, seconds: c.b - c.a, start: c.a, page: injectPhotos(applyEls(page || EMPTY, els), photoData), caps: (captions ? captionLayer(words, c.a, c.b, { tall, accent, font: fr.spec?.fonts?.body || fr.spec?.fonts?.head || "", skin: fr.spec?.captions }) : "") + beatLayer(beats, c.a, c.b), onProgress: (p) => { if (cancelled) throw STOP; if (Date.now() - last > 8000) { last = Date.now(); stage(`يركّب الغرافيكس فوق الفيديو (${i + 1} من ${chunks.length})…`, 15 + ((i + p) / chunks.length) * 77).catch(() => {}); } } });
+      await drawPiece({ d, dir, n: i, W, H, norm: base2, matte: await getMatte(), out, seconds: c.b - c.a, start: c.a, page: injectPhotos(applyEls(page || EMPTY, els), photoData), caps: (captions ? captionLayer(words, c.a, c.b, { tall, accent, font: fr.spec?.fonts?.body || fr.spec?.fonts?.head || "", headFont: fr.spec?.fonts?.head || "", skin: fr.spec?.captions }) : "") + beatLayer(beats, c.a, c.b), onProgress: (p) => { if (cancelled) throw STOP; if (Date.now() - last > 8000) { last = Date.now(); stage(`يركّب الغرافيكس فوق الفيديو (${i + 1} من ${chunks.length})…`, 15 + ((i + p) / chunks.length) * 77).catch(() => {}); } } });
       parts.push(out); drawnAgain++;
       const path = page ? `${base}.c${i}.html` : null;
       if (path) await db.storage.from("results").upload(path, Buffer.from(page), { contentType: "text/html", upsert: true });

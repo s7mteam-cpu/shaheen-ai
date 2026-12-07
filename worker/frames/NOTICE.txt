@@ -1,0 +1,1 @@
+These 13 design guides are copied unchanged from heygen-com/hyperframes (skills/hyperframes/assets/frame-presets), Apache License 2.0. Shaheen only adds Arabic font guidance when it sends them to its director.
