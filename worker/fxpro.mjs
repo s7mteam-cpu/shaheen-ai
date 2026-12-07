@@ -47,7 +47,7 @@ export async function zoomBase({ d, norm, out, zooms, fx, fy, W, H, FPS, frames,
 
 /** which sound goes under which graphic (decided by the kind of the graphic, never by a model) */
 export function sfxPlan(cues, beats = []) {
-  const kind = (c) => ["hook", "title", "full", "image", "photo", "map", "compare", "clipping"].includes(c.type) || c.layer === "behind" ? "whoosh" : ["number", "outro"].includes(c.type) ? "ding" : "pop";
+  const kind = (c) => ["hook", "title", "full", "cutaway", "image", "photo", "map", "compare", "clipping"].includes(c.type) || c.layer === "behind" ? "whoosh" : ["number", "outro"].includes(c.type) ? "ding" : "pop";
   const ev = [...cues.map((c) => ({ t: Math.max(0, c.s - 0.08), k: kind(c) })), ...beats.map((t) => ({ t: Math.max(0, t - 0.12), k: "whoosh" }))].sort((a, b) => a.t - b.t);
   const out = [];
   for (const e of ev) { if (out.length && e.t - out.at(-1).t < 0.7) continue; out.push({ t: +e.t.toFixed(2), k: e.k }); if (out.length >= 60) break; }
