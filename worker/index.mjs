@@ -960,6 +960,19 @@ async function tplFlowJob(job) {
   } finally { await rm(outFile, { force: true }); await db.from("jobs").delete().eq("id", job.id); }
 }
 /** video (silent) + voice + optional quiet music → one MP4 */
+/** «مؤثرات الاستوديو»: the library sounds of the first version, laid again over a video exported from the studio (its own sound kept; a silent video gets the sounds alone) */
+async function addSfx({ video, sfx, seconds, out }) {
+  const SFXD = join(here, "..", "public", "sfx");
+  const ev = (Array.isArray(sfx) ? sfx : []).filter((e) => typeof e?.rel === "string" && /^(kit\/[a-z0-9-]+|ui\/[a-z0-9-]+\/[a-z0-9-]+)\.mp3$/.test(e.rel) && Number.isFinite(Number(e?.t)) && Number(e.t) < seconds - 0.3 && existsSync(join(SFXD, e.rel))).slice(0, 40);
+  if (!ev.length) return "";
+  const { stdout } = await run("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=index", "-of", "csv=p=0", video]).catch(() => ({ stdout: "" }));
+  const hasA = String(stdout).trim().length > 0;
+  const args = ["-i", video]; if (!hasA) args.push("-f", "lavfi", "-t", String(seconds), "-i", "anullsrc=r=44100:cl=stereo");
+  const parts = [`[${hasA ? 0 : 1}:a]aresample=44100,aformat=channel_layouts=stereo,apad[b]`], labs = ["[b]"]; let n = hasA ? 1 : 2;
+  for (const e of ev) { const f = join(SFXD, e.rel); args.push("-i", f); const ms = Math.max(0, Math.round(Number(e.t) * 1000)); const vol = (await levelGain(f, e.vol).catch(() => null)) ?? Math.min(0.6, Math.max(0.05, Number(e.vol) || 0.3)); parts.push(`[${n}:a]aresample=44100,aformat=channel_layouts=stereo,volume=${vol.toFixed(3)},adelay=${ms}|${ms}[s${n}]`); labs.push(`[s${n}]`); n++; }
+  await ff([...args, "-filter_complex", `${parts.join(";")};${labs.join("")}amix=inputs=${labs.length}:duration=first:normalize=0:dropout_transition=0,alimiter=limit=0.97[a]`, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-t", String(seconds), out]);
+  return out;
+}
 async function mixAv({ video, voice, music, seconds, out, sfx = [] }) {
   const args = ["-i", video, "-i", voice]; if (music) args.push("-i", music);
   // «مؤثرات صوتية»: a quiet whoosh when a scene starts and a ding on the last one, from public/sfx (missing files are skipped)
@@ -1303,7 +1316,7 @@ async function gemFlowJob(job) {
     await stage("يرسم الفيديو…", 80);
     await recordHtml({ html: view(page), width: W, height: H, seconds, outFile, fontCss: htmlFontCss(page) });
     lap("record");
-    let finalFile = outFile;
+    let finalFile = outFile; let sfxKeep = [];
     if (vo) {
       await stage("يركّب الصوت والموسيقى…", 92);
       const vf = join(workDir, `gv-${job.id}.mp3`), mf = join(workDir, `gm-${job.id}.mp3`); finalFile = join(workDir, `gf-${job.id}.mp4`);
@@ -1314,7 +1327,7 @@ async function gemFlowJob(job) {
       if (inp.sfx !== false) {
         await stage("يضيف المؤثرات الصوتية…", 91);
         sfx = await sceneSfx({ scenes: scs, idea: ideaFull, seconds, dir: workDir, id: job.id }).catch(() => []); // sounds that fit each scene (ElevenLabs)
-        meta.sfx = sfx.map((e) => ({ t: e.t, text: e.text })); lap("sfx");
+        meta.sfx = sfx.map((e) => ({ t: e.t, text: e.text })); sfxKeep = sfx.filter((e) => e?.keep && typeof e.rel === "string").map((e) => ({ t: e.t, rel: e.rel, vol: e.vol })); lap("sfx");
       }
       if (inp.sfx !== false && !sfx.length) sfx = scs.map((x, i) => ({ t: Math.max(0, Number(x?.start) - 0.1), k: "whoosh" })).filter((e, i) => i > 0 && Number.isFinite(e.t)); // no sound on the very first frame
       try { await mixAv({ video: outFile, voice: vf, music: musicBuf ? mf : null, seconds, out: finalFile, sfx }); }
@@ -1327,7 +1340,7 @@ async function gemFlowJob(job) {
     if (up.error) throw new Error(`upload: ${up.error.message}`);
     await db.storage.from("results").upload(`${base}.html`, Buffer.from(page), { contentType: "text/html", upsert: true });
     if (cust) {
-      await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(meta.plan?.title || inp.brand?.name || "تصميم مبتكر").slice(0, 80), input: { ...inp, mode: "done", cseconds: seconds, gem: { htmlPath: `${base}.html`, voicePath: vo?.path ?? null, musicPath: musicBuf ? `${base}.music.mp3` : null, scenes: vo ? (meta.plan?.scenes ?? []).map((x, i) => ({ start: x.start, end: x.end, text: String(sentsOrig[i] ?? x.narration ?? "").slice(0, 300) })) : null, model: meta.attempts.at(-1)?.model ?? null, usage: meta.attempts.map((a) => a.usage ?? null), timings: meta.timings, ...(shots ? { shots: shots.paths } : {}), ...(logoLay ? { logo: { path: inp.logoPath, box: { x: logoLay.x, y: logoLay.y, w: logoLay.w } } } : {}) } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: now() }).eq("id", job.id);
+      await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(meta.plan?.title || inp.brand?.name || "تصميم مبتكر").slice(0, 80), input: { ...inp, mode: "done", cseconds: seconds, gem: { htmlPath: `${base}.html`, sfx: sfxKeep, voicePath: vo?.path ?? null, musicPath: musicBuf ? `${base}.music.mp3` : null, scenes: vo ? (meta.plan?.scenes ?? []).map((x, i) => ({ start: x.start, end: x.end, text: String(sentsOrig[i] ?? x.narration ?? "").slice(0, 300) })) : null, model: meta.attempts.at(-1)?.model ?? null, usage: meta.attempts.map((a) => a.usage ?? null), timings: meta.timings, ...(shots ? { shots: shots.paths } : {}), ...(logoLay ? { logo: { path: inp.logoPath, box: { x: logoLay.x, y: logoLay.y, w: logoLay.w } } } : {}) } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: now() }).eq("id", job.id);
     }
   } catch (e) { console.error("gemini flow failed", e?.message ?? e); meta.error = String(e?.message ?? e).slice(0, 400); if (cust) { await fail(job, e); } }
   finally {
@@ -1474,11 +1487,11 @@ async function gemEditJob(job) {
     } else logoKeep = g.logo ?? null;
     await stage("يرسم الفيديو…", 30);
     const base = `${job.user_id}/gem-${job.id}`;
-    const stills = await htmlStills({ html: injectShots(page, shotData), width: W, height: H, times: [0.5 * seconds], fontCss: htmlFontCss(page) });
+    const stills = await htmlStills({ html: hideBars(injectShots(page, shotData)), width: W, height: H, times: [0.5 * seconds], fontCss: htmlFontCss(page) });
     const probe = join(workDir, `gep-${job.id}.png`); await writeFile(probe, stills[0]);
     const blank = await frameIsBlank(probe); await rm(probe, { force: true });
     if (blank) throw new Error("التعديل خرّب الصفحة (طلعت فاضية)");
-    await recordHtml({ html: injectShots(page, shotData), width: W, height: H, seconds, outFile, fontCss: htmlFontCss(page) });
+    await recordHtml({ html: hideBars(injectShots(page, shotData)), width: W, height: H, seconds, outFile, fontCss: htmlFontCss(page) }); // same as the first version: no progress bars
     let finalFile = outFile; let voicePath = null;
     const useVoice = voiceDone?.path ?? g.voicePath;
     const mixIn = inp.mix && typeof inp.mix === "object" ? inp.mix : (g.mix ?? {});
@@ -1497,6 +1510,9 @@ async function gemEditJob(job) {
       if (ownIn) { const o = await db.storage.from("uploads").download(ownIn.path); if (o.error) throw new Error("download own audio"); ownFile = join(workDir, `geo2-${job.id}.bin`); await writeFile(ownFile, Buffer.from(await o.data.arrayBuffer())); }
       await mixAudio({ video: outFile, voice: haveVoice ? vf : null, music: haveMusic ? mf : null, own: ownIn ? { ...ownIn, file: ownFile } : null, voiceVol: mixIn.voiceVol, musicVol: mixIn.musicVol, seconds, out: mixed }); finalFile = mixed;
       if (ownFile) await rm(ownFile, { force: true });
+    }
+    if (inp.sfxOff !== true && Array.isArray(g.sfx) && g.sfx.length) { // the sound effects of the first version come along
+      try { const sx = join(workDir, `ges-${job.id}.mp4`); if (await addSfx({ video: finalFile, sfx: g.sfx, seconds, out: sx })) finalFile = sx; } catch (e) { console.error("studio sfx", e?.message ?? e); }
     }
     const tr = mixIn.trim && Number(mixIn.trim.end) - Number(mixIn.trim.start) >= 1 ? { start: Math.max(0, Number(mixIn.trim.start)), end: Math.min(seconds, Number(mixIn.trim.end)) } : (voiceDone?.endAt && !mixIn.trim && voiceDone.endAt + 2 < seconds - 3 ? { start: 0, end: Math.round((voiceDone.endAt + 2) * 10) / 10 } : null); // a new, shorter narration: the video ends 2 s after the last word instead of staying empty
     if (tr && (tr.start > 0.05 || tr.end < seconds - 0.05)) { // cut the finished video to the chosen part
