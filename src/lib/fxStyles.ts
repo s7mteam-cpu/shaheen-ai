@@ -1,5 +1,6 @@
 /** «مونتاج مبتكر»: graphics styles drawn by code over the customer's own video. The ids must match worker/fxstyles.mjs. "desc" = «من وصفي». */
 export const FX_STYLES = [
+  { id: "auto", icon: "🤖", name: "شاهين يختار الأنسب", hint: "يشوف فيديوك ويختار الستايل والخطوط والألوان بنفسه" },
   { id: "reels", icon: "🔥", name: "ريلز احترافي", hint: "لقطات تغطية وكلمات ضخمة حول المتحدث (شغّل «صور بالذكاء الاصطناعي» و«خلف المتحدث»)" },
   { id: "paper", icon: "✂️", name: "قصاصات ورق", hint: "كولاج ورق ممزق وشريط لاصق" },
   { id: "news", icon: "📰", name: "قصاصات جرائد", hint: "عناوين على ورق جرائد وتمييز بقلم" },
