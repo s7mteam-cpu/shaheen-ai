@@ -105,6 +105,8 @@ function extractAction(raw: string, c: { agent: AgentKey; mates: string[]; talkO
   let kind = m[1].toLowerCase();
   const brief = m[2].replace(/\s+/g, " ").trim();
   if (kind === "open:motion-video" || kind === "open:lesson-video") kind = "reel"; // same tool: make it directly instead of linking
+  // the ready-made motion tool is paused: a reel / motion-graphics request is handed to the creative tool «تصميم موشن جرافيك مبتكر» (opened with the idea filled in; the customer sees its price there)
+  if (kind.split(":")[0] === "reel" && c.tools.some((t) => t.id === "free-motion")) kind = "open:free-motion";
   const price = (id: string) => c.tools.find((t) => t.id === id)?.credit_cost ?? 1;
   const [base, secRaw] = kind.split(":");
   if (base === "post" || base === "carousel") {
