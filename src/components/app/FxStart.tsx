@@ -25,6 +25,7 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
   const [behind, setBehind] = useState(false);
   const [aiImages, setAiImages] = useState(false);
   const [clips, setClips] = useState(false); // «لقطات تغطية متحركة»
+  const [picPick, setPicPick] = useState<number | null>(null), [clipPick, setClipPick] = useState<number | null>(null); // how many pictures / moving clips he wants
   const FX_MAX_SECONDS = maxSeconds;
   const router = useRouter();
   const sp = useSearchParams();
@@ -140,16 +141,18 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
   const billed = video ? Math.min(Math.ceil(video.seconds), limit) : limit; // what is priced: the shorter of his file and the length he chose
   const baseCost = Math.ceil((billed * costPerMinute) / 30); // the tool price is per 30 seconds // priced by the second (price per 15 s ÷ 15), never below one 15 s step
   const secsNow = billed; // add-ons are priced per second (their price per minute ÷ 60)
-  const picCount = Math.max(1, Math.min(8, Math.round(billed / 8)));
+  const maxPics = Math.max(1, Math.min(8, Math.ceil(billed / 4)));
+  const picCount = Math.max(1, Math.min(maxPics, picPick ?? Math.round(billed / 8))); // his choice, or one every 8 seconds
+  const clipCount = Math.max(1, Math.min(picCount, clipPick ?? picCount));
   const wantBg = bgOn && bgCost >= 0 && bgText.trim().length >= 3;
-  const cost = baseCost + Math.ceil(secsNow * (((behind && behindCost >= 0) || wantBg ? Math.max(0, behindCost >= 0 ? behindCost : bgCost) : 0) + (music && !ownMusic && musicCost >= 0 ? musicCost : 0)) / 60) + (aiImages && imagesCost >= 0 ? picCount * imagesCost : 0) + (aiImages && clips && imagesCost >= 0 ? picCount * clipCost : 0);
+  const cost = baseCost + Math.ceil(secsNow * (((behind && behindCost >= 0) || wantBg ? Math.max(0, behindCost >= 0 ? behindCost : bgCost) : 0) + (music && !ownMusic && musicCost >= 0 ? musicCost : 0)) / 60) + (aiImages && imagesCost >= 0 ? picCount * imagesCost : 0) + (aiImages && clips && imagesCost >= 0 ? clipCount * clipCost : 0);
   const descOk = styles.length > 0 || styleDesc.trim().length >= 15;
 
   async function start(e: { preventDefault(): void }) {
     e.preventDefault();
     if (!video || busy) return;
     setBusy(true); setErr("");
-    const r = await fetch("/api/free-montage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ video: video.path, seconds: Math.ceil(video.seconds), limit, notes, styles, styleDesc, depth, captions, useIdentity, behind: behind && behindCost >= 0, aiImages: aiImages && imagesCost >= 0, clips: aiImages && clips && imagesCost >= 0, sfx, moves, tight, ...(wantBg ? { bg: bgText.trim() } : {}), music: music && !ownMusic && musicCost >= 0, ...(ownMusic ? { musicFile: ownMusic.path } : {}), photos: photos.map((x) => ({ path: x.path, note: x.note })) }) }).catch(() => null);
+    const r = await fetch("/api/free-montage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ video: video.path, seconds: Math.ceil(video.seconds), limit, notes, styles, styleDesc, depth, captions, useIdentity, behind: behind && behindCost >= 0, aiImages: aiImages && imagesCost >= 0, clips: aiImages && clips && imagesCost >= 0, ...(aiImages && imagesCost >= 0 ? { picN: picCount, ...(clips ? { clipN: clipCount } : {}) } : {}), sfx, moves, tight, ...(wantBg ? { bg: bgText.trim() } : {}), music: music && !ownMusic && musicCost >= 0, ...(ownMusic ? { musicFile: ownMusic.path } : {}), photos: photos.map((x) => ({ path: x.path, note: x.note })) }) }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
     setBusy(false);
     if (!r || !r.ok || !d?.jobId) { setErr(L(d?.error ?? "تعذّر بدء المونتاج.")); return; }
@@ -251,7 +254,9 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
       </div>
       {musicCost >= 0 && !ownMusic && <label className="flex items-start gap-3"><input type="checkbox" checked={music} onChange={(e) => setMusic(e.target.checked)} className="mt-1 h-5 w-5" /><span className="text-[15px]">{L("موسيقى خلفية 🎵")}{musicCost > 0 ? ` (+${musicCost} ${L("ريشة لكل دقيقة")})` : ""}<span className="block text-[12px] text-subtle">{L("موسيقى هادئة بدون غناء تناسب كلامك، بصوت واطي تحت صوتك.")}</span></span></label>}
       {imagesCost >= 0 && <label className="flex items-start gap-3"><input type="checkbox" checked={aiImages} onChange={(e) => setAiImages(e.target.checked)} className="mt-1 h-5 w-5" /><span className="text-[15px]">{L("صور مولّدة بالذكاء الاصطناعي 🖼️")}{imagesCost > 0 ? ` (+${picCount * imagesCost} ${L("ريشة")})` : ""}<span className="block text-[12px] text-subtle">{L("شاهين يرسم صوراً تناسب كلامك (قطار، مدينة، مشهد تاريخي، منتج…) ويحطها بالمونتاج. بدون أشخاص حقيقيين أو مشاهير أو شعارات. إذا تبي صورة حقيقية بعينها، ارفعها من «صورك داخل المونتاج» وعلى مسؤوليتك.")}</span></span></label>}
-      {imagesCost >= 0 && aiImages && <label className="flex items-start gap-3 ms-8"><input type="checkbox" checked={clips} onChange={(e) => setClips(e.target.checked)} className="mt-1 h-5 w-5" /><span className="text-[15px]">{L("لقطات تغطية متحركة 🎬")}{` (+${picCount * clipCost} ${L("ريشة")})`}<span className="block text-[12px] text-subtle">{L("الصور اللي تغطي الشاشة تتحول لفيديو متحرك واقعي (مثل قلب ينبض أو شارع يمشي) بالذكاء الاصطناعي. ياخذ وقت أطول.")}</span></span></label>}
+      {imagesCost >= 0 && aiImages && <label className="flex items-center gap-2 ms-8 text-[14px]">{L("عدد الصور:")}<select value={picCount} onChange={(e) => setPicPick(Number(e.target.value))} className="rounded-lg border border-line bg-white px-2 py-1">{Array.from({ length: maxPics }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
+      {imagesCost >= 0 && aiImages && <label className="flex items-start gap-3 ms-8"><input type="checkbox" checked={clips} onChange={(e) => setClips(e.target.checked)} className="mt-1 h-5 w-5" /><span className="text-[15px]">{L("لقطات تغطية متحركة 🎬")}{` (+${clipCount * clipCost} ${L("ريشة")})`}<span className="block text-[12px] text-subtle">{L("الصور اللي تغطي الشاشة تتحول لفيديو متحرك واقعي (مثل قلب ينبض أو شارع يمشي) بالذكاء الاصطناعي. ياخذ وقت أطول.")}</span></span></label>}
+      {imagesCost >= 0 && aiImages && clips && <label className="flex items-center gap-2 ms-16 text-[14px]">{L("كم صورة منها تتحرك:")}<select value={clipCount} onChange={(e) => setClipPick(Number(e.target.value))} className="rounded-lg border border-line bg-white px-2 py-1">{Array.from({ length: picCount }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
       {bgCost >= 0 && <div className="flex flex-col gap-2">
         <label className="flex items-start gap-3"><input type="checkbox" checked={bgOn} onChange={(e) => setBgOn(e.target.checked)} className="mt-1 h-5 w-5" /><span className="text-[15px]">{L("غيّر خلفيتي 🏢")}{bgCost > 0 && !behind ? ` (+${bgCost} ${L("ريشة لكل دقيقة")})` : ""}<span className="block text-[12px] text-subtle">{L("شاهين يقصّك من الغرفة ويحط وراك مكان جديد مرسوم بالذكاء الاصطناعي طول الفيديو. يطلع أحسن إذا الكاميرا ثابتة وأنت واضح عن الخلفية. بدون أشخاص حقيقيين أو شعارات.")}</span></span></label>
         {bgOn && <input value={bgText} maxLength={200} onChange={(e) => setBgText(e.target.value)} className="field" placeholder={L("شنو تبي وراك؟ مثال: مكتب فخم فيه مكتبة خشب وإضاءة دافئة")} />}

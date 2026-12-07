@@ -37,7 +37,7 @@ const uiPick = (id) => {
 const SYSTEM = `You are the sound designer of a short vertical motion-graphics promo (Arabic voice-over).
 You get a sound library (one line per sound: id | what it is | use for | avoid for | length s), then the scenes in order with their start/end second, the spoken words and what appears on screen.
 Pick the sound effects a professional motion designer would add so the video feels alive and premium: a whoosh or swish when a scene or a big element enters, a pop when an icon or card appears, a click or tap on a button, writing sounds when text is drawn, impacts when something lands, sounds that match what is shown (water, paper, keys, money, a clock…), and a strong moment before the final call to action.
-Keep it tasteful: never more than 2 effects per scene, at most 16 in total, nothing on top of each other, nothing harsh.
+Keep it tasteful but present, like a pro reel: about one effect every 2 to 3 seconds (the user message says the target count), up to 3 per scene when the scene has that many moments, nothing on top of each other (at least 0.4 s apart), nothing harsh. Every entrance of a card, word or picture, every cut to a new picture and every landing of a big word gets its sound.
 "at" is the second in the whole video of the on-screen moment the sound belongs to (the platform lines up the sound's own sync point with it).
 Use the library: put the sound's exact id in "id". The interface sounds are written "ui:<cue>:<pack>": choose the cue for the moment and ONE pack (style) that fits the whole video, and keep the same pack for every interface sound of this video. Only when nothing in the library fits (for example rain or thunder), leave "id" empty and describe the sound in English in "text" (never music or voices) with "dur" 0.5 to 4.
 "level" is "soft" for small details and ambience, else "normal".
@@ -54,13 +54,13 @@ export async function sceneSfx({ scenes, idea, seconds, dir, id, libOnly = false
     const catalogue = lib.map((x) => `${x.id} | ${x.n} | ${x.u.slice(0, 90)} | ${x.a.slice(0, 60)} | ${x.len}`).join("\n");
     const u = ui();
     const uiList = u.cues.length ? `\n\nInterface sounds (id "ui:<cue>:<pack>"). Packs: ${u.packs.map((p) => `${p.name} (${p.d})`).join("; ")}\nCues:\n${u.cues.map((c) => `ui:${c.cue} | ${c.label}: ${c.d} | ${c.len}`).join("\n")}` : "";
-    const user = `Sound library:\n${catalogue || "(empty)"}${uiList}\n\n<idea>\n${String(idea ?? "").slice(0, 1200)}\n</idea>\nTotal length: ${seconds} s.\nScenes:\n${scenes.map((s, i) => `${i + 1}. ${s.start}-${s.end}s | says: ${String(s.narration ?? "").slice(0, 220)} | on screen: ${(s.onScreen ?? []).join(" / ").slice(0, 160)} | visual: ${String(s.visual ?? "").slice(0, 220)}`).join("\n")}`;
-    const out = await claude({ system: SYSTEM, user, maxTokens: 2000, model: process.env.SFX_MODEL || "claude-haiku-5-5", signal: AbortSignal.timeout(90_000) });
+    const user = `Sound library:\n${catalogue || "(empty)"}${uiList}\n\n<idea>\n${String(idea ?? "").slice(0, 1200)}\n</idea>\nTotal length: ${seconds} s. Target: about ${Math.max(6, Math.min(40, Math.round(seconds / 2.5)))} effects in total.\nScenes:\n${scenes.map((s, i) => `${i + 1}. ${s.start}-${s.end}s | says: ${String(s.narration ?? "").slice(0, 220)} | on screen: ${(s.onScreen ?? []).join(" / ").slice(0, 160)} | visual: ${String(s.visual ?? "").slice(0, 220)}`).join("\n")}`;
+    const out = await claude({ system: SYSTEM, user, maxTokens: 4000, model: process.env.SFX_MODEL || "claude-haiku-5-5", signal: AbortSignal.timeout(90_000) });
     const j = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1));
     list = (Array.isArray(j.sfx) ? j.sfx : [])
       .map((x) => ({ at: Number(x?.at), k: byId.get(String(x?.id ?? "")) ?? uiPick(x?.id), soft: x?.level === "soft", dur: Math.min(4, Math.max(0.5, Number(x?.dur) || 1)), text: String(x?.text ?? "").replace(/[<>]/g, "").trim().slice(0, 200) }))
       .filter((x) => Number.isFinite(x.at) && x.at >= 0 && x.at < seconds - 0.3 && (x.k || x.text.length > 3))
-      .slice(0, 16);
+      .slice(0, Math.max(16, Math.min(40, Math.round(seconds / 2.5)))); // about one every 2.5 s
   } catch (e) { console.error("sfx plan skipped", e?.message ?? e); return []; }
 
   const key = process.env.ELEVENLABS_API_KEY;
