@@ -3,6 +3,7 @@
 // 2) "video-editing" (queued, no spec yet)   → smart montage analysis: transcript + AI edit plan → "draft" (customer edits it live).
 // 3) "video-editing" (queued + render: true) → render the edited montage → MP4.
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ELEVENLABS_API_KEY, ANTHROPIC_API_KEY (optional: smarter plans), RENDER_CONCURRENCY
+import { levelGain } from "./fxpro.mjs";
 import { animNote } from "./animstyles.mjs";
 import { fxJob } from "./fxflow.mjs";
 import { skillFor, skillNote, joinTeam } from "./skills.mjs";
@@ -972,7 +973,7 @@ async function mixAv({ video, voice, music, seconds, out, sfx = [] }) {
   if (!ev.length) fc = `${base}[a]`;
   else {
     let n = music ? 3 : 2; const parts = [`${base}[b]`], labs = ["[b]"];
-    for (const e of ev) { args.push("-i", src(e)); const ms = Math.max(0, Math.round(Number(e.t) * 1000)); const vol = Math.min(0.6, Math.max(0.05, Number(e.vol) || VOLS[e.k] || 0.3)); const cut = Number(e.dur) > 0 ? `atrim=0:${Math.min(6, Number(e.dur)).toFixed(2)},afade=t=out:st=${Math.max(0, Math.min(6, Number(e.dur)) - 0.25).toFixed(2)}:d=0.25,` : ""; parts.push(`[${n}:a]${cut}aresample=44100,aformat=channel_layouts=stereo,volume=${vol.toFixed(2)},adelay=${ms}|${ms}[s${n}]`); labs.push(`[s${n}]`); n++; }
+    for (const e of ev) { args.push("-i", src(e)); const ms = Math.max(0, Math.round(Number(e.t) * 1000)); const lg = e.keep ? await levelGain(src(e), e.vol).catch(() => null) : null; const vol = lg ?? Math.min(0.6, Math.max(0.05, Number(e.vol) || VOLS[e.k] || 0.3)); /* library sounds: one clear level under the voice */ const cut = Number(e.dur) > 0 ? `atrim=0:${Math.min(6, Number(e.dur)).toFixed(2)},afade=t=out:st=${Math.max(0, Math.min(6, Number(e.dur)) - 0.25).toFixed(2)}:d=0.25,` : ""; parts.push(`[${n}:a]${cut}aresample=44100,aformat=channel_layouts=stereo,volume=${vol.toFixed(2)},adelay=${ms}|${ms}[s${n}]`); labs.push(`[s${n}]`); n++; }
     fc = `${parts.join(";")};${labs.join("")}amix=inputs=${labs.length}:duration=first:normalize=0:dropout_transition=0,alimiter=limit=0.97[a]`;
   }
   await ff([...args, "-filter_complex", fc, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-t", String(seconds), out]);
