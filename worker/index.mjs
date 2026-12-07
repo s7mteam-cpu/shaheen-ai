@@ -6,6 +6,7 @@
 import { animNote } from "./animstyles.mjs";
 import { fxJob } from "./fxflow.mjs";
 import { skillFor, skillNote, joinTeam } from "./skills.mjs";
+import { sceneSfx } from "./sfxgen.mjs";
 import { initUsage, setUsageJob, noteUsage } from "./usage.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { PDFDocument } from "pdf-lib";
@@ -958,11 +959,22 @@ async function tplFlowJob(job) {
   } finally { await rm(outFile, { force: true }); await db.from("jobs").delete().eq("id", job.id); }
 }
 /** video (silent) + voice + optional quiet music → one MP4 */
-async function mixAv({ video, voice, music, seconds, out }) {
+async function mixAv({ video, voice, music, seconds, out, sfx = [] }) {
   const args = ["-i", video, "-i", voice]; if (music) args.push("-i", music);
-  const fc = music
-    ? `[1:a]volume=1.0,apad[v];[2:a]volume=0.14,afade=t=out:st=${Math.max(0, seconds - 2)}:d=2[m];[v][m]amix=inputs=2:duration=first:normalize=0[a]`
-    : "[1:a]volume=1.0,apad[a]";
+  // «مؤثرات صوتية»: a quiet whoosh when a scene starts and a ding on the last one, from public/sfx (missing files are skipped)
+  const SFXD = join(here, "..", "public", "sfx"), VOLS = { whoosh: 0.28, pop: 0.32, ding: 0.2 };
+  const src = (e) => (typeof e?.file === "string" ? e.file : VOLS[e?.k] ? join(SFXD, `${e.k}.mp3`) : "");
+  const ev = (Array.isArray(sfx) ? sfx : []).filter((e) => src(e) && Number.isFinite(Number(e?.t)) && Number(e.t) < seconds - 0.3 && existsSync(src(e))).slice(0, 40);
+  const base = music
+    ? `[1:a]volume=1.0,apad[v];[2:a]volume=0.14,afade=t=out:st=${Math.max(0, seconds - 2)}:d=2[m];[v][m]amix=inputs=2:duration=first:normalize=0`
+    : "[1:a]volume=1.0,apad";
+  let fc;
+  if (!ev.length) fc = `${base}[a]`;
+  else {
+    let n = music ? 3 : 2; const parts = [`${base}[b]`], labs = ["[b]"];
+    for (const e of ev) { args.push("-i", src(e)); const ms = Math.max(0, Math.round(Number(e.t) * 1000)); const vol = Math.min(0.6, Math.max(0.05, Number(e.vol) || VOLS[e.k] || 0.3)); const cut = Number(e.dur) > 0 ? `atrim=0:${Math.min(6, Number(e.dur)).toFixed(2)},afade=t=out:st=${Math.max(0, Math.min(6, Number(e.dur)) - 0.25).toFixed(2)}:d=0.25,` : ""; parts.push(`[${n}:a]${cut}aresample=44100,aformat=channel_layouts=stereo,volume=${vol.toFixed(2)},adelay=${ms}|${ms}[s${n}]`); labs.push(`[s${n}]`); n++; }
+    fc = `${parts.join(";")};${labs.join("")}amix=inputs=${labs.length}:duration=first:normalize=0:dropout_transition=0,alimiter=limit=0.97[a]`;
+  }
   await ff([...args, "-filter_complex", fc, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-t", String(seconds), out]);
 }
 
@@ -1135,6 +1147,12 @@ async function savedShots(userId, paths) {
   }
   return Object.keys(out).length ? out : null;
 }
+/** Gemini keeps drawing a progress line along the top edge even when told not to: whatever it named progress / timeline / time bar is hidden before recording */
+function hideBars(html) {
+  const css = `<style data-shaheen="nobars">[class*="progress" i],[id*="progress" i],[class*="timeline" i],[id*="timeline" i],[class*="timebar" i],[id*="timebar" i],[class*="time-bar" i],[class*="loader" i],[class*="seek" i]{display:none !important}</style>`;
+  const s = String(html);
+  return /<\/head>/i.test(s) ? s.replace(/<\/head>/i, `${css}</head>`) : css + s;
+}
 async function gemFlowJob(job) {
   const inp = job.input ?? {};
   const idea = String(inp.idea ?? "").slice(0, 1500);
@@ -1184,7 +1202,7 @@ async function gemFlowJob(job) {
         }
       } catch (e) { console.error("auto logo skipped", e?.message ?? e); }
     }
-    const view = (h) => { const a = shots ? injectShots(h, shots.data) : h; return logoLay ? applyLogo(a, logoLay) : a; };
+    const view = (h) => { const a0 = shots ? injectShots(h, shots.data) : h; const a = hideBars(a0); return logoLay ? applyLogo(a, logoLay) : a; };
     if (shots) meta.shots = Object.keys(shots.paths);
     const styleIn = cust ? await styleInputs(job, inp.style, workDir, { maxImages: 3, frames: 3 }).catch(() => null) : null; // «أسلوبي»: taste, reference pictures, frames of the reference video
     const refsRes = cust ? await motionRefs(typeof inp.fieldId === "string" ? inp.fieldId : "", !!inp.anim) : null;
@@ -1250,10 +1268,19 @@ async function gemFlowJob(job) {
       const vf = join(workDir, `gv-${job.id}.mp3`), mf = join(workDir, `gm-${job.id}.mp3`); finalFile = join(workDir, `gf-${job.id}.mp4`);
       const dl = await db.storage.from("results").download(vo.path); await writeFile(vf, Buffer.from(await dl.data.arrayBuffer()));
       if (musicBuf) await writeFile(mf, musicBuf);
-      await mixAv({ video: outFile, voice: vf, music: musicBuf ? mf : null, seconds, out: finalFile });
+      const scs = Array.isArray(meta.plan?.scenes) ? meta.plan.scenes : [];
+      let sfx = [];
+      if (inp.sfx !== false) {
+        await stage("يضيف المؤثرات الصوتية…", 91);
+        sfx = await sceneSfx({ scenes: scs, idea: ideaFull, seconds, dir: workDir, id: job.id }).catch(() => []); // sounds that fit each scene (ElevenLabs)
+        meta.sfx = sfx.map((e) => ({ t: e.t, text: e.text })); lap("sfx");
+      }
+      if (inp.sfx !== false && !sfx.length) sfx = scs.map((x, i) => ({ t: Math.max(0, Number(x?.start) - 0.1), k: "whoosh" })).filter((e, i) => i > 0 && Number.isFinite(e.t)); // no sound on the very first frame
+      try { await mixAv({ video: outFile, voice: vf, music: musicBuf ? mf : null, seconds, out: finalFile, sfx }); }
+      catch (e) { console.error("gem sfx mix failed, plain mix", e?.message ?? e); await mixAv({ video: outFile, voice: vf, music: musicBuf ? mf : null, seconds, out: finalFile }); }
       if (musicBuf) await db.storage.from("results").upload(`${base}.music.mp3`, musicBuf, { contentType: "audio/mpeg", upsert: true });
       await db.storage.from("results").upload(`${base}.voice.mp3`, await readFile(vf), { contentType: "audio/mpeg", upsert: true });
-      await rm(vf, { force: true }); await rm(mf, { force: true }); lap("mix");
+      await rm(vf, { force: true }); await rm(mf, { force: true }); for (const e of sfx) if (e?.file && !e.keep) await rm(e.file, { force: true }).catch(() => {}); lap("mix");
     }
     const up = await db.storage.from("results").upload(`${base}.mp4`, await readFile(finalFile), { contentType: "video/mp4", upsert: true });
     if (up.error) throw new Error(`upload: ${up.error.message}`);
