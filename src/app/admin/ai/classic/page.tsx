@@ -207,6 +207,7 @@ export default async function AiHub() {
               <input name="fxMusicCost" type="number" min={0} max={1000} defaultValue={fe.fxMusicCost} className="field" aria-label={L("سعرها الإضافي لكل دقيقة (ريشة)")} />
               <span className="text-[12px] text-subtle">{L("السعر الإضافي لكل دقيقة (ريشة). المؤثرات الصوتية والزوم والانتقالات مجانية ومفعّلة دائماً للعميل.")}</span></div>
             <div className="flex flex-col gap-1.5"><label className="label">{L("المراجعة النهائية بالفيديو (المونتاج المبتكر)")}</label>
+              <label className="flex flex-col gap-1.5 text-sm"><span className="label">{L("مصمم الغرافيكس بالمونتاج المبتكر")}</span><select name="fxDesigner" defaultValue={fe.fxDesigner} className="field"><option value="gemini">Gemini</option><option value="claude">Claude</option></select><span className="text-[12px] text-subtle">{L("Claude أدق بالتعليمات وأغلى، وGemini أجرأ وأرخص. الموشن جرافيك ما يتأثر.")}</span></label>
               <label className="flex items-center gap-2 text-sm"><input name="fxReview" type="checkbox" defaultChecked={fe.fxReview} className="h-4 w-4" />{L("Gemini يشاهد الفيديو النهائي بصوته ويعيد المقطع الضعيف مرة (وقت وتكلفة أكثر)")}</label></div>
             <div className="flex flex-col gap-1.5"><label className="label">{L("سعره الإضافي لكل دقيقة (ريشة)")}</label>
               <input name="fxBehindCost" type="number" min={0} max={1000} defaultValue={fe.fxBehindCost} className="field" /></div>
