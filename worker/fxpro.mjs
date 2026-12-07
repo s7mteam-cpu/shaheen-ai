@@ -55,17 +55,17 @@ export function sfxPlan(cues, beats = []) {
 }
 const VOL = { whoosh: 0.3, pop: 0.38, ding: 0.2 };
 
-/** the final sound: the customer's own voice untouched in level, the effects and the music quietly under it. `voice` is any file whose sound is his voice (the prepared video or the kept voice track).
+/** the final sound: the customer's own voice levelled to a steady social loudness (-16 LUFS), the effects and the music quietly under it. `voice` is any file whose sound is his voice (the prepared video or the kept voice track).
  *  gSfx / gMusic are the studio's volume sliders (1 = as made, 0 = off). Returns "" when nothing was added or it failed. */
 export async function mixSound({ d, voice, out, sfx = [], music = "", seconds, gSfx = 1, gMusic = 1 }) {
   const g1 = Math.min(2, Math.max(0, Number(gSfx) || 0)), g2 = Math.min(2, Math.max(0, Number(gMusic) || 0));
   const file = (e) => typeof e?.f === "string" && /^(kit\/[a-z0-9-]+|ui\/[a-z0-9-]+\/[a-z0-9-]+)\.mp3$/.test(e.f) ? join(SFX_DIR, e.f) : VOL[e?.k] ? join(SFX_DIR, `${e.k}.mp3`) : ""; // «مكتبة الأصوات» files or the three house sounds
-  const gain = (e) => (typeof e?.f === "string" ? Math.min(0.9, Math.max(0.05, Number(e.v) || 0.3)) : VOL[e.k]);
+  const gain = (e) => (typeof e?.f === "string" ? Math.min(0.95, Math.max(0.08, (Number(e.v) || 0.3) * 1.5)) : VOL[e.k] * 1.4); // heard clearly over his (now levelled) voice, still under it
   const ev = g1 > 0 ? sfx.filter((e) => file(e) && Number.isFinite(Number(e?.t)) && existsSync(file(e))).slice(0, 60) : [];
   const mus = g2 > 0 ? music : "";
   if (!ev.length && !mus) return "";
   try {
-    const args = ["-i", voice], chains = ["[0:a]aresample=44100,aformat=channel_layouts=stereo[a0]"], labels = ["[a0]"];
+    const args = ["-i", voice], chains = ["[0:a]loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100,aformat=channel_layouts=stereo[a0]"], labels = ["[a0]"];
     let n = 1;
     if (mus) { args.push("-stream_loop", "-1", "-i", mus); chains.push(`[${n}:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:${seconds.toFixed(2)},volume=${(0.11 * g2).toFixed(3)},afade=t=in:st=0:d=1.2,afade=t=out:st=${Math.max(0, seconds - 2.5).toFixed(2)}:d=2.5[m]`); labels.push("[m]"); n++; }
     for (const e of ev) { args.push("-i", file(e)); const ms = Math.max(0, Math.round(Number(e.t) * 1000)); chains.push(`[${n}:a]aresample=44100,aformat=channel_layouts=stereo,volume=${(gain(e) * g1).toFixed(3)},adelay=${ms}|${ms}[s${n}]`); labels.push(`[s${n}]`); n++; }
