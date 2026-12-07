@@ -1125,6 +1125,46 @@ async function custPhotos(job, photos, base, workDir) {
   }
   return labels.length ? { data: out, paths, labels, thumbs } : null;
 }
+/** «صور حقيقية مجانية»: when the customer gave no pictures of his own, the scenes that ask for a real photo get one from Pixabay (free for commercial use, no credit needed).
+ *  Each photo is downloaded here and put INTO the page (no outside link ever reaches the page). Needs PIXABAY_API_KEY on the worker; without it nothing changes. */
+async function stockPhotos(job, plan, base, workDir, aspect) {
+  const key = process.env.PIXABAY_API_KEY;
+  if (!key) { console.log("stock photos: no PIXABAY_API_KEY on the worker"); return null; }
+  const want = (plan.scenes ?? []).filter((x) => x.photo).slice(0, 6);
+  const out = {}, paths = {}, labels = [], thumbs = [], used = new Set();
+  for (const [i, sc] of want.entries()) {
+    const k = `p${i + 1}`;
+    try {
+      const url = `https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(sc.photo.slice(0, 90))}&image_type=photo&safesearch=true&per_page=10${aspect === "16:9" ? "&orientation=horizontal" : ""}`;
+      const r = await fetch(url, { signal: AbortSignal.timeout(20_000) }); if (!r.ok) { console.error("stock photo search", r.status); continue; }
+      const hit = ((await r.json())?.hits ?? []).find((h) => h?.id && !used.has(h.id) && (h.largeImageURL || h.webformatURL) && !/\b(text|logo|sign|letter|word|font)\b/i.test(String(h.tags ?? "")));
+      if (!hit) continue; used.add(hit.id);
+      const src = new URL(hit.largeImageURL || hit.webformatURL);
+      if (src.protocol !== "https:" || !/(^|\.)pixabay\.com$/i.test(src.hostname)) continue; // only Pixabay's own file host
+      const res = await fetch(src, { signal: AbortSignal.timeout(30_000) }); if (!res.ok) continue;
+      const raw = Buffer.from(await res.arrayBuffer()); if (raw.length > 12_000_000) continue;
+      const inF = join(workDir, `sp-${job.id}-${k}.in`), outF = join(workDir, `sp-${job.id}-${k}.jpg`);
+      await writeFile(inF, raw);
+      await ff(["-i", inF, "-vf", "scale='min(1280,iw)':'min(1280,ih)':force_original_aspect_ratio=decrease", "-frames:v", "1", "-q:v", "4", outF]); // re-encoded: only a clean picture goes in
+      const buf = await readFile(outF); await rm(inF, { force: true }); await rm(outF, { force: true });
+      if (buf.length < 1500 || buf.length > 1_400_000) continue;
+      const dest = `${base}.shot-${k}.jpg`;
+      if ((await db.storage.from("results").upload(dest, buf, { contentType: "image/jpeg", upsert: true })).error) continue;
+      out[k] = `data:image/jpeg;base64,${buf.toString("base64")}`; paths[k] = dest; thumbs.push(buf.toString("base64"));
+      labels.push([k, `مشهد ${sc.n}: ${sc.photo}`.slice(0, 60)]);
+    } catch (e) { console.error("stock photo skipped", k, e?.message ?? e); }
+  }
+  console.log(`stock photos: asked ${want.length}, got ${labels.length}`);
+  return labels.length ? { data: out, paths, labels, thumbs, stock: true } : null;
+}
+/** what the model is told about the free real photos */
+function stockNote(labels) {
+  return `
+
+صور حقيقية جاهزة لهذا الفيديو (استثناء من القاعدتين 2 و 11 لهذا الفيديو فقط؛ استخدم كل صورة في مشهدها المكتوب جنبها):
+${labels.map(([k, l]) => `- ${k}: ${l}`).join("\n")}
+لعرض صورة اكتب بالضبط <img data-shot="p1" alt=""> (ورقم صورتها) بدون src وبدون أي رابط، والمنصة تضع الصورة مكانها. ضعها بأسلوب مجلة احترافي داخل عالم الفيديو نفسه: داخل بطاقة بزوايا ناعمة وظل خفيف، أو ملء جزء كبير من الشاشة خلف النص بتدرّج يدمجها مع الخلفية، مع object-fit:cover وحركة مستمرة هادئة (تكبير بطيء أو انزلاق). النص فوق الصورة على شريط أو بطاقة تضمن قراءته.`;
+}
 /** what the model is told about the customer's own pictures */
 function photoNote(labels, aspect) {
   const tall = aspect !== "16:9";
@@ -1188,7 +1228,7 @@ async function gemFlowJob(job) {
     }
     // «فيديو مبتكر من موقعك»: the real pictures of the customer's website (optional: the video is still made if they cannot be read)
     const siteRes = cust && inp.site?.shots ? await siteShots(job, inp.site, base, workDir).catch(() => null) : null;
-    const photoRes = cust && Array.isArray(inp.photos) && inp.photos.length ? await custPhotos(job, inp.photos, base, workDir).catch(() => null) : null;
+    const photoRes = (cust && Array.isArray(inp.photos) && inp.photos.length ? await custPhotos(job, inp.photos, base, workDir).catch(() => null) : null) ?? (cust && !siteRes && inp.stock !== false && plan.scenes?.some((x) => x.photo) ? await stockPhotos(job, plan, base, workDir, inp.aspect).catch((e) => { console.error("stock photos", e?.message ?? e); return null; }) : null);
     const shots = siteRes || photoRes ? { data: { ...(siteRes?.data ?? {}), ...(photoRes?.data ?? {}) }, paths: { ...(siteRes?.paths ?? {}), ...(photoRes?.paths ?? {}) } } : null;
     // the customer's own logo (brand kit) goes on the video as an overlay he can move or remove later in the studio; the saved page itself stays without it
     let logoLay = null;
@@ -1212,7 +1252,7 @@ async function gemFlowJob(job) {
     let retry = "", page = "";
     for (let attempt = 1; attempt <= 2; attempt++) { // a third try only when the first two had a serious defect (the loop stops as soon as a page passes)
       await stage(`يبني التصميم (Gemini) · محاولة ${attempt}…`, 25 + attempt * 10);
-      const g = await geminiHtml({ plan, idea: ideaFull, retry, model: inp.model, images: [...(photoRes?.thumbs ?? []), ...(styleIn?.images ?? [])], ...(shots || skillTxt || styleIn || animTxt || refsRes ? { user: geminiPrompt(plan, ideaFull, retry) + (siteRes ? shotNote(inp.aspect, !!shots.data.logo) : "") + (photoRes ? photoNote(photoRes.labels, inp.aspect) : "") + animTxt + styleNote(styleIn) + skillNote(skillTxt) + (refsRes?.txt ?? "") } : {}) });
+      const g = await geminiHtml({ plan, idea: ideaFull, retry, model: inp.model, images: [...(photoRes?.thumbs ?? []), ...(styleIn?.images ?? [])], ...(shots || skillTxt || styleIn || animTxt || refsRes ? { user: geminiPrompt(plan, ideaFull, retry) + (siteRes ? shotNote(inp.aspect, !!shots.data.logo) : "") + (photoRes ? (photoRes.stock ? stockNote(photoRes.labels) : photoNote(photoRes.labels, inp.aspect)) : "") + animTxt + styleNote(styleIn) + skillNote(skillTxt) + (refsRes?.txt ?? "") } : {}) });
       // SECURITY: the raw answer is checked BEFORE anything reads or opens it; a page with forbidden code is never prepared, opened or recorded
       g.html = normalizeLibs(g.html);
       const unsafe0 = unsafeHtml(g.html);
