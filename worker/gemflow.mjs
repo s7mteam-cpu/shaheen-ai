@@ -23,9 +23,9 @@ const EDITOR_FULL = EDITOR.replace('Answer with ONE JSON object only, no markdow
 Do NOT invent claims, fake customer reviews, ratings or testimonials.
 Answer with ONE JSON object only, no markdown: {"title":"","text":"","scenes":[{"start":0,"end":5,"narration":"","onScreen":["",""],"visual":"","photo":""}]}`);
 
-const EDITOR_SCENES = EDITOR.replace('Answer with ONE JSON object only, no markdown: {"title":"","text":""}', `Also split the text into scenes in order, contiguous from second 0 to the total length, each 4 to 9 seconds, scene 1 a hook, last scene a call to action. For each scene give the words spoken and 1 to 3 short on-screen texts (max 8 words each).
+const EDITOR_SCENES = EDITOR.replace('Answer with ONE JSON object only, no markdown: {"title":"","text":""}', `Also split the text into scenes in order, contiguous from second 0 to the total length, each 4 to 9 seconds, scene 1 a hook, last scene a call to action. For each scene give the words spoken, 1 to 3 short on-screen texts (max 8 words each), and "photo": 2 to 4 plain English words to search a free stock-photo library for ONE real photo that would make that scene stronger (a real object, place, nature, people from behind, hands, a desk, an hourglass…), or "" when a drawing is better; a real photo in about half of the scenes, never a real named person, a logo or text.
 Still NO colours, NO design, NO visual description.
-Answer with ONE JSON object only, no markdown: {"title":"","text":"","scenes":[{"start":0,"end":5,"narration":"","onScreen":["",""]}]}`);
+Answer with ONE JSON object only, no markdown: {"title":"","text":"","scenes":[{"start":0,"end":5,"narration":"","onScreen":["",""],"photo":""}]}`);
 
 /** Claude only cleans and completes the customer's words. Gemini decides everything visual. */
 export async function planVideo({ idea, seconds, brand, mode, dialectLabel }) {
@@ -39,7 +39,7 @@ export async function planVideo({ idea, seconds, brand, mode, dialectLabel }) {
   const j = JSON.parse(out.slice(a, b + 1));
   const text = clean(j.text, 900);
   if (text.length < 10) throw new Error("النص رجع فاضي");
-  let scenes = (Array.isArray(j.scenes) && withScenes ? j.scenes : []).slice(0, 14).map((x) => ({ narration: clean(x.narration, 300), onScreen: (Array.isArray(x.onScreen) ? x.onScreen : []).slice(0, 3).map((t) => clean(t, 60)).filter(Boolean), visual: mode === "full" ? clean(x.visual, 400) : "", photo: mode === "full" && /^[a-z][a-z0-9 ',-]{2,58}$/i.test(String(x.photo ?? "").trim()) ? String(x.photo).trim() : "", w: Math.max(1, Number(x.end) - Number(x.start) || 5) }));
+  let scenes = (Array.isArray(j.scenes) && withScenes ? j.scenes : []).slice(0, 14).map((x) => ({ narration: clean(x.narration, 300), onScreen: (Array.isArray(x.onScreen) ? x.onScreen : []).slice(0, 3).map((t) => clean(t, 60)).filter(Boolean), visual: mode === "full" ? clean(x.visual, 400) : "", photo: withScenes && /^[a-z][a-z0-9 ',-]{2,58}$/i.test(String(x.photo ?? "").trim()) ? String(x.photo).trim() : "", w: Math.max(1, Number(x.end) - Number(x.start) || 5) }));
   if (scenes.length < 2) scenes = [];
   else { const total = scenes.reduce((t, x) => t + x.w, 0); let at = 0; scenes = scenes.map((x, i) => { const len = (x.w / total) * seconds; const o = { n: i + 1, start: Math.round(at * 10) / 10, end: i === scenes.length - 1 ? seconds : Math.round((at + len) * 10) / 10, narration: x.narration, onScreen: x.onScreen, visual: x.visual, ...(x.photo ? { photo: x.photo } : {}) }; at += len; return o; }); }
   return { title: clean(j.title, 80), text, seconds, scenes };
