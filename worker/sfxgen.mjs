@@ -55,7 +55,15 @@ export async function sceneSfx({ scenes, idea, seconds, dir, id, libOnly = false
     const u = ui();
     const uiList = u.cues.length ? `\n\nInterface sounds (id "ui:<cue>:<pack>"). Packs: ${u.packs.map((p) => `${p.name} (${p.d})`).join("; ")}\nCues:\n${u.cues.map((c) => `ui:${c.cue} | ${c.label}: ${c.d} | ${c.len}`).join("\n")}` : "";
     const user = `Sound library:\n${catalogue || "(empty)"}${uiList}\n\n<idea>\n${String(idea ?? "").slice(0, 1200)}\n</idea>\nTotal length: ${seconds} s. Target: about ${Math.max(6, Math.min(40, Math.round(seconds / 2.5)))} effects in total.\nScenes:\n${scenes.map((s, i) => `${i + 1}. ${s.start}-${s.end}s | says: ${String(s.narration ?? "").slice(0, 220)} | on screen: ${(s.onScreen ?? []).join(" / ").slice(0, 160)} | visual: ${String(s.visual ?? "").slice(0, 220)}`).join("\n")}`;
-    const pj = (t) => JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
+    // tolerant reading: the whole answer, or else every sound object in it one by one (a single broken entry never loses the whole sound design)
+    const pj = (t) => {
+      try { return JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); }
+      catch (e) {
+        const items = []; for (const m of String(t).matchAll(/\{[^{}]*\}/g)) { try { const o = JSON.parse(m[0]); if (o && typeof o === "object" && "at" in o) items.push(o); } catch {} }
+        if (items.length >= 2) { console.log(`sfx plan read entry by entry: ${items.length} sounds`); return { sfx: items }; }
+        throw e;
+      }
+    };
     let j;
     try { j = pj(await claude({ system: SYSTEM, user, maxTokens: 4000, model: process.env.SFX_MODEL || "claude-haiku-5-5", signal: AbortSignal.timeout(90_000) })); }
     catch (e) { // a broken answer is asked for once more with the reason, so the sound design is not lost to one stray quote
