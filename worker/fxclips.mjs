@@ -98,6 +98,22 @@ export async function layClips({ d, base, clips, out, W, H, FPS }) {
   try {
     const args = ["-i", base];
     const chains = []; let cur = "[0:v]";
+    // «خلفية سادة ورا مقاطعك» (270): while a window with bg:true shows, the picture behind it melts into a soft, darker blur of its own colours,
+    // so no text or card of the scene shows through; windows shown together (orbit) share one backdrop. It fades in and out with them.
+    const spans = [];
+    for (const c of ok) if (c.mode !== "full" && c.bg === true) { const last = spans.at(-1); if (last && c.s <= last.e + 0.05) last.e = Math.max(last.e, c.e); else spans.push({ s: c.s, e: c.e }); }
+    if (spans.length) {
+      const BR = Math.max(8, Math.round(Math.min(W, H) / 14));
+      chains.push(`[0:v]split=${spans.length + 1}[bb0]${spans.map((_, j) => `[bs${j}]`).join("")}`);
+      let bc = "[bb0]";
+      spans.forEach((sp, j) => {
+        const S = sp.s.toFixed(3), E = sp.e.toFixed(3), D = 0.35;
+        chains.push(`[bs${j}]boxblur=luma_radius=${BR}:luma_power=3:chroma_radius=${Math.round(BR / 2)}:chroma_power=3,eq=brightness=-0.1:saturation=0.85,format=yuva420p,fade=t=in:st=${S}:d=${D}:alpha=1,fade=t=out:st=${(sp.e - D).toFixed(3)}:d=${D}:alpha=1[bl${j}]`);
+        chains.push(`${bc}[bl${j}]overlay=enable='between(t,${S},${E})':format=auto,format=yuv420p[bo${j}]`);
+        bc = `[bo${j}]`;
+      });
+      cur = bc;
+    }
     ok.forEach((c, i) => {
       const len = (c.e - c.s).toFixed(3);
       args.push("-i", c.file);
@@ -126,6 +142,22 @@ export async function layMine({ d, base, clips, out, W, H, FPS }) {
   try {
     const args = ["-i", base];
     const chains = []; let cur = "[0:v]";
+    // «خلفية سادة ورا مقاطعك» (270): while a window with bg:true shows, the picture behind it melts into a soft, darker blur of its own colours,
+    // so no text or card of the scene shows through; windows shown together (orbit) share one backdrop. It fades in and out with them.
+    const spans = [];
+    for (const c of ok) if (c.mode !== "full" && c.bg === true) { const last = spans.at(-1); if (last && c.s <= last.e + 0.05) last.e = Math.max(last.e, c.e); else spans.push({ s: c.s, e: c.e }); }
+    if (spans.length) {
+      const BR = Math.max(8, Math.round(Math.min(W, H) / 14));
+      chains.push(`[0:v]split=${spans.length + 1}[bb0]${spans.map((_, j) => `[bs${j}]`).join("")}`);
+      let bc = "[bb0]";
+      spans.forEach((sp, j) => {
+        const S = sp.s.toFixed(3), E = sp.e.toFixed(3), D = 0.35;
+        chains.push(`[bs${j}]boxblur=luma_radius=${BR}:luma_power=3:chroma_radius=${Math.round(BR / 2)}:chroma_power=3,eq=brightness=-0.1:saturation=0.85,format=yuva420p,fade=t=in:st=${S}:d=${D}:alpha=1,fade=t=out:st=${(sp.e - D).toFixed(3)}:d=${D}:alpha=1[bl${j}]`);
+        chains.push(`${bc}[bl${j}]overlay=enable='between(t,${S},${E})':format=auto,format=yuv420p[bo${j}]`);
+        bc = `[bo${j}]`;
+      });
+      cur = bc;
+    }
     ok.forEach((c, i) => {
       const len = (c.e - c.s).toFixed(3), S = c.s.toFixed(3), E = c.e.toFixed(3), from = Math.max(0, Number(c.from) || 0).toFixed(3);
       args.push("-i", c.file);
@@ -149,7 +181,9 @@ export async function layMine({ d, base, clips, out, W, H, FPS }) {
         let xe = OFF ? `if(lt(t,${S}+${D}),(${OFF})+((${X})-(${OFF}))*(1-pow(1-(t-${S})/${D},3)),if(gt(t,${E}-${D}),(${X})+((${OFF})-(${X}))*pow((t-(${E}-${D}))/${D},3),${X}))` : X, ye = Y;
         // «حركة النافذة»: "orbit" = the windows turn slowly around him on an ellipse (several share it, spread by "phase"); "float" = a gentle up-and-down drift
         if (c.motion === "orbit") {
-          const cx = Math.round(W * (Number.isFinite(c.cx) ? c.cx : 0.5)), cy = Math.round(H * (Number.isFinite(c.cy) ? c.cy : 0.4)), rx = Math.round(W * 0.34), ry = Math.round(H * 0.2);
+          // the ring never takes a window past the frame: its radius shrinks to fit the window size and the safe margin (270: a window was cut at the edge)
+          const cx = Math.round(W * (Number.isFinite(c.cx) ? c.cx : 0.5)), cy = Math.round(H * (Number.isFinite(c.cy) ? c.cy : 0.4));
+          const rx = Math.max(0, Math.min(Math.round(W * 0.34), cx - bw / 2 - b - m, W - cx - bw / 2 - b - m)), ry = Math.max(0, Math.min(Math.round(H * 0.2), cy - bh / 2 - b - m, H - cy - bh / 2 - b - m));
           const ph = (Number(c.phase) || 0) * 2 * Math.PI, sp = (2 * Math.PI) / 9; // one turn in 9 seconds
           xe = `${cx}+${rx}*cos(${sp.toFixed(4)}*(t-${S})+${ph.toFixed(4)})-w/2`; ye = `${cy}+${ry}*sin(${sp.toFixed(4)}*(t-${S})+${ph.toFixed(4)})-h/2`;
         } else if (c.motion === "float") ye = `(${Y})+${Math.round(H * 0.012)}*sin(2.1*(t-${S})+${((Number(c.phase) || 0) * 6.28).toFixed(2)})`;

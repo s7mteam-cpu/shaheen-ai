@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 
 /** «مقاطعك» live in the studio preview: the customer's own clips drawn over the preview exactly where the export lays them (same sizes, places,
  * slide-in, float and orbit as worker/fxclips.mjs layMine), so a change of place, size, motion or time is seen at once, before exporting. */
-export type LiveClip = { id: string; url: string; s: number; e: number; mode?: string; pos?: string; size?: string; motion?: string; phase?: number; cx?: number; cy?: number; from?: number; off?: boolean };
+export type LiveClip = { id: string; url: string; s: number; e: number; mode?: string; pos?: string; size?: string; motion?: string; phase?: number; cx?: number; cy?: number; from?: number; off?: boolean; bg?: boolean };
 
 const SZ: Record<string, [number, number]> = { s: [30, 25], m: [44, 36], l: [62, 50] };
 
@@ -22,6 +22,12 @@ export function ClipOverlay({ clips, t, playing }: { clips: LiveClip[]; t: numbe
   }, [clips, t, playing]);
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
+      {(() => { // «خلفية سادة» behind a window (as the export): the picture behind melts into a soft darker blur
+        const on = clips.filter((c) => !c.off && c.bg === true && c.mode !== "full" && t >= c.s && t < c.e);
+        if (!on.length) return null;
+        const s = Math.min(...on.map((c) => c.s)), e = Math.max(...on.map((c) => c.e)), op = Math.max(0, Math.min(1, (t - s) / 0.35, (e - t) / 0.35));
+        return <div className="absolute inset-0" style={{ opacity: op, backdropFilter: "blur(28px) brightness(0.88) saturate(0.85)", WebkitBackdropFilter: "blur(28px) brightness(0.88) saturate(0.85)" }} />;
+      })()}
       {clips.map((c) => {
         const on = !c.off && t >= c.s && t < c.e, rel = t - c.s, left = c.e - t, D = 0.35;
         if (c.mode === "full") {
@@ -36,7 +42,8 @@ export function ClipOverlay({ clips, t, playing }: { clips: LiveClip[]; t: numbe
         let op = 1;
         if (c.motion === "orbit") {
           const a = ((2 * Math.PI) / 9) * rel + (c.phase ?? 0) * 2 * Math.PI;
-          x = (c.cx ?? 0.5) * 100 + 34 * Math.cos(a) - bw / 2; y = (c.cy ?? 0.4) * 100 + 20 * Math.sin(a) - bh / 2;
+          const cx = (c.cx ?? 0.5) * 100, cy = (c.cy ?? 0.4) * 100, rx = Math.max(0, Math.min(34, cx - bw / 2 - 5.5, 100 - cx - bw / 2 - 5.5)), ry = Math.max(0, Math.min(20, cy - bh / 2 - 5.5, 100 - cy - bh / 2 - 5.5)); // never past the frame, as the export
+          x = cx + rx * Math.cos(a) - bw / 2; y = cy + ry * Math.sin(a) - bh / 2;
           op = Math.min(1, rel / D, left / D);
         } else {
           if (c.motion === "float") y += 1.2 * Math.sin(2.1 * rel + (c.phase ?? 0) * 6.28);

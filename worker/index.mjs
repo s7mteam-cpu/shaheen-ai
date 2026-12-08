@@ -1212,29 +1212,39 @@ function hideBars(html) {
  * start of a middle scene and out again (picture only; the voice and music go on). New order: his uploads are cleaned, kept beside the video and timed by the scenes.
  * Studio export: the kept ones are laid in again at the same seconds (minus the ones he removed). Returns the list kept with the video. */
 /** how his clips show in a motion video, read from what he wrote (the designer is told the same before he designs) */
-const clipLook = (idea) => { const txt = String(idea ?? ""); return /حوال|حول|تدور|يدور|دوران|تلف|بطاقات/.test(txt) ? "orbit" : /بالنص|بالوسط|وسط الشاشة|بالمنتصف/.test(txt) ? "center" : /جنب|جانب|زاوية|زوايا|نافذة|صغير/.test(txt) ? "side" : "full"; };
+// «طريقة عرض مقاطعك» (270): read ONLY from his clip notes and the sentences of his idea that talk about the clips/videos — a word like «بطاقات» elsewhere in the idea
+// no longer turns them into orbiting cards. Default «show»: one big window at a time in the middle, over a plain (blurred) backdrop.
+const clipLook = (idea, notes = "") => { const about = String(idea ?? "").split(/[.\n،!؟?]+/).filter((x) => /مقطع|مقاطع|فيديوهات|الفيديوهات|فيديوهاتي|مقاطعي|أمثلة|امثلة/.test(x)).join(" "); const txt = `${about} ${notes}`; return /تدور|يدور|دوران|تلف حول|حولي|حوالي|حواليه|حواليني/.test(txt) ? "orbit" : /ملء الشاشة|ملئ الشاشة|كامل الشاشة|الشاشة كلها|full/i.test(txt) ? "full" : /جنب|جانب|زاوية|زوايا|صغير/.test(txt) ? "side" : "center"; };
 async function motionClips({ job, list, page, seconds, workDir, W, H, base, kept = null, off = [], at = {}, idea = "" }) {
   const own = (p) => typeof p === "string" && p.startsWith(`${job.user_id}/`) && !p.includes("..");
   const out = [];
   try {
     if (kept) { // studio export: the same clips at the same seconds
-      for (const [k, m] of (Array.isArray(kept) ? kept : []).slice(0, 3).entries()) {
+      for (const [k, m] of (Array.isArray(kept) ? kept : []).slice(0, 4).entries()) {
         if (!own(m?.path) || off.includes(m.id)) continue;
         const dl = await db.storage.from("results").download(m.path); if (dl.error) continue;
         const f = join(workDir, `gmc-${job.id}-${k}.mp4`); await writeFile(f, Buffer.from(await dl.data.arrayBuffer()));
         const t = at && typeof at === "object" && at[m.id] && typeof at[m.id] === "object" ? at[m.id] : null; // his changes in the studio: seconds, place, size, full or window, motion
         const pick = (v, ok, d) => (ok.includes(v) ? v : d);
         const s0 = t && Number.isFinite(Number(t.s)) ? Math.max(0, Number(t.s)) : Number(m.s), e0 = t && Number.isFinite(Number(t.e)) ? Math.min(seconds, Number(t.e)) : Number(m.e);
-        out.push({ ...m, file: f, s: +s0.toFixed(2), e: +Math.max(s0 + 1, e0).toFixed(2), mode: pick(t?.mode, ["side", "full"], m.mode), pos: pick(t?.pos, ["left", "right", "center", "top", "bottom", "tl", "tr", "bl", "br"], m.pos), size: pick(t?.size, ["s", "m", "l"], m.size), motion: pick(t?.motion, ["slide", "orbit", "float"], m.motion || "slide") });
+        out.push({ ...m, file: f, s: +s0.toFixed(2), e: +Math.max(s0 + 1, e0).toFixed(2), mode: pick(t?.mode, ["side", "full"], m.mode), pos: pick(t?.pos, ["left", "right", "center", "top", "bottom", "tl", "tr", "bl", "br"], m.pos), size: pick(t?.size, ["s", "m", "l"], m.size), motion: pick(t?.motion, ["slide", "orbit", "float"], m.motion || "slide"), bg: t && typeof t.bg === "boolean" ? t.bg : m.bg === true });
       }
       return out;
     }
-    const sc = (() => { const m = /<!--\s*SCENES:\s*(\[[\s\S]*?\])\s*-->/.exec(page); try { return m ? JSON.parse(m[1]) : []; } catch { return []; } })().map((x) => ({ a: Number(x.start), b: Number(x.end) })).filter((x) => Number.isFinite(x.a) && x.b > x.a + 2);
-    const cand = sc.length >= 3 ? sc.slice(1, -1) : sc.length ? sc.slice(Math.min(1, sc.length - 1)) : [{ a: 1.5, b: seconds - 1.5 }];
+    // «مكان مقاطعك» (270): the scene the designer kept for them ("clips":true in <!-- SCENES -->), else a scene whose label speaks of examples / his work,
+    // else the middle scene. In that scene the clips come one after another (orbit: all together), each at least 2.5 s, never past its end.
+    const raw = (() => { const m = /<!--\s*SCENES:\s*(\[[\s\S]*?\])\s*-->/.exec(page); try { return m ? JSON.parse(m[1]) : []; } catch { return []; } })();
+    const sc = raw.map((x) => ({ a: Number(x.start), b: Number(x.end), clips: x.clips === true || x.clips === "true", label: String(x.label ?? "") })).filter((x) => Number.isFinite(x.a) && x.b > x.a + 1.5);
+    const mid = sc.length >= 3 ? sc.slice(1, -1) : sc;
+    const hall = sc.find((x) => x.clips) ?? mid.find((x) => /مقطع|مقاطع|أمثل|امثل|مثال|شغل|أعمال|اعمال|نماذج|شوف|example|showcase|work|demo/i.test(x.label)) ?? (mid.length ? mid[Math.floor(mid.length / 2)] : { a: 1.5, b: Math.max(4, seconds - 1.5) });
     const items = (Array.isArray(list) ? list : []).slice(0, 4);
-    // how they show, read from what he wrote: around him / turning → cards on one orbit; in the middle → a big centered window; on the side / corner → windows; else full screen
-    const look = clipLook(idea);
+    const look = clipLook(idea, items.map((x) => x?.note ?? "").join(" "));
     const corners = ["tl", "tr", "bl", "br"];
+    // the window of time the clips may use: the kept scene, stretched over the next scene when it is too short for all of them
+    let A = Math.max(0.5, hall.a + 0.3), B = Math.min(seconds - 0.4, hall.b - 0.2);
+    const need = look === "orbit" ? 4 : items.length * 2.5;
+    if (B - A < need) { const nx = sc.find((x) => x.a >= hall.b - 0.05); B = Math.min(seconds - 0.4, Math.max(B, Math.min(A + need, (nx?.b ?? seconds) - 0.2))); }
+    const ready = [];
     for (const [k, mc] of items.entries()) {
       if (!own(mc?.path)) continue;
       const r = await db.storage.from("uploads").download(mc.path); if (r.error) continue;
@@ -1243,14 +1253,15 @@ async function motionClips({ job, list, page, seconds, workDir, W, H, base, kept
       await ff(["-i", inF, "-t", "60", "-an", "-vf", "scale='min(1080,iw)':-2,fps=30,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", f]);
       await rm(inF, { force: true });
       const len = (await probe(f).catch(() => ({ duration: 0 }))).duration;
-      if (!(len >= 1)) continue;
-      const together = look === "orbit" || (look === "side" && items.length > 1);
-      const scn = together ? cand[Math.floor(cand.length / 2)] : cand[Math.min(cand.length - 1, Math.floor((k * cand.length) / items.length))];
-      const s0 = Math.max(0.5, scn.a + 0.5), e0 = Math.min(scn.b - 0.3, s0 + Math.min(len, together ? 6 : 3.5), seconds - 0.5);
-      if (e0 - s0 < 1.2 || (!together && out.some((x) => s0 < x.e && e0 > x.s))) continue;
+      if (len >= 1) ready.push({ k, mc, f, len });
+    }
+    const slot = (B - A) / Math.max(1, ready.length);
+    for (const [j, { k, mc, f, len }] of ready.entries()) {
+      const s0 = look === "orbit" ? A : A + j * slot, e0 = look === "orbit" ? Math.min(B, A + Math.min(len, 8)) : Math.min(A + (j + 1) * slot, s0 + len);
+      if (e0 - s0 < 1) continue;
       const path = `${base}.m${k + 1}.mp4`;
       if ((await db.storage.from("results").upload(path, await readFile(f), { contentType: "video/mp4", upsert: true })).error) continue;
-      const lay = look === "orbit" ? { mode: "side", size: "s", motion: "orbit", phase: +(k / items.length).toFixed(3), cy: 0.45 } : look === "center" ? { mode: "side", pos: "center", size: "l" } : look === "side" ? { mode: "side", pos: items.length > 1 ? corners[k % 4] : "right", size: items.length > 1 ? "s" : "m" } : { mode: "full" };
+      const lay = look === "orbit" ? { mode: "side", size: "s", motion: "orbit", phase: +(j / ready.length).toFixed(3), cy: 0.45, bg: true } : look === "full" ? { mode: "full" } : look === "side" ? { mode: "side", pos: ready.length > 1 ? corners[j % 4] : "right", size: "m", bg: false } : { mode: "side", pos: "center", size: "l", bg: true };
       out.push({ id: `m${k + 1}`, path, file: f, note: String(mc.note ?? "").slice(0, 80), s: +s0.toFixed(2), e: +e0.toFixed(2), ...lay, from: 0 });
     }
   } catch (e) { console.error("motion clips skipped", e?.message ?? e); }
@@ -1272,7 +1283,9 @@ async function gemFlowJob(job) {
   // «مقاطعك»: the designer knows where the customer's own clips will play (at the start of the middle scenes), so nothing important sits under them
   const clipsIn = cust && Array.isArray(inp.myClips) ? inp.myClips.slice(0, 4) : [];
   const lookC = clipsIn.length ? clipLook(`${idea} ${clipsIn.map((x) => x?.note ?? "").join(" ")}`) : "";
-  const clipTxt = !clipsIn.length ? "" : `\nمقاطع فيديو حقيقية من العميل (${clipsIn.length}) تركّبها المنصة فوق الفيديو بعد التصميم، في أول 3 إلى 6 ثوانٍ من المشاهد الوسطى (ليس المشهد الأول ولا الأخير): ${lookC === "full" ? "كل مقطع يغطي الشاشة كلها لحظة، فاجعل بداية تلك المشاهد بسيطة ومحتواها الأهم بعد ثانيتها السادسة" : lookC === "orbit" ? "بطاقات صغيرة تدور حول وسط الشاشة، فاترك حلقة الوسط فاضية في أول 6 ثوانٍ من المشهد الأوسط وضع النص أعلى الشاشة أو أسفلها" : lookC === "center" ? "نافذة كبيرة في وسط الشاشة (نحو 62% من العرض و50% من الارتفاع)، فاترك الوسط فاضياً وضع النص أعلاها أو أسفلها في تلك الثواني" : "نوافذ صغيرة في زوايا الشاشة، فاترك الزوايا فاضية وضع المحتوى في الوسط في تلك الثواني"}. لا ترسم أماكن محجوزة لها.`;
+  const clipTxt = !clipsIn.length ? "" : `\nمقاطع فيديو حقيقية من العميل (${clipsIn.length}) تركّبها المنصة فوق الفيديو بعد التصميم: ${clipsIn.map((x, i) => `${i + 1}) ${String(x?.note ?? "").slice(0, 80) || "مقطع"}`).join("، ")}.
+خصّص لها مشهداً واحداً كاملاً في وسط الفيديو (ليس الأول ولا الأخير)، مدته ${lookC === "orbit" ? "6" : Math.max(6, Math.ceil(clipsIn.length * 3 + 1))} ثوانٍ على الأقل، وعلّمه في تعليق SCENES بـ "clips":true (مثال: {"n":4,"start":20,"end":30,"label":"أمثلة من شغلنا","clips":true}). إذا طلب العميل مشهداً لأمثلة أو لشغله، فهو هذا المشهد.
+في هذا المشهد: خلفية سادة هادئة من ألوان الفيديو، وعنوان قصير واحد فقط في أعلى الشاشة (أعلى 15%)، والباقي فاضٍ تماماً: لا نصوص ولا بطاقات ولا إطارات ولا أماكن محجوزة، لأن ${lookC === "orbit" ? "المقاطع تدور معاً حول وسط الشاشة كبطاقات صغيرة" : lookC === "full" ? "كل مقطع يملأ الشاشة كلها، واحداً بعد الآخر" : lookC === "side" ? "المقاطع تظهر نوافذ في زوايا الشاشة واحداً بعد الآخر" : "المقاطع تظهر واحداً بعد الآخر في نافذة كبيرة في وسط الشاشة (62% من العرض و50% من الارتفاع)"}، والمنصة تهدّئ الخلفية وراءها. إذا كان لكل مقطع عنوان، فاكتب العناوين بالتتابع في أعلى الشاشة: قسّم مدة المشهد بالتساوي على المقاطع بالترتيب أعلاه، وكل عنوان يظهر في حصّته فقط، لأن المقاطع تُعرض بنفس هذا التقسيم.`;
   const ideaFull = (contactsTxt ? `${idea}\nحسابات التواصل (تظهر كما هي): ${contactsTxt}` : idea) + photoTxt + clipTxt;
   const voiceIn = inp.voice && typeof inp.voice.id === "string" ? inp.voice : null;
   let vo = null, musicBuf = null, sentsOrig = [];
