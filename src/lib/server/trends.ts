@@ -49,7 +49,7 @@ export async function trendsFor(industry: string | undefined, scope: TeamScope, 
     team = [teamBlock(data0, industry, undefined, scope, cleanMine(raw).off), scope === "cv" ? "" : secondLine(data0, ind2, industry)].filter(Boolean).join("\n");
     mine = mineBlock(raw, scope);
   } catch { team = team || ""; }
-  const trends = scope === "cv" ? "" : await approvedTrends(industry, TREND_SCOPE[scope] ?? "all");
+  const trends = scope === "cv" ? "" : await approvedTrends(industry, TREND_SCOPE[scope] ?? (SCOPES.some(([k]) => k === scope) ? (scope as Scope) : "all")); // 272: «motion»/«montage» get their own researched styles too (they got only the «all» ones)
   return [team, mine, trends].filter(Boolean).join("\n\n");
 }
 
@@ -125,10 +125,10 @@ async function viaGemini(system: string, ask: string) {
 
 async function save(list: Found[], origin: "research" | "customers", fallback: string) {
   const ok = new Set(["all", ...GROUPS, ...INDUSTRIES.map((i) => i.id)]);
-  const scopes = SCOPES.map((s) => s[0]) as string[];
+  const scopes = ["all", "post", "ads", "carousel", "motion", "montage", "lesson"]; // what the trends table accepts (bcard / invite go in as post)
   const rows = list.filter((t) => t.title && t.instruction).slice(0, 8).map((t) => ({
     origin, title: String(t.title).slice(0, 120), insight: String(t.insight ?? "").slice(0, 600), instruction: String(t.instruction).slice(0, 500),
-    scope: scopes.includes(String(t.scope)) ? t.scope : "all", industry: ok.has(String(t.industry)) ? t.industry : fallback,
+    scope: scopes.includes(String(t.scope)) ? t.scope : ["bcard", "invite"].includes(String(t.scope)) ? "post" : "all", industry: ok.has(String(t.industry)) ? t.industry : fallback,
     sources: (t.sources ?? []).filter((s) => /^https?:\/\//.test(String(s?.url))).slice(0, 5).map((s) => ({ title: String(s.title ?? s.url).slice(0, 120), url: String(s.url).slice(0, 400) })),
   }));
   if (origin === "research") for (const r of rows) if (!r.sources.length) r.insight = `${r.insight} (بدون مصدر — راجعه بحذر)`;
@@ -187,4 +187,44 @@ export function snapshot(spec: Record<string, unknown>) {
     captions: s.captions?.style, transition: s.transition, grade: s.grade, board: s.board,
     kinds: s.graphics?.map((g) => g.kind).sort().join(",") || undefined,
   } as Record<string, unknown> & { industry?: string };
+}
+
+/** «بحث الأدوات الشهري» (273): once a month, for each kind of tool, the web is searched for what the strongest creators of that kind make now.
+ *  Last month's tool rows are replaced (except the ones the admin approved or renewed by hand: they carry expires_at). Marked by the «[أداة]» insight prefix. */
+export const TOOL_RESEARCH: [Scope, string][] = [
+  ["motion", "الموشن جرافيك والأنيميشن القصير (إعلانات وريلز عمودية، نصوص متحركة، شعارات متحركة، شرح منتجات وخدمات)"],
+  ["montage", "مونتاج الريلز والفيديو اللي فيه شخص يتكلم (الترجمة على الشاشة، القص، اللقطات المساندة، الانتقالات، النصوص والملصقات، الإيقاع)"],
+  ["post", "بوستات إنستغرام والسوشال الثابتة (التخطيط، الخطوط العربية، الألوان، الصور، العناوين)، ومعها بطاقات العمل والدعوات"],
+  ["carousel", "الكاروسيل (شرائح إنستغرام المتتالية: الغلاف، تسلسل الشرائح، الشريحة الأخيرة)"],
+  ["ads", "تصميم الإعلانات المدفوعة (ميتا وتيك توك وسناب: الهوك، العرض، زر الطلب، المقاسات)"],
+];
+const TOOL_MARK = "[أداة] ";
+const toolSystem = (what: string) => `أنت باحث أساليب تصميم ومحتوى. موضوعك هذا الشهر: ${what}.
+تبحث بالإنترنت عن أقوى صنّاع هذا النوع حالياً وأعلى محتواه أداءً (TikTok Creative Center، Meta Ad Library، Behance وDribbble، مدونات وتقارير Adobe وCanva وFigma وMotion Array وEnvato، حسابات المصممين والمونتيرز المعروفين وتحليلاتهم)، مع تركيز على ما يناسب السوق الخليجي والكويتي والعربي.
+استخرج الأساليب اللي تتكرر عند الأقوى: الحركة والتوقيت، التخطيط، الخطوط العربية، الألوان، الانتقالات، أسلوب النص، الهوك، الختام. لا تنسخ تصميم أحد ولا نصه، فقط الأسلوب. ممنوع أي اقتراح فيه موسيقى.
+لا تخترع أرقام ولا مصادر: كل اقتراح لازم له مصدر حقيقي فتحته. "instruction" تعليمات عملية مباشرة للمصمم الآلي (جملة أو جملتين) يقدر يطبقها بصفحة HTML وCSS وGSAP.
+أعد JSON فقط، من 5 إلى 8 اقتراحات: [{"title": "عنوان قصير", "insight": "وش لاحظت ولماذا ينجح (جملتين)", "instruction": "...", "scope": "${"SCOPE"}", "industry": "all", "sources": [{"title": "...", "url": "https://..."}]}]`;
+
+export async function researchTool(scope: Scope) {
+  const what = TOOL_RESEARCH.find(([k]) => k === scope)?.[1]; if (!what) return 0;
+  const system = toolSystem(what).replace('"SCOPE"', scope), ask = `ابحث الحين (${new Date().toISOString().slice(0, 10)}) وأعد الاقتراحات.`;
+  let text: string;
+  const geminiFirst = !!process.env.GEMINI_API_KEY && process.env.TRENDS_PROVIDER !== "claude";
+  try { text = geminiFirst ? await viaGemini(system, ask) : await viaClaude(system, ask); }
+  catch (e) {
+    const other = geminiFirst ? !!process.env.ANTHROPIC_API_KEY : !!process.env.GEMINI_API_KEY;
+    if (!other) throw e;
+    text = geminiFirst ? await viaClaude(system, ask) : await viaGemini(system, ask);
+  }
+  const a = text.indexOf("["), b = text.lastIndexOf("]");
+  const list = ((a >= 0 && b > a ? JSON.parse(text.slice(a, b + 1)) : []) as Found[]).map((t) => ({ ...t, scope, industry: "all", insight: `${TOOL_MARK}${String(t.insight ?? "")}` }));
+  // the new month replaces the old one: this tool's previous monthly rows go, except what the admin approved or renewed himself
+  if (list.some((t) => t.title && t.instruction)) await createAdminClient().from("trends").delete().eq("scope", scope).like("insight", `${TOOL_MARK}%`).is("expires_at", null);
+  return save(list, "research", "all");
+}
+
+/** every tool of the monthly research, side by side (each one alone can fail without stopping the others) */
+export async function researchAllTools() {
+  const r = await Promise.allSettled(TOOL_RESEARCH.map(([k]) => researchTool(k)));
+  return Object.fromEntries(TOOL_RESEARCH.map(([k], i) => [k, r[i].status === "fulfilled" ? (r[i] as PromiseFulfilledResult<number>).value : String((r[i] as PromiseRejectedResult).reason).slice(0, 200)]));
 }

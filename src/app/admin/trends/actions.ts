@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/server/auth";
-import { learnFromCustomers, researchGroup, RESEARCH_GROUPS } from "@/lib/server/trends";
+import { learnFromCustomers, researchAllTools, researchGroup, researchTool, RESEARCH_GROUPS, TOOL_RESEARCH } from "@/lib/server/trends";
 
 async function guard() {
   if (!(await requireAdmin("trends"))) throw new Error("غير مصرّح");
@@ -33,5 +33,29 @@ export async function runResearch(form: FormData) {
 export async function runCustomers() {
   await guard();
   await learnFromCustomers();
+  done();
+}
+
+/** Research one kind of tool now (instead of waiting for the 1st of the month). */
+export async function runToolResearch(form: FormData) {
+  await guard();
+  const k = String(form.get("tool"));
+  const t = TOOL_RESEARCH.find(([x]) => x === k); if (!t) return;
+  await researchTool(t[0]);
+  done();
+}
+
+/** «امسح كل الترندات»: every row, whatever its state. Only with the typed confirmation word. */
+export async function clearAllTrends(form: FormData) {
+  await guard();
+  if (String(form.get("confirm") ?? "").trim() !== "امسح") return;
+  await createAdminClient().from("trends").delete().not("id", "is", null);
+  done();
+}
+
+/** «🔄 حدّث كل الأدوات»: the monthly tool research for every tool, now (each replaces its last month) */
+export async function runAllTools() {
+  await guard();
+  await researchAllTools();
   done();
 }

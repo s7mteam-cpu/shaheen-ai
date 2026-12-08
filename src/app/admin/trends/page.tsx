@@ -2,8 +2,8 @@ import { guardPage } from "@/lib/server/auth";
 import { getL } from "@/lib/server/lang";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { INDUSTRIES } from "@/design/industries";
-import { RESEARCH_GROUPS, SCOPES } from "@/lib/server/trends";
-import { runCustomers, runResearch, setTrend } from "./actions";
+import { RESEARCH_GROUPS, SCOPES, TOOL_RESEARCH } from "@/lib/server/trends";
+import { clearAllTrends, runAllTools, runCustomers, runResearch, runToolResearch, setTrend } from "./actions";
 import { Pending } from "./pending";
 
 export const dynamic = "force-dynamic";
@@ -64,7 +64,20 @@ export default async function Trends({ searchParams }: { searchParams: Promise<{
           {RESEARCH_GROUPS.map((g) => <form key={g} action={runResearch}><input type="hidden" name="group" value={g} /><button className="chip">{L(g)}</button></form>)}
           <form action={runCustomers}><button className="chip">{L("📊 تعلّم من العملاء")}</button></form>
         </div>
+        <div className="mt-3 text-[13px] font-semibold text-navy-900">{L("🛠️ بحث الأدوات (يتجدد لحاله أول كل شهر ويحل محل الشهر اللي قبله):")}</div>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <form action={runAllTools}><button className="chip !border-navy-800 !bg-navy-800 !text-white">{L("🔄 حدّث كل الأدوات")}</button></form>
+          {TOOL_RESEARCH.map(([k]) => <form key={k} action={runToolResearch}><input type="hidden" name="tool" value={k} /><button className="chip">{L(scope(k))}</button></form>)}
+        </div>
         <p className="mt-2 text-[13px] text-subtle">{L("البحث ياخذ دقيقة أو دقيقتين، خلّ الصفحة مفتوحة.")}</p>
+      </details>
+      <details className="card border-red-200 p-4">
+        <summary className="cursor-pointer font-semibold text-red-700">{L("🗑 امسح كل الترندات")}</summary>
+        <form action={clearAllTrends} className="mt-3 flex flex-wrap items-center gap-2">
+          <p className="w-full text-[13px] text-subtle">{L(`هذا يمسح كل الترندات (${all.length}): المعتمدة والمنتظرة والمرفوضة. ما يرجع. اكتب «امسح» واضغط الزر.`)}</p>
+          <input name="confirm" placeholder={L("امسح")} className="w-28 rounded-lg border border-line px-2 py-1.5 text-sm" />
+          <button className="rounded-xl bg-red-700 px-4 py-2 text-sm font-semibold text-white">{L("امسح الكل نهائياً")}</button>
+        </form>
       </details>
       <nav className="flex flex-wrap gap-2">
         {[["pending", `بانتظار الموافقة (${pending.length})`], ["approved", `المعتمدة (${approved.length})`], ["rejected", "المرفوضة"]].map(([k, l]) => <a key={k} href={`/admin/trends?tab=${k}`} className={`chip ${tab === k ? "!border-navy-800 !bg-navy-800 !text-white" : ""}`}>{L(l)}</a>)}
