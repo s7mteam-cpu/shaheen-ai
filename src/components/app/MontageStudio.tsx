@@ -1,4 +1,5 @@
 "use client";
+import { StudioIcon } from "@/components/app/StudioIcon";
 import { DOODLES } from "@/remotion/doodles";
 import { RetentionNote } from "@/components/app/RetentionNote";
 import { CHARS, MOODS, POSES } from "@/remotion/characters";
@@ -306,7 +307,7 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
       </button>}><div className="flex min-h-0 flex-1 flex-col">
     <div className="grid grid-cols-1 max-lg:contents lg:min-h-0 lg:flex-1 lg:grid-cols-[74px_250px_minmax(0,1fr)_260px]">
       <nav aria-label={L("الأدوات")} className="order-3 flex shrink-0 items-center gap-1.5 overflow-x-auto border-[var(--st-line)] bg-[var(--st-rail)] px-1 py-2 [scrollbar-width:none] max-lg:border-t max-lg:border-[#C9A45C]/30 lg:order-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-l">
-        {RAIL.map(([id, ic, lb]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => { setTab(id); setSheet("tab"); }} className={`flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold ${tab === id ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-transparent text-[var(--st-muted)] hover:bg-white/5"}`}><span className="text-[18px]" aria-hidden>{ic}</span>{L(lb)}</button>)}
+        {RAIL.map(([id, ic, lb]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => { setTab(id); setSheet("tab"); }} className={`flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold ${tab === id ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-transparent text-[var(--st-muted)] hover:bg-white/5"}`}><StudioIcon e={ic} />{L(lb)}</button>)}
       <button type="button" onClick={() => setSheet("sel")} className="flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border border-transparent px-1 py-2 text-[10px] font-bold text-[var(--st-muted)] lg:hidden"><span className="text-[18px]" aria-hidden>⚙️</span>{L("خصائص")}</button>
       </nav>
       <div className="order-1 flex min-h-0 flex-col items-center gap-2 overflow-hidden [background:var(--st-stage)] p-2.5 max-lg:h-[43svh] max-lg:shrink-0 lg:order-3 lg:p-3.5 [&>*]:shrink-0">
