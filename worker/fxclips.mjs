@@ -4,6 +4,19 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { execFile } from "node:child_process";
+const run = (args, enc) => new Promise((ok, no) => execFile("ffmpeg", ["-v", "error", ...args], { encoding: enc || "utf8", timeout: 120_000, maxBuffer: 1 << 20 }, (e, out) => (e ? no(e) : ok(out))));
+/** «ألوان طبيعية»: a clip whose frames lean blue or purple (a colour cast from the video model) is white-balanced back to natural colours */
+async function naturalClip(f) {
+  try {
+    const px = await run(["-ss", "1", "-i", f, "-vf", "scale=1:1:flags=area", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], "buffer");
+    const [r, g, b] = [px[0], px[1], px[2]]; console.log(`fx clip colour ${r},${g},${b}`);
+    if (!(b > r * 1.12 && b > g * 1.08)) return;
+    for (const vf of ["grayworld", "colorbalance=rs=0.15:rm=0.12:bs=-0.3:bm=-0.25:bh=-0.1"]) {
+      try { const o = `${f}.wb.mp4`; await run(["-y", "-i", f, "-vf", vf, "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", o]); await writeFile(f, await readFile(o)); console.log(`fx clip colour cast corrected (${vf.split("=")[0]})`); return; } catch {}
+    }
+  } catch (e) { console.error("fx clip colour", e?.message ?? e); }
+}
 import { modelFor } from "./models.mjs";
 import { noteUsage } from "./usage.mjs";
 
@@ -25,7 +38,7 @@ function findVideo(o) {
 async function animate({ still, prompt, aspect, out, deadline }) {
   const key = process.env.GEMINI_VIDEO_API_KEY || process.env.GEMINI_API_KEY;
   if (!key) return null;
-  const text = `Use the attached image as the very first frame of the video and animate it naturally and cinematically: ${String(prompt).slice(0, 700)}. Smooth realistic motion, slow camera push, dramatic light, no on-screen text, no letters, no logos, no subtitles.`;
+  const text = `Use the attached image as the very first frame of the video and animate it naturally and cinematically: ${String(prompt).slice(0, 700)}. Smooth realistic motion, slow camera push, natural true-to-life colours with warm or daylight light (never a blue, purple or neon colour grade), no people, no on-screen text, no letters, no logos, no subtitles.`;
   try {
     const img = await readFile(still);
     const r = await fetch(`${BASE}/interactions`, {
@@ -69,6 +82,7 @@ export async function cutawayClips({ items, aspect, dir, deadline }) {
     const got = await Promise.all(items.slice(i, i + 2).map(async (x) => {
       if (!existsSync(x.still)) return null;
       const f = await animate({ still: x.still, prompt: x.prompt, aspect, out: join(dir, `clip-${x.id}.mp4`), deadline });
+      if (f) await naturalClip(f);
       return f ? { id: x.id, s: x.s, e: x.e, file: f } : null;
     }));
     out.push(...got.filter(Boolean));
