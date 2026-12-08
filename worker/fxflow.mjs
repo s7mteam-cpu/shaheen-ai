@@ -12,6 +12,7 @@ import { execFile } from "node:child_process";
 import { claude } from "./freegen.mjs";
 import { geminiHtml, geminiEdit, unsafeHtml } from "./gemflow.mjs";
 import { applyEdits, applyEls, cleanEls, applyAdds, cleanAdds } from "./htmlkit.mjs";
+import { fixedKit, FXLIB_GUIDE, cueVars } from "./fxlib.mjs";
 import { prepareHtml } from "./htmlprep.mjs";
 import { overlayStills, recordOverlay, recordAlpha } from "./htmlrec.mjs";
 import { noteUsage } from "./usage.mjs";
@@ -256,7 +257,7 @@ function fxPrompt({ c, n, total, aspect, spec, kit, look, faceTxt, overFace, cap
 - التباين إلزامي: النص على البطاقة يُقرأ من أول إطار يظهر فيه (نص داكن على بطاقة فاتحة أو نص فاتح على بطاقة داكنة، فرق واضح جداً)، ممنوع نص فاتح أو شفاف على بطاقة فاتحة، وممنوع بطاقة تظهر فاضية: البطاقة ونصها يدخلان معاً.`;
   return `مدة هذا المقطع: ${(c.b - c.a).toFixed(1)} ثانية (المقطع ${n} من ${total} من الفيديو نفسه؛ التوقيت هنا يبدأ من 0).
 شكل الشاشة: ${shape}.
-${specText(spec, look)}${kit ? `\n\nنظام التصميم المشترك (محقون تلقائياً في صفحتك داخل <style id="fxkit">: لا تعد كتابته ولا تغيّر أصنافه. ابنِ عناصرك بأصنافه ومتغيراته وحركاته، وأضف CSS خاصاً فقط للمكان والرسومات):\n${kit}` : ""}${identity ? `\nألوان هوية العميل (استخدم المميّز منها في التأكيدات): ${identity}` : ""}
+${specText(spec, look)}${kit ? `\n\n${FXLIB_GUIDE}\n\nكود المكتبة كما هو محقون (للاطلاع فقط):\n${kit}` : ""}${identity ? `\nألوان هوية العميل (استخدم المميّز منها في التأكيدات): ${identity}` : ""}
 ${photos.length ? `صور العميل المتاحة: ${photos.map((x) => `${x.id} (${x.shape})`).join("، ")}\n` : ""}مكان وجه المتحدث: ${faceTxt}${overFace ? "\nالعميل طلب أن تظهر العناصر بحرية حتى فوق وجهه: منع تغطية الوجه لا يُطبَّق في هذا الفيديو، والمكان كما في وصف كل عنصر." : ""}${capTxt ? `\n${capTxt}` : ""}
 
 ${scale}
@@ -790,7 +791,8 @@ export async function fxJob(job, d) {
     if (needCut) { try { cutting = (await cutPerson({ db, d, norm, base, dir, seconds })).wait; } catch (e) { if (newBg) throw e; cutOff = true; console.error("fx cut failed, montage goes on without «behind»", String(e?.message ?? e).slice(0, 200)); } }
     // several pieces: one design system first, shared by all of them (a short video is one page and needs none)
     let kit = "";
-    if (chunks.length > 1) { await stage("يبني نظام التصميم للفيديو…", 23); kit = await makeKit({ spec: plan.spec, look: plan.look, aspect, model: inp.model, designer: inp.designer }).catch(() => ""); }
+    // «مكتبة القطع الثابتة»: the same hand-made, tested design system in every video (colours, fonts and scale from this plan); no model writes it any more
+    kit = fixedKit({ palette: plan.spec?.palette, fonts: plan.spec?.fonts, aspect });
     lap("plan");
 
     // one still of the customer's video per piece, for the checks
@@ -816,7 +818,7 @@ export async function fxJob(job, d) {
         // SECURITY: the raw answer is checked BEFORE anything reads or opens it
         const bad = unsafeHtml(g.html);
         if (bad.length) { a.unsafe = bad; console.error("fx draw", i + 1, "attempt", attempt, "unsafe:", bad.join(",")); retry = `The page uses forbidden code (${bad.join(", ")}). It must be self-contained: no network, no storage, no iframes or forms, no eval, no external files. Remove all of it.`; continue; }
-        const page = withKit((await prepareHtml(g.html)).html, kit);
+        const page = withKit(cueVars((await prepareHtml(g.html)).html), kit);
         const times = c.cues.filter((_, k) => k % Math.max(1, Math.ceil(c.cues.length / 5)) === 0).slice(0, 5).map((x) => Math.min(c.b - c.a - 0.1, (x.s + Math.min(x.e, x.s + 3)) / 2));
         let st;
         try { st = await overlayStills({ html: injectLibs(injectPhotos(page, photoData)), width: W, height: H, times, bg: bgs[i], fontCss: d.htmlFontCss(page) }); }
@@ -1109,7 +1111,7 @@ async function fxExport(job, d) {
           let g; try { g = await geminiEdit({ html: before, instruction: ask.text + FX_EDIT_NOTE, retry, model: src.input.model }); } catch { continue; }
           const bad = unsafeHtml(g.html);
           if (bad.length) { retry = `forbidden code (${bad.join(", ")}): the page must stay self-contained`; continue; }
-          let next = (await prepareHtml(g.html)).html;
+          let next = cueVars((await prepareHtml(g.html)).html);
           // the shared design system must survive the rewrite: if the designer dropped it, it is put back as it was
           const kitWas = before.match(/<style id="fxkit">([\s\S]*?)<\/style>/i)?.[1] ?? "";
           if (kitWas && !/id=["']?fxkit/i.test(next)) next = withKit(next, kitWas);
