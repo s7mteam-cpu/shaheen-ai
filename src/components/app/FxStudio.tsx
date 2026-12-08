@@ -15,7 +15,7 @@ import { captionLayer, withCaps, injectPhotos, injectLibs, onlyLayer, FX_BEHIND,
 
 type Page = { a: number; b: number; html: string; els: ElEdit[] };
 type Data = { title: string; aspect: string; seconds: number; srcUrl: string; pages: Page[]; words: FxWord[]; captions: boolean; accent: string; editCost: number; photos?: Record<string, string>; /** «ورا المتحدث»: the cut-out speaker (a see-through video), when this montage has one */ matteUrl?: string; /** the montage's sound can be mixed again: which parts it has and their volumes (1 = as made) */ sound?: { sfx: boolean; music: boolean; gSfx: number; gMusic: number; list?: Sfx[] } | null; capSkin?: string; capFont?: string; logo?: Logo | null; brandLogo?: { path: string; url: string } | null; voiceUrl?: string; musicUrl?: string };
-type Cue = { sel: string; s: number; e: number; text: string };
+type Cue = { sel: string; s: number; e: number; text: string; texts?: string[] };
 type Logo = { path: string; url: string; box: LogoBox };
 type ElMap = Record<string, { s: number; x: number; y: number; hide?: boolean }>;
 const SIZES: Record<string, [number, number]> = { "9:16": [1080, 1920], "16:9": [1920, 1080], "1:1": [1080, 1080], "4:5": [1080, 1350] };
@@ -54,7 +54,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [pick, setPick] = useState(false);
-  const [selEl, setSelEl] = useState<{ sel: string; text: string } | null>(null);
+  const [selEl, setSelEl] = useState<{ sel: string; text: string; keys?: string[] } | null>(null); // keys: the text fields of this element (fixed when it is chosen, so they stay while he types)
   const [fontCss, setFontCss] = useState("");
   const [doc, setDoc] = useState<string | null>(null);
   const [docBack, setDocBack] = useState<string | null>(null); // «ورا المتحدث»: the graphics that sit behind him, shown under his cut-out
@@ -72,6 +72,8 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const voiceA = useRef<HTMLAudioElement>(null), musicA = useRef<HTMLAudioElement>(null), lastT = useRef(0); // «الصوت المباشر»: his voice alone + the music + every effect played live
   const [cues, setCues] = useState<Record<number, Cue[]>>({}); // the cards of each piece, as the page itself reports them
   const [picked, setPicked] = useState<TlPick>(null);
+  const keysFor = (shown: string[]) => keysRef.current(shown);
+  const pendSel = useRef<{ k: number; sel: string } | null>(null); // a card chosen on the timeline in another piece: chosen once that piece is open
   const ready = useRef(false), sent = useRef(0), idxRef = useRef(0), lastOpen = useRef(0), tShown = useRef(0);
 
   useEffect(() => {
@@ -132,10 +134,10 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   useEffect(() => {
     const on = (e: MessageEvent) => {
       if (e.source !== iframe.current?.contentWindow && e.source !== iframeBack.current?.contentWindow) return;
-      const m = (e.data ?? {}) as { type?: string; sel?: string; text?: string; x?: number; y?: number };
+      const m = (e.data ?? {}) as { type?: string; sel?: string; text?: string; texts?: unknown; x?: number; y?: number };
       if (m.type === "ready") { ready.current = true; sendPick(); return; }
-      if (m.type === "cues" && Array.isArray((m as { list?: unknown }).list)) { const i = idxRef.current, list = ((m as { list: Cue[] }).list).filter((c) => typeof c?.sel === "string" && Number.isFinite(c.s)).slice(0, 80); setCues((p) => { const had = p[i] ?? []; const merged = [...had.filter((h) => !list.some((x) => x.sel === h.sel)), ...list]; return { ...p, [i]: merged }; }); return; }
-      if (m.type === "picked" && typeof m.sel === "string") { setSelEl({ sel: m.sel, text: String(m.text ?? "") }); return; }
+      if (m.type === "cues" && Array.isArray((m as { list?: unknown }).list)) { const i = idxRef.current, list = ((m as { list: Cue[] }).list).filter((c) => typeof c?.sel === "string" && Number.isFinite(c.s)).slice(0, 80); const pd = pendSel.current; if (pd && pd.k === i) { const c = list.find((x) => x.sel === pd.sel); if (c) { pendSel.current = null; setTimeout(() => setSelEl({ sel: c.sel, text: c.text, keys: keysFor(c.texts ?? []) }), 0); } } setCues((p) => { const had = p[i] ?? []; const merged = [...had.filter((h) => !list.some((x) => x.sel === h.sel)), ...list]; return { ...p, [i]: merged }; }); return; }
+      if (m.type === "picked" && typeof m.sel === "string") { setSelEl({ sel: m.sel, text: String(m.text ?? ""), keys: keysFor(Array.isArray(m.texts) ? m.texts.map(String) : []) }); return; }
       if (m.type === "moved" && typeof m.sel === "string") { const k = m.sel, x = Math.round(Number(m.x) || 0), y = Math.round(Number(m.y) || 0), i = idxRef.current; setEls((p) => ({ ...p, [i]: { ...(p[i] ?? {}), [k]: { ...(p[i]?.[k] ?? { s: 1 }), x, y } } })); setDirty(true); }
     };
     window.addEventListener("message", on);
@@ -181,6 +183,9 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   };
 
   const fields = useMemo(() => (page?.html ? extractTexts(page.html, 60) : []), [page]);
+  // the text fields that sit inside the chosen element: matched by what the element shows now (his edits included)
+  const keysRef = useRef<(shown: string[]) => string[]>(() => []);
+  keysRef.current = (shown) => { const norm = (x: string) => x.replace(/\s+/g, " ").trim(); const set = new Set(shown.map(norm)); return fields.filter((f) => set.has(norm(texts[idx]?.[f.key] ?? f.value))).map((f) => f.key); };
   const colors = useMemo(() => { const n = new Map<string, number>(); for (const p of pages) for (const [i, c] of extractColors(p.html || "", 8).entries()) n.set(c, (n.get(c) ?? 0) + (8 - i)); return [...n.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([c]) => c); }, [pages]);
   const capWords = useMemo(() => (data?.words ?? []).map((w, i) => ({ w, i })).filter(({ w }) => page && w.s >= page.a - 0.01 && w.s < page.b), [data, page]);
   const hidden = Object.entries(els[idx] ?? {}).filter(([, e]) => e.hide);
@@ -245,7 +250,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const tlPick = (p: TlPick) => {
     setPicked(p);
     if (!p) return;
-    if (p.row === "cards") { const [k, sel] = [Number(p.id.split("|")[0]), p.id.slice(p.id.indexOf("|") + 1)]; const c = cues[k]?.find((x) => x.sel === sel); if (k === idx && c) setSelEl({ sel, text: c.text }); }
+    if (p.row === "cards") { const [k, sel] = [Number(p.id.split("|")[0]), p.id.slice(p.id.indexOf("|") + 1)]; const c = cues[k]?.find((x) => x.sel === sel); if (k === idx && c) setSelEl({ sel, text: c.text, keys: keysFor(c.texts ?? []) }); else pendSel.current = { k, sel }; }
     if (p.row === "caps") { setTab("caps"); }
     if (p.row === "adds") { setTab("add"); }
     if (p.row === "sfx") { setTab("sound"); }
@@ -459,6 +464,10 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
         {selEl ? (
           <div className="rounded-xl border border-[var(--st-line)] bg-[var(--st-card)] p-3">
             <p className="truncate text-[14px] font-semibold text-[var(--st-text)]">{selEl.text || L("عنصر مرسوم")}</p>
+            {(selEl.keys ?? []).length > 0 && <div className="mt-2 flex flex-col gap-1.5">
+              <span className="text-[12px] font-bold text-[var(--st-muted)]">✏️ {L("النص المكتوب")}</span>
+              {fields.filter((f) => selEl.keys!.includes(f.key)).map((f) => <input key={f.key} className="field !py-1.5 text-[14px]" value={texts[idx]?.[f.key] ?? f.value} maxLength={300} onChange={(e) => { const v = e.target.value; setTexts((p) => ({ ...p, [idx]: { ...(p[idx] ?? {}), [f.key]: v } })); setDirty(true); }} />)}
+            </div>}
             <div className="mt-2 flex flex-wrap gap-2">
               <button type="button" className="btn btn-outline px-3 py-1.5 text-[14px]" onClick={() => setEl((e) => ({ ...e, hide: false, s: Math.min(3, Math.round((e.s + 0.1) * 100) / 100) }))}>➕ {L("كبّر")}</button>
               <button type="button" className="btn btn-outline px-3 py-1.5 text-[14px]" onClick={() => setEl((e) => ({ ...e, hide: false, s: Math.max(0.3, Math.round((e.s - 0.1) * 100) / 100) }))}>➖ {L("صغّر")}</button>
