@@ -1211,6 +1211,8 @@ function hideBars(html) {
 /** «مقاطعك» في الموشن المبتكر: the customer's own clips (his product, his place) shown full screen for a moment inside the motion video, sliding in at the
  * start of a middle scene and out again (picture only; the voice and music go on). New order: his uploads are cleaned, kept beside the video and timed by the scenes.
  * Studio export: the kept ones are laid in again at the same seconds (minus the ones he removed). Returns the list kept with the video. */
+/** how his clips show in a motion video, read from what he wrote (the designer is told the same before he designs) */
+const clipLook = (idea) => { const txt = String(idea ?? ""); return /حوال|حول|تدور|يدور|دوران|تلف|بطاقات/.test(txt) ? "orbit" : /بالنص|بالوسط|وسط الشاشة|بالمنتصف/.test(txt) ? "center" : /جنب|جانب|زاوية|زوايا|نافذة|صغير/.test(txt) ? "side" : "full"; };
 async function motionClips({ job, list, page, seconds, workDir, W, H, base, kept = null, off = [], at = {}, idea = "" }) {
   const own = (p) => typeof p === "string" && p.startsWith(`${job.user_id}/`) && !p.includes("..");
   const out = [];
@@ -1231,8 +1233,7 @@ async function motionClips({ job, list, page, seconds, workDir, W, H, base, kept
     const cand = sc.length >= 3 ? sc.slice(1, -1) : sc.length ? sc.slice(Math.min(1, sc.length - 1)) : [{ a: 1.5, b: seconds - 1.5 }];
     const items = (Array.isArray(list) ? list : []).slice(0, 4);
     // how they show, read from what he wrote: around him / turning → cards on one orbit; in the middle → a big centered window; on the side / corner → windows; else full screen
-    const txt = String(idea ?? "");
-    const look = /حوال|حول|تدور|يدور|دوران|تلف|بطاقات/.test(txt) ? "orbit" : /بالنص|بالوسط|وسط الشاشة|بالمنتصف/.test(txt) ? "center" : /جنب|جانب|زاوية|زوايا|نافذة|صغير/.test(txt) ? "side" : "full";
+    const look = clipLook(idea);
     const corners = ["tl", "tr", "bl", "br"];
     for (const [k, mc] of items.entries()) {
       if (!own(mc?.path)) continue;
@@ -1268,7 +1269,11 @@ async function gemFlowJob(job) {
   const contactsTxt = (Array.isArray(inp.contact) ? inp.contact : []).map((c) => `${String(c.icon ?? "")}: ${String(c.handle ?? "")}`).join(" | ");
   const identity = cust && inp.autoStyle !== true && inp.colors ? { bg: inp.colors.bg, accent: inp.colors.accent, text: inp.colors.text, font: inp.font || "Cairo" } : null;
   const photoTxt = cust && Array.isArray(inp.photos) && inp.photos.length ? "\nصور حقيقية جاهزة من العميل (ستظهر داخل الفيديو، خصّص لكل صورة مشهدها حسب وصفها ولا تخترع تفاصيل عنها):\n" + inp.photos.slice(0, 6).map((x, i) => `${i + 1}) ${String(x?.label ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || "بدون وصف"}`).join("\n") : "";
-  const ideaFull = (contactsTxt ? `${idea}\nحسابات التواصل (تظهر كما هي): ${contactsTxt}` : idea) + photoTxt;
+  // «مقاطعك»: the designer knows where the customer's own clips will play (at the start of the middle scenes), so nothing important sits under them
+  const clipsIn = cust && Array.isArray(inp.myClips) ? inp.myClips.slice(0, 4) : [];
+  const lookC = clipsIn.length ? clipLook(`${idea} ${clipsIn.map((x) => x?.note ?? "").join(" ")}`) : "";
+  const clipTxt = !clipsIn.length ? "" : `\nمقاطع فيديو حقيقية من العميل (${clipsIn.length}) تركّبها المنصة فوق الفيديو بعد التصميم، في أول 3 إلى 6 ثوانٍ من المشاهد الوسطى (ليس المشهد الأول ولا الأخير): ${lookC === "full" ? "كل مقطع يغطي الشاشة كلها لحظة، فاجعل بداية تلك المشاهد بسيطة ومحتواها الأهم بعد ثانيتها السادسة" : lookC === "orbit" ? "بطاقات صغيرة تدور حول وسط الشاشة، فاترك حلقة الوسط فاضية في أول 6 ثوانٍ من المشهد الأوسط وضع النص أعلى الشاشة أو أسفلها" : lookC === "center" ? "نافذة كبيرة في وسط الشاشة (نحو 62% من العرض و50% من الارتفاع)، فاترك الوسط فاضياً وضع النص أعلاها أو أسفلها في تلك الثواني" : "نوافذ صغيرة في زوايا الشاشة، فاترك الزوايا فاضية وضع المحتوى في الوسط في تلك الثواني"}. لا ترسم أماكن محجوزة لها.`;
+  const ideaFull = (contactsTxt ? `${idea}\nحسابات التواصل (تظهر كما هي): ${contactsTxt}` : idea) + photoTxt + clipTxt;
   const voiceIn = inp.voice && typeof inp.voice.id === "string" ? inp.voice : null;
   let vo = null, musicBuf = null, sentsOrig = [];
   const workDir = join(here, ".free"); await mkdir(workDir, { recursive: true });

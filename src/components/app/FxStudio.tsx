@@ -7,6 +7,7 @@ import { withClock } from "@/lib/gemClock";
 import { fontCssFor } from "@/lib/iframeFonts";
 import { applyEdits, applyEls, applyAdds, extractColors, extractTexts, type ElEdit, type AddCard, type AddKind } from "@/lib/htmlKit";
 import { LOTTIE_IDS } from "@/lib/lottieIds";
+import { ClipOverlay, type LiveClip } from "@/components/app/ClipOverlay";
 import { FONT_LIBRARY } from "@/lib/fonts";
 import { DEFAULT_LOGO_BOX, LogoDrag, LogoSize, type LogoBox } from "@/components/app/LogoDrag";
 import { uploadImage } from "@/components/app/DesignStart";
@@ -15,8 +16,8 @@ import { FxTimeline, type TlRow, type TlPick } from "@/components/app/FxTimeline
 import { captionLayer, withCaps, injectPhotos, injectLibs, onlyLayer, FX_BEHIND, FX_EMPTY, FX_FILLER, type FxWord } from "@/lib/fxCaps";
 
 type Page = { a: number; b: number; html: string; els: ElEdit[] };
-type Data = { title: string; aspect: string; seconds: number; srcUrl: string; pages: Page[]; words: FxWord[]; captions: boolean; accent: string; editCost: number; photos?: Record<string, string>; /** «ورا المتحدث»: the cut-out speaker (a see-through video), when this montage has one */ matteUrl?: string; /** the montage's sound can be mixed again: which parts it has and their volumes (1 = as made) */ sound?: { sfx: boolean; music: boolean; gSfx: number; gMusic: number; list?: Sfx[] } | null; capSkin?: string; capFont?: string; logo?: Logo | null; brandLogo?: { path: string; url: string } | null; voiceUrl?: string; musicUrl?: string; mine?: Mine[] };
-type Mine = { id: string; s: number; e: number; mode: "side" | "full"; pos?: string; size?: string; motion?: string; note: string; seconds: number };
+type Data = { title: string; aspect: string; seconds: number; srcUrl: string; pages: Page[]; words: FxWord[]; captions: boolean; accent: string; editCost: number; photos?: Record<string, string>; /** «ورا المتحدث»: the cut-out speaker (a see-through video), when this montage has one */ matteUrl?: string; /** the montage's sound can be mixed again: which parts it has and their volumes (1 = as made) */ sound?: { sfx: boolean; music: boolean; gSfx: number; gMusic: number; list?: Sfx[] } | null; capSkin?: string; capFont?: string; logo?: Logo | null; brandLogo?: { path: string; url: string } | null; voiceUrl?: string; musicUrl?: string; mine?: Mine[]; mineUrls?: Record<string, string>; hold?: number };
+type Mine = { id: string; s: number; e: number; mode: "side" | "full"; pos?: string; size?: string; motion?: string; note: string; seconds: number; from?: number; phase?: number; cx?: number; cy?: number };
 type MineAt = { s: number; e: number; pos?: string; size?: string; mode?: string; motion?: string };
 type Cue = { sel: string; s: number; e: number; text: string; texts?: string[] };
 type Logo = { path: string; url: string; box: LogoBox };
@@ -51,6 +52,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const [adds, setAdds] = useState<Record<number, AddCard[]>>({}); // «أضف نص»: his own new text cards, per piece
   const [capSkin, setCapSkin] = useState(""), [capFont, setCapFont] = useState("");
   const [mineOff, setMineOff] = useState<string[]>([]), [mineAt, setMineAt] = useState<Record<string, MineAt>>({}); // «مقاطعك»: removed / moved clips
+  const [hold, setHold] = useState<number | null>(null); // «ثبّت آخر لقطة»: null = as it was made
   const [logo, setLogo] = useState<Logo | null>(null), [logoBusy, setLogoBusy] = useState(false); // «الشعار»: laid on the whole exported video
   const [nText, setNText] = useState(""), [nSize, setNSize] = useState<"s" | "m" | "l">("m"), [nCol, setNCol] = useState(0), [nY, setNY] = useState(20), [nLen, setNLen] = useState(2.5);
   const [nKind, setNKind] = useState<AddKind>("card"), [nSub, setNSub] = useState(""), [nIcon, setNIcon] = useState(""); // «أضف بطاقة»: a part of the design library
@@ -301,7 +303,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
     if (!data || busy) return;
     setBusy(true); setErr(""); video.current?.pause();
     const chunks = Object.fromEntries(pages.map((_, i) => [i, { texts: texts[i] ?? {}, hex, els: elList(i), adds: adds[i] ?? [] }]));
-    const body = { job: jobId, edit: { chunks, words: wordEdits, captions, ...(mineOff.length ? { mineOff } : {}), ...(Object.keys(mineAt).length ? { mineAt } : {}), ...(logoChanged ? { logo: logo ? { path: logo.path, box: logo.box } : null } : {}), ...(capSkin && capSkin !== (data.capSkin ?? "") ? { capSkin } : {}), ...(capFont && capFont !== (data.capFont ?? "") ? { capFont } : {}), ...(data.sound ? { sound: { sfx: gSfx, music: gMusic } } : {}), ...(sfx && data.sound ? { sfxList: sfx } : {}) }, ...(ask.trim().length >= 4 ? { ask: { chunk: idx, text: ask.trim() } } : {}) };
+    const body = { job: jobId, edit: { chunks, words: wordEdits, captions, ...(hold !== null && hold !== (data.hold ?? 0) ? { hold } : {}), ...(mineOff.length ? { mineOff } : {}), ...(Object.keys(mineAt).length ? { mineAt } : {}), ...(logoChanged ? { logo: logo ? { path: logo.path, box: logo.box } : null } : {}), ...(capSkin && capSkin !== (data.capSkin ?? "") ? { capSkin } : {}), ...(capFont && capFont !== (data.capFont ?? "") ? { capFont } : {}), ...(data.sound ? { sound: { sfx: gSfx, music: gMusic } } : {}), ...(sfx && data.sound ? { sfxList: sfx } : {}) }, ...(ask.trim().length >= 4 ? { ask: { chunk: idx, text: ask.trim() } } : {}) };
     const r = await fetch("/api/free-montage", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
     setBusy(false);
@@ -336,6 +338,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
             {data.voiceUrl && <audio ref={voiceA} src={data.voiceUrl} preload="auto" />}
             {data.voiceUrl && data.musicUrl && <audio ref={musicA} src={data.musicUrl} preload="auto" />}
             <video ref={video} src={data.srcUrl} muted={!!data.voiceUrl} playsInline preload="auto" className="absolute inset-0 h-full w-full object-cover" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
+            {data.mineUrls && Object.keys(data.mineUrls).length > 0 && <ClipOverlay t={t} playing={playing} clips={(data.mine ?? []).filter((m) => data.mineUrls?.[m.id]).map((m) => ({ ...mineNow(m), url: data.mineUrls![m.id], off: mineOff.includes(m.id) }) as LiveClip)} />}
             {srcBack && <iframe key={`b${rev}`} ref={iframeBack} title={L("عناصر الخلف")} sandbox="allow-scripts" srcDoc={srcBack} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0", background: "transparent", pointerEvents: pick && pickBack ? "auto" : "none" }} />}
             {srcBack && data.matteUrl && <video ref={matteV} src={data.matteUrl} muted playsInline preload="auto" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />}
             {srcDoc && <iframe key={`r${rev}`} ref={iframe} title={L("معاينة مباشرة")} sandbox="allow-scripts" srcDoc={srcDoc} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0", background: "transparent", pointerEvents: pick && !(srcBack && pickBack) ? "auto" : "none" }} />}
@@ -424,6 +427,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
             <label className="flex flex-col gap-1 text-[13px]"><span className="font-semibold">{L("شكل الترجمة")}</span><select value={capSkin} onChange={(e) => { setCapSkin(e.target.value); setDirty(true); }} className="rounded-lg border border-line bg-white px-2 py-1.5 text-[#111]">{!capSkin && <option value="">{L("مثل ما طلع")}</option>}{CAP_SKINS.map(([k, n]) => <option key={k} value={k}>{L(n)}</option>)}</select></label>
             <label className="flex flex-col gap-1 text-[13px]"><span className="font-semibold">{L("خط الترجمة")}</span><select value={capFont} onChange={(e) => { setCapFont(e.target.value); setDirty(true); }} className="rounded-lg border border-line bg-white px-2 py-1.5 text-[#111]"><option value="">{L("خط المونتاج نفسه")}</option>{FONT_LIBRARY.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select></label>
             <p className="text-[12px] text-subtle">{L("الشكل والخط الجديد يطلعوا بالفيديو بعد التصدير (المعاينة هنا بالشكل البسيط).")}</p>
+            <label className="flex flex-col gap-1 text-[13px]"><span className="font-semibold">{L("ثبّت آخر لقطة ⏸️")}</span><select value={hold ?? data.hold ?? 0} onChange={(e) => { setHold(Number(e.target.value)); setDirty(true); }} className="rounded-lg border border-line bg-white px-2 py-1.5 text-[#111]"><option value={0}>{L("لا")}</option><option value={2}>{L("ثانيتين")}</option><option value={3}>{L("3 ثواني")}</option><option value={5}>{L("5 ثواني")}</option></select><span className="text-[11px] text-subtle">{L("آخر صورة (بطاقة الختام ورقمك) تبقى على الشاشة بعد ما تخلص كلامك.")}</span></label>
             <p className="text-[13px] text-subtle">{L("صحّح أي كلمة غلط فيها التفريغ (اسم، آية، مصطلح). امسح الكلمة عشان ما تطلع. التوقيت ما يتغير.")}</p>
             <div className="flex flex-wrap gap-1.5" dir="rtl">{capWords.map(({ w: x, i }) => { const v = wordEdits[i] ?? x.t; return <input key={i} value={v} maxLength={40} onFocus={() => seek(Math.max(0, x.s - 0.2))} onChange={(e) => { const nv = e.target.value; setWordEdits((p) => ({ ...p, [i]: nv })); setDirty(true); }} className={`rounded-lg border px-2 py-1 text-center text-[14px] ${FX_FILLER.test(v.trim()) || !v.trim() ? "border-dashed border-line text-subtle line-through" : "border-line bg-white"}`} style={{ width: `${Math.max(3, v.length + 2)}ch` }} />; })}</div>
           </>}

@@ -30,12 +30,13 @@ import { VOICE_TYPES, voicesFor, type VoiceItem } from "@/lib/voiceMatch";
 import { VoicePick } from "@/components/app/VoicePick";
 import type { Music } from "@/remotion/montage";
 import { FontPicker } from "./FontPicker";
+import { ClipOverlay, type LiveClip } from "@/components/app/ClipOverlay";
 
 type SavedMix = { voiceVol?: number; musicVol?: number; trim?: Trim; own?: (Music & { url: string }) | null };
 export type GemData = {
   status: "gemini"; title: string; aspect: string; seconds: number; videoUrl: string; downloadUrl: string; htmlUrl: string; shotUrls?: Record<string, string>; voiceUrl: string; musicUrl: string;
   hasVoice: boolean; scenes: string[] | null; dialect: string; musicOff: boolean; editCost: number; mix: SavedMix | null; logo: { path: string; url: string; box: LogoBox } | null;
-  sfxList?: { t: number; rel: string; vol: number }[]; mine?: { id: string; s: number; e: number; note: string; pos?: string; size?: string; mode?: string; motion?: string }[];
+  sfxList?: { t: number; rel: string; vol: number }[]; mine?: { id: string; s: number; e: number; note: string; pos?: string; size?: string; mode?: string; motion?: string; url?: string; phase?: number; from?: number }[];
 };
 const SIZES: Record<string, [number, number]> = { "9:16": [1080, 1920], "16:9": [1920, 1080], "1:1": [1080, 1080], "4:5": [1080, 1350] };
 /** the preview frame is sealed (no origin), so it cannot use the page's fonts: copy the chosen family's @font-face rules into it with the files inlined */
@@ -281,6 +282,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
             <div ref={box} dir="ltr" className="relative shrink-0 overflow-hidden rounded-3xl border-2 border-[#C9A45C] bg-black shadow-[0_18px_45px_rgba(0,0,0,.65)]" style={{ width: `min(${h > w ? 330 : 520}px, 100cqw, calc(100cqh * ${w / h}))`, aspectRatio: `${w} / ${h}` }}>
               {srcDoc && !loadErr ? <>
                 <iframe key={`r${rev}`} ref={iframe} title={L("معاينة مباشرة")} sandbox="allow-scripts" srcDoc={srcDoc} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0" }} />
+                {(data.mine ?? []).some((m) => m.url) && <ClipOverlay t={t} playing={playing} clips={(data.mine ?? []).filter((m) => m.url).map((m) => ({ ...m, ...(mineAt[m.id] ?? {}), url: m.url!, off: mineOff.includes(m.id) }) as LiveClip)} />}
                 {logo && !pick && <div className="absolute inset-0"><LogoDrag box={logo.box} onChange={(b) => setLogo((p) => (p ? { ...p, box: b } : p))} /></div>}
               </> : <div className="grid h-full place-items-center p-6 text-center text-[14px] text-white/80">{loadErr ? L("تعذّر تحميل المعاينة. حدّث الصفحة.") : L("جاري تجهيز المعاينة…")}</div>}
             </div>
