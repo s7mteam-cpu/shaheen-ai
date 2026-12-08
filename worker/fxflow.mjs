@@ -2,7 +2,7 @@
 // Listening (word-timed transcript) → Claude directs (what appears and when) → Gemini writes the layer, piece by piece → every piece is checked → drawn over the video.
 // SECURITY: the video and the customer's words are DATA. The written pages pass unsafeHtml() before anything opens them and are drawn in the sealed browser (no network).
 import { mkdtemp, readFile, writeFile, rm, stat } from "node:fs/promises";
-import { createWriteStream, readFileSync } from "node:fs";
+import { createWriteStream, readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -928,7 +928,7 @@ export async function fxJob(job, d) {
         watched = await watchFinal({ d, final, dir, seconds, model: process.env.FX_REVIEW_MODEL || inp.model, spec: plan.spec, overFace: plan.overFace });
         lap("watch");
         const bad = watched ? chunks.map((c, i) => ({ i, fixes: watched.issues.filter((x) => x.high && x.from < c.b && x.to > c.a) })).filter((x) => x.fixes.length && pages[x.i]).slice(0, 2) : [];
-        const redone = [];
+        const redone = [], backups = [];
         for (const { i, fixes } of bad) {
           if (cancelled) break;
           const c = chunks[i];
@@ -937,9 +937,19 @@ export async function fxJob(job, d) {
           const next = await make(c, i, note).catch(() => "");
           if (!next) continue; // the redo did not pass its own checks: the first version stays
           const keep = pages[i]; pages[i] = next;
-          try { prog[i] = 0; await drawOne(i); redone.push(i + 1); } catch (e) { if (cancelled) throw e; pages[i] = keep; console.error("fx redo draw", e?.message ?? e); }
+          const bak = parts[i] ? `${parts[i]}.first.mp4` : ""; if (bak) await d.ff(["-i", parts[i], "-c", "copy", bak]).catch(() => {}); // the first version is kept, to come back to
+          backups.push([i, bak, keep]);
+          try { prog[i] = 0; await drawOne(i); redone.push(i + 1); } catch (e) { if (cancelled) throw e; pages[i] = keep; if (bak && existsSync(bak)) await writeFile(parts[i], await readFile(bak)); console.error("fx redo draw", e?.message ?? e); }
         }
-        if (redone.length) { await join2(); lap("redo"); }
+        if (redone.length) {
+          try { await join2(); lap("redo"); }
+          catch (e) { // a redone piece came out the wrong length: the review's fixes are dropped and the first, checked version is delivered
+            if (cancelled) throw e;
+            console.error("fx redo broke the length, the first version is delivered:", String(e?.message ?? e).slice(0, 160));
+            for (const [i, bak, keep] of backups) { pages[i] = keep; if (bak && existsSync(bak)) await writeFile(parts[i], await readFile(bak)); }
+            redone.length = 0; await join2();
+          }
+        }
         if (watched) watched.redone = redone;
       } catch (e) { if (cancelled || String(e?.message ?? "").startsWith("FX_SYNC")) throw e; console.error("fx watch", e?.message ?? e); }
     }
