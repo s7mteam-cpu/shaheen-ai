@@ -34,6 +34,7 @@ async function naturalColours(d, f, dir, id) {
 const CLEAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="; // a see-through picture: where a moving clip now plays under the page
 import { skillFor, skillNote, joinTeam } from "./skills.mjs";
 import { modelFor } from "./models.mjs";
+import { directorGuides, designerGuides } from "./doctrine.mjs";
 import { geminiFetch } from "./gemgate.mjs";
 import { cleanZooms, cleanBeats, zoomBase, sfxPlan, mixSound, beatLayer, cleanCuts, findCuts, applyCuts, previewBase, swapBackground } from "./fxpro.mjs";
 
@@ -119,7 +120,7 @@ async function directFx({ movingClips = false, watched = null, sents, seconds, a
     return ((await res.json()).content ?? []).map((x) => x.text ?? "").join("");
   };
   const out = await ask({
-    system: DIRECTOR(),
+    system: DIRECTOR() + directorGuides(),
     user: JSON.stringify({ seconds: +seconds.toFixed(1), screen: aspect, aboutCues: want, style, editorWatched: watched || null, wishes: tidy(notes, 800) || null, speakerFace: faceTxt, closeUp: !!closeUp, behindSpeaker: !!behind, aiPictures, movingClips: !!movingClips && aiPictures > 0, editorMoves: !!moves && !newBg, wantMusic: !!wantMusic, newBackground: newBg || null, customerPhotos: photos.length ? photos.map((x) => ({ id: x.id, note: x.note || null, shape: x.shape })) : null, captions: capTxt || null, brandColours: identity || null, transcript: sents.map((x) => ({ s: x.s, e: x.e, text: tidy(x.text, 400) })) }),
     maxTokens: 16000, model: process.env.GEM_DIRECTOR_MODEL || process.env.FREE_MODEL || "claude-sonnet-5-5", signal: AbortSignal.timeout(240_000),
   });
@@ -170,20 +171,20 @@ const FX_RULES = `أنت مصمم موشن جرافيك ومونتير محتر�
 1. ملف HTML واحد مستقل. ممنوع أي رابط خارجي: لا CDN، لا خطوط أو صور أو أيقونات من الإنترنت، ولا مكتبات. CSS وجافاسكربت عاديان وSVG فقط.
 2. الخلفية شفافة تماماً: html و body بلا أي خلفية. ممنوع أي طبقة تغطي الشاشة كلها (لا تعتيم ولا تلوين ولا شبكة فوق كل الشاشة) إلا في عنصر من نوع full أو cutaway وخلال مدته فقط. فيديو العميل تحتك لازم يبقى ظاهراً معظم الوقت.
 3. الصفحة 100vw × 100vh. استخدم وحدات نسبية (vw و vh و %)، وهامش آمن 5% من كل جهة: لا عنصر ولا نص مقصوص عند الحافة.
-4. <html lang="ar" dir="rtl">، والخطوط كما في المواصفة بالاسم حرفياً (متوفرة كلها)، مع 'Cairo', sans-serif احتياطاً بعدها. النصوص كبيرة ومقروءة فوق أي فيديو: كل نص على خلفية خاصة به (قصاصة، شريط، بطاقة) أو بحدّ وظل قويين. ممنوع نص عارٍ بلا خلفية ولا حد. الأرقام المهمة (سنة، عدد، سعر) تُقرأ من أول نظرة: لون فاتح قوي التباين مع لوحته (ممنوع رقم غامق على لوحة غامقة، والمجسم الـ3D يأخذ لوناً فاتحاً وإضاءة كافية)، وممنوع رسم أي شكل فوق خاناته: الدائرة والختم والخط تحيط بالرقم من الخارج. ممنوع النص الباهت أو شبه الشفاف: كل كلمة ظاهرة تكون بعتامة كاملة وتباين قوي طوال مدة عنصرها (الشفافية فقط في لحظة الدخول والخروج)، حتى لو كان معناها الاختفاء أو النهاية: الأشكال هي التي تبهت أو تختفي، أما الكلمة فتبقى واضحة على لوحتها.
-5. التوقيت: كل عنصر داخل <div class="cue" data-cue="N" data-start="S" data-end="E">. قبل وقته وبعده يكون مخفياً تماماً (opacity:0 و visibility:hidden). يدخل بحركة قوية (0.3 إلى 0.6 ثانية)، يبقى حياً بحركة مستمرة خفيفة (تمايل، نبض، رسم تدريجي، عدّ أرقام)، ويخرج بحركة (0.25 إلى 0.4 ثانية) تنتهي عند نهايته. الحركة تبدأ من الثانية 0 تلقائياً بـ CSS animations مع animation-delay، أو requestAnimationFrame مع performance.now(). لا تكرار، وبعد آخر عنصر تبقى الصفحة فارغة وشفافة. مدة البقاء المقروءة مهمة: العنصر يكون ظاهراً بالكامل وثابتاً للقراءة معظم مدته (الدخول والخروج معاً لا يتجاوزان ربع المدة)، ولا يختفي قبل data-end. ممنوع عنصر يمر كالوميض.
+4. <html lang="ar" dir="rtl">، والخطوط كما في المواصفة بالاسم حرفياً (متوفرة كلها)، مع 'Cairo', sans-serif احتياطاً بعدها. النصوص مقروءة فوق أي فيديو بالحجم من سلّم المقاسات: إما على خلفية خاصة به (قصاصة، شريط، بطاقة)، أو نص عارٍ بحدّ وظل قويين (الكلمة الضخمة خلف المتحدث أو على صورة تكون عادة نصاً عارياً بظل). ممنوع نص بلا خلفية ولا حد ولا ظل. الأرقام المهمة (سنة، عدد، سعر) تُقرأ من أول نظرة: لون فاتح قوي التباين مع لوحته (ممنوع رقم غامق على لوحة غامقة، والمجسم الـ3D يأخذ لوناً فاتحاً وإضاءة كافية)، وممنوع رسم أي شكل فوق خاناته: الدائرة والختم والخط تحيط بالرقم من الخارج. ممنوع النص الباهت أو شبه الشفاف: كل كلمة ظاهرة تكون بعتامة كاملة وتباين قوي طوال مدة عنصرها (الشفافية فقط في لحظة الدخول والخروج)، حتى لو كان معناها الاختفاء أو النهاية: الأشكال هي التي تبهت أو تختفي، أما الكلمة فتبقى واضحة على لوحتها.
+5. التوقيت: كل عنصر داخل <div class="cue" data-cue="N" data-start="S" data-end="E">. قبل وقته وبعده يكون مخفياً تماماً (opacity:0 و visibility:hidden). يدخل بحركة قوية (0.3 إلى 0.6 ثانية)، يبقى ثابتاً بعد ما يستقر (ممنوع تمايل أو نبض مستمر على النص: هذا يبدو رخيصاً)، والحياة تأتي من شيء مقصود واحد فقط إن وُجد (عدّ رقم، رسم خط تدريجي، دفع كاميرا بطيء على صورة)، ويخرج بحركة (0.25 إلى 0.4 ثانية) تنتهي عند نهايته. الحركة تبدأ من الثانية 0 تلقائياً بـ CSS animations مع animation-delay، أو requestAnimationFrame مع performance.now(). لا تكرار، وبعد آخر عنصر تبقى الصفحة فارغة وشفافة. مدة البقاء المقروءة مهمة: العنصر يكون ظاهراً بالكامل وثابتاً للقراءة معظم مدته (الدخول والخروج معاً لا يتجاوزان ربع المدة)، ولا يختفي قبل data-end. ممنوع عنصر يمر كالوميض.
 6. مكان العناصر: إذا حدّد وصف العنصر مكاناً بعينه (حتى فوق الوجه أو وسط الشاشة) فنفّذه كما هو، فهذا طلب العميل. وما لم يُحدَّد مكانه: لا تغطِّ وجه المتحدث، والتزم بالمناطق المتاحة المرسلة لك بالأرقام. الأحجام من «سلّم المقاسات» المرسل مع المقطع فقط، حسب درجة كل عنصر (hero / big / mid / small): التزم بالأرقام حرفياً ولا تخترع حجماً بينها، وكل عنصرين بنفس الدرجة بنفس الحجم بالضبط في الفيديو كله. البطاقة بحجم نصها (width:max-content مع الحد الأقصى) وليست شريطاً بعرض الشاشة. أي شكل حول كلمة (بطاقة، شريط، قوس، دائرة) يلتف حولها بحشوة صغيرة (حتى 0.4em فوق وتحت و0.7em على الجنب) ولا يكبر عنها أكثر من مرة وثلث: ممنوع قوس أو شكل ضخم حول كلمة صغيرة. ممنوع عناصر تضيع في الزاوية، وممنوع بطاقة أكبر من درجتها. العنصر من نوع full أو cutaway فقط يملأ الشاشة.
 7. النصوص الظاهرة من القائمة فقط كما هي. عرّفها مرة واحدة في أول سكربت: const TEXTS = { t1: "...", t2: "..." }; واستخدمها من الكائن. لا تضف أرقاماً ولا أسماء ولا ادعاءات من عندك.
 8. الألوان متغيرات في :root بصيغة #rrggbb وتُستخدم عبر var() حتى داخل SVG.
 9. ممنوع رسم وجه أو ملامح أو كاريكاتير لشخص حقيقي، وممنوع شعارات حقيقية وأسماء جرائد وقنوات وتطبيقات حقيقية. الأشخاص رموز عامة بلا ملامح.
-10. ارسم كل شيء بنفسك بـSVG وCSS بجودة مونتير محترف: ظلال، ملمس، طبقات، منحنيات تسارع (cubic-bezier)، ارتداد، وتفاصيل صغيرة تتحرك. ممنوع إطارات صور فاضية أو أماكن محجوزة.
+10. ارسم كل شيء بنفسك بـSVG وCSS بجودة مونتير محترف: منحنيات تسارع مدروسة (cubic-bezier)، ظل واحد نظيف، وتفاصيل فقط حيث تخدم المعنى (البساطة والتقييد علامة المحترف). ممنوع إطارات صور فاضية أو أماكن محجوزة.
 11. ممنوع الصوت والفيديو والفأرة وأشرطة التقدم. WebGL مسموح فقط عبر THREE وبالطريقة المشروحة، وعندما تكون تقنية الـ3D مطلوبة لهذا الستايل. الحجم أقل من 250 ألف حرف.
 12. حرفة المونتير المحترف (أدوات تختار منها حسب الستايل واللحظة، وليست زينة إجبارية):
    - العنصر مصمم بعناية، لكن البساطة احتراف: كلمة نظيفة بخط قوي وظل أفضل من زخرفة لا معنى لها. أضف طبقة أو تفصيلة فقط إذا طلبها الستايل أو وصف العنصر.
    - الدخول متتابع (stagger): أجزاء العنصر تدخل واحدة بعد الأخرى بفارق 60 إلى 120 ملي ثانية، بتجاوز خفيف ثم استقرار (overshoot)، والخروج أسرع من الدخول.
    - الكلمة الأهم تُميَّز عادة باللون المميّز. الخط تحت الكلمة أو الدائرة حولها أو القوس الزخرفي فقط إذا ذكرها وصف العنصر أو طلبها الستايل، وبحد أقصى مرتين بالفيديو، وتكون خطاً نظيفاً مستقيماً أو منحنى ناعماً مقصوداً (ممنوع خط متعرج أو مموّج أو مخربش أو مكسور، حتى لو الكلمة معناها «معقد» أو «فوضى»: المعنى يوصل بالكلمة واللون والحركة، وليس بخط عشوائي. الاستثناء الوحيد ستايل «خربشات يدوية» إذا اختاره العميل).
    - الأرقام تعدّ صعوداً حتى قيمتها، والقوائم تظهر بنداً بنداً في وقت كل بند، والخرائط والخطوط ترتسم تدريجياً.
-   - نوّع الأماكن والأحجام بين عنصر وآخر، ولا تضع عنصرين متتاليين في المكان نفسه بالشكل نفسه.
+   - نوّع الأماكن بين عنصر وآخر (الأحجام من السلّم فقط)، ولا تضع عنصرين متتاليين في المكان نفسه بالشكل نفسه.
    - الظلال والحدود تضمن وضوح العنصر فوق فيديو فاتح أو غامق.
 13. كل قطعة مستقلة حتى يحرّكها العميل وحدها في الاستوديو: كل شيء مرئي مختلف (قصاصة، بطاقة نص، ساعة، سهم، ملصق) عنصر HTML خاص به بموضعه الخاص (position:absolute مع left/top أو right/bottom). ممنوع رسم قطعتين مختلفتين داخل SVG واحد أو داخل حاوية واحدة لها مكان واحد، وممنوع أن يكون عنصر من cue داخل عنصر من cue آخر. حاوية الـcue نفسها بلا خلفية وبلا حجم (العناصر داخلها هي التي تتموضع).
 14. الصور (صور العميل p1 إلى p3، والصور المولّدة g1 إلى g9): إذا ذكر وصف العنصر صورة برقمها فضعها بوسم <img data-shot="p1" alt=""> (أو g1…) بدون src (المنصة تضع الصورة نفسها مكانه). أعطها إطاراً وظلاً وحركة دخول من الستايل، وحجماً واضحاً (عرضها من 40% إلى 80% من الشاشة)، مع object-fit: cover ونسبة أبعادها المرسلة. ممنوع رسم بديل عنها أو وضع أي src.
@@ -215,8 +216,9 @@ const KIT_RULES = `أنت مصمم أنظمة تصميم لموشن جرافيك
 قواعد: لا تحدد مكان أي عنصر (لا position ولا left/top/right/bottom) فالمكان يحدده كل مقطع. لا تكتب أي قاعدة على html أو body أو .cue أو عناصر عامة. الخطوط كما في المواصفة بالاسم حرفياً، و'Cairo' احتياطاً. لا روابط خارجية ولا url() ولا @import. النص مقروء فوق فيديو فاتح أو غامق. أقل من 12 ألف حرف.`;
 
 /** the shared design system: written once, put into every piece, so a five-minute video looks like one designed work */
-async function makeKit({ spec, look, aspect, model }) {
-  const g = await geminiHtml({ system: KIT_RULES, model, user: `${specText(spec, look)}\nشكل الشاشة: ${aspect}.` });
+async function makeKit({ spec, look, aspect, model, designer = "" }) {
+  const ask = { system: KIT_RULES, user: `${specText(spec, look)}\nشكل الشاشة: ${aspect}.` };
+  const g = designer === "claude" ? await claudeHtml(ask).catch(() => geminiHtml({ ...ask, model })) : await geminiHtml({ ...ask, model }); // the design system is written by the same designer as the pages
   if (unsafeHtml(g.html).length) return "";
   const m = g.html.match(/<style[^>]*id=["']?fxkit["']?[^>]*>([\s\S]*?)<\/style>/i);
   const css = (m?.[1] ?? "").trim();
@@ -777,7 +779,7 @@ export async function fxJob(job, d) {
     if (needCut) { try { cutting = (await cutPerson({ db, d, norm, base, dir, seconds })).wait; } catch (e) { if (newBg) throw e; cutOff = true; console.error("fx cut failed, montage goes on without «behind»", String(e?.message ?? e).slice(0, 200)); } }
     // several pieces: one design system first, shared by all of them (a short video is one page and needs none)
     let kit = "";
-    if (chunks.length > 1) { await stage("يبني نظام التصميم للفيديو…", 23); kit = await makeKit({ spec: plan.spec, look: plan.look, aspect, model: inp.model }).catch(() => ""); }
+    if (chunks.length > 1) { await stage("يبني نظام التصميم للفيديو…", 23); kit = await makeKit({ spec: plan.spec, look: plan.look, aspect, model: inp.model, designer: inp.designer }).catch(() => ""); }
     lap("plan");
 
     // one still of the customer's video per piece, for the checks
@@ -793,7 +795,7 @@ export async function fxJob(job, d) {
       let retry = redo, best = "";
       for (let attempt = 1; attempt <= (redo ? 1 : 2); attempt++) {
         let g;
-        const ask = { system: FX_RULES, user: fxPrompt({ c, n: i + 1, total: chunks.length, aspect, spec: plan.spec, kit, look: plan.look, faceTxt, overFace: plan.overFace, capTxt, identity, retry, photos }) + skillNote(skill) };
+        const ask = { system: FX_RULES + designerGuides(), user: fxPrompt({ c, n: i + 1, total: chunks.length, aspect, spec: plan.spec, kit, look: plan.look, faceTxt, overFace: plan.overFace, capTxt, identity, retry, photos }) + skillNote(skill) };
         try {
           if (inp.designer === "claude") { try { g = await claudeHtml(ask); } catch (e) { console.error("fx draw", i + 1, "attempt", attempt, "claude failed, gemini takes this piece:", String(e?.message ?? e).slice(0, 200)); g = await geminiHtml({ ...ask, model: inp.model }); } } // a designer that fails never loses the montage (or the pictures and clips already paid for)
           else g = await geminiHtml({ ...ask, model: inp.model });
