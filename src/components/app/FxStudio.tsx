@@ -10,11 +10,12 @@ import { FONT_LIBRARY } from "@/lib/fonts";
 import { DEFAULT_LOGO_BOX, LogoDrag, LogoSize, type LogoBox } from "@/components/app/LogoDrag";
 import { uploadImage } from "@/components/app/DesignStart";
 import { EditorFrame } from "@/components/app/EditorFrame";
-import { FxTimeline } from "@/components/app/FxTimeline";
+import { FxTimeline, type TlRow, type TlPick } from "@/components/app/FxTimeline";
 import { captionLayer, withCaps, injectPhotos, injectLibs, onlyLayer, FX_BEHIND, FX_EMPTY, FX_FILLER, type FxWord } from "@/lib/fxCaps";
 
 type Page = { a: number; b: number; html: string; els: ElEdit[] };
-type Data = { title: string; aspect: string; seconds: number; srcUrl: string; pages: Page[]; words: FxWord[]; captions: boolean; accent: string; editCost: number; photos?: Record<string, string>; /** «ورا المتحدث»: the cut-out speaker (a see-through video), when this montage has one */ matteUrl?: string; /** the montage's sound can be mixed again: which parts it has and their volumes (1 = as made) */ sound?: { sfx: boolean; music: boolean; gSfx: number; gMusic: number; list?: Sfx[] } | null; capSkin?: string; capFont?: string; logo?: Logo | null; brandLogo?: { path: string; url: string } | null };
+type Data = { title: string; aspect: string; seconds: number; srcUrl: string; pages: Page[]; words: FxWord[]; captions: boolean; accent: string; editCost: number; photos?: Record<string, string>; /** «ورا المتحدث»: the cut-out speaker (a see-through video), when this montage has one */ matteUrl?: string; /** the montage's sound can be mixed again: which parts it has and their volumes (1 = as made) */ sound?: { sfx: boolean; music: boolean; gSfx: number; gMusic: number; list?: Sfx[] } | null; capSkin?: string; capFont?: string; logo?: Logo | null; brandLogo?: { path: string; url: string } | null; voiceUrl?: string; musicUrl?: string };
+type Cue = { sel: string; s: number; e: number; text: string };
 type Logo = { path: string; url: string; box: LogoBox };
 type ElMap = Record<string, { s: number; x: number; y: number; hide?: boolean }>;
 const SIZES: Record<string, [number, number]> = { "9:16": [1080, 1920], "16:9": [1920, 1080], "1:1": [1080, 1080], "4:5": [1080, 1350] };
@@ -68,6 +69,9 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const [dirty, setDirty] = useState(false);
   const video = useRef<HTMLVideoElement>(null), iframe = useRef<HTMLIFrameElement>(null), box = useRef<HTMLDivElement>(null);
   const iframeBack = useRef<HTMLIFrameElement>(null), matteV = useRef<HTMLVideoElement>(null);
+  const voiceA = useRef<HTMLAudioElement>(null), musicA = useRef<HTMLAudioElement>(null), lastT = useRef(0); // «الصوت المباشر»: his voice alone + the music + every effect played live
+  const [cues, setCues] = useState<Record<number, Cue[]>>({}); // the cards of each piece, as the page itself reports them
+  const [picked, setPicked] = useState<TlPick>(null);
   const ready = useRef(false), sent = useRef(0), idxRef = useRef(0), lastOpen = useRef(0), tShown = useRef(0);
 
   useEffect(() => {
@@ -113,7 +117,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
       const withExtra = (h: string) => (/<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, (m) => m + extra) : extra + h);
       setDocBack(back ? withExtra(back) : null); if (!back) setPickBack(false);
       setDoc(withExtra(p)); setRev((x) => x + 1);
-    }, 350);
+    }, 180);
     return () => clearTimeout(id);
   }, [page, idx, texts, hex, elList, adds, captions, words, tall, fontCss, data?.accent, data?.photos, data?.matteUrl, canAlpha, seconds]);
   const srcDoc = useMemo(() => (doc && page ? withClock(doc, startAt, false, Math.max(1, page.b - page.a)) : null), [doc, startAt, page]);
@@ -130,6 +134,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
       if (e.source !== iframe.current?.contentWindow && e.source !== iframeBack.current?.contentWindow) return;
       const m = (e.data ?? {}) as { type?: string; sel?: string; text?: string; x?: number; y?: number };
       if (m.type === "ready") { ready.current = true; sendPick(); return; }
+      if (m.type === "cues" && Array.isArray((m as { list?: unknown }).list)) { const i = idxRef.current, list = ((m as { list: Cue[] }).list).filter((c) => typeof c?.sel === "string" && Number.isFinite(c.s)).slice(0, 80); setCues((p) => { const had = p[i] ?? []; const merged = [...had.filter((h) => !list.some((x) => x.sel === h.sel)), ...list]; return { ...p, [i]: merged }; }); return; }
       if (m.type === "picked" && typeof m.sel === "string") { setSelEl({ sel: m.sel, text: String(m.text ?? "") }); return; }
       if (m.type === "moved" && typeof m.sel === "string") { const k = m.sel, x = Math.round(Number(m.x) || 0), y = Math.round(Number(m.y) || 0), i = idxRef.current; setEls((p) => ({ ...p, [i]: { ...(p[i] ?? {}), [k]: { ...(p[i]?.[k] ?? { s: 1 }), x, y } } })); setDirty(true); }
     };
@@ -148,6 +153,11 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
         if (i !== idxRef.current || cur < sent.current - 0.08) { // another piece, or the customer went back: the page is opened again at that second
           if (Date.now() - lastOpen.current > 250) { lastOpen.current = Date.now(); ready.current = false; sent.current = cur; if (i !== idxRef.current) { idxRef.current = i; setIdx(i); setSelEl(null); } else { setStartAt(Math.max(0, cur - pages[i].a)); setRev((x) => x + 1); } }
         } else if (ready.current && cur > sent.current + 0.001) { both({ type: "to", t: cur - pages[i].a }); sent.current = cur; }
+        // live sound: his voice and the music follow the video; each effect sounds when the playhead passes it
+        const live = !!data?.voiceUrl;
+        for (const a of [voiceA.current, musicA.current]) if (a && live) { if (Math.abs(a.currentTime - cur) > 0.15) a.currentTime = cur; if (v.paused !== a.paused) { if (v.paused) a.pause(); else void a.play().catch(() => {}); } }
+        if (live && !v.paused && sfxRef.current) { const from = lastT.current; if (cur > from && cur - from < 0.5) for (const x of sfxRef.current) if (x.t > from && x.t <= cur) { const u = sfxUrl(x); if (u) { try { const au = new Audio(u); au.volume = Math.min(1, Math.max(0, x.v * gSfxRef.current * 2.2)); void au.play().catch(() => {}); } catch {} } } }
+        lastT.current = cur;
         const m = matteV.current; // the cut-out follows the customer's video
         if (m) { if (Math.abs(m.currentTime - cur) > 0.12) m.currentTime = cur; if (v.paused !== m.paused) { if (v.paused) m.pause(); else void m.play().catch(() => {}); } }
         if (Math.abs(cur - tShown.current) > 0.05) { tShown.current = cur; setT(cur); }
@@ -158,6 +168,9 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
     return () => cancelAnimationFrame(raf);
   }, [pages, seconds, chunkAt, both]);
 
+  const sfxRef = useRef<Sfx[] | null>(null), gSfxRef = useRef(1);
+  sfxRef.current = sfx; gSfxRef.current = gSfx;
+  useEffect(() => { if (musicA.current) musicA.current.volume = Math.min(1, 0.22 * gMusic); }, [gMusic, data]);
   const toggle = () => { const v = video.current; if (!v) return; if (v.paused) { setPick(false); void v.play(); } else v.pause(); };
   const seek = (sec: number) => { const v = video.current; if (v) v.currentTime = Math.max(0, Math.min(seconds - 0.05, sec)); };
   const setEl = (fn: (e: { s: number; x: number; y: number; hide?: boolean }) => { s: number; x: number; y: number; hide?: boolean } | null) => {
@@ -216,6 +229,58 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
     setLogoBusy(false);
   };
 
+  // ───── the professional timeline: every card, text, word and sound as its own block ─────
+  const tlRows: TlRow[] = useMemo(() => {
+    const rows: TlRow[] = [];
+    rows.push({ key: "pieces", name: `✨ ${L("المقاطع")}`, color: "#4C1D95", items: pages.map((p, i) => ({ id: String(i), s: p.a, e: p.b, label: `${L("مقطع")} ${i + 1}` })) });
+    const cards = Object.entries(cues).flatMap(([k, list]) => { const i = Number(k), p = pages[i]; if (!p) return []; return list.map((c) => ({ id: `${i}|${c.sel}`, s: Math.min(p.b, p.a + c.s), e: Math.min(p.b, p.a + Math.max(c.e, c.s + 0.3)), label: c.text || L("رسمة"), off: !!els[i]?.[c.sel]?.hide })); });
+    rows.push({ key: "cards", name: `🃏 ${L("البطاقات")}`, color: "#7c3aed", items: cards, hint: L("شغّل الفيديو لتظهر بطاقات كل مقطع هون") });
+    const added = Object.entries(adds).flatMap(([k, list]) => { const i = Number(k), p = pages[i]; if (!p) return []; return list.map((a, j) => ({ id: `${i}|${j}`, s: p.a + a.s, e: p.a + a.e, label: a.text, move: true, size: true })); });
+    rows.push({ key: "adds", name: `➕ ${L("نصوصك")}`, color: "#b45309", items: added, hint: L("من تبويب «أضف نص»") });
+    if (captions && (data?.words ?? []).length) rows.push({ key: "caps", name: `💬 ${L("الترجمة")}`, color: "#0f8b8d", items: (data?.words ?? []).map((w, i) => { const v = typeof wordEdits[i] === "string" ? wordEdits[i] : w.t; return { id: String(i), s: w.s, e: w.e ?? w.s + 0.3, label: v || w.t, off: !v.trim() }; }) });
+    if (data?.sound && sfx) rows.push({ key: "sfx", name: `🔊 ${L("الأصوات")}`, color: "#be123c", items: sfx.map((x, i) => ({ id: String(i), s: x.t, e: Math.min(seconds, x.t + 0.7), label: (x.f && names.get(x.f)) || x.f?.replace(/^.*\//, "").replace(/\.mp3$/, "") || x.k || "♪", move: true })), hint: L("من تبويب «الصوت» تضيف") });
+    if (data?.sound?.music) rows.push({ key: "music", name: `🎵 ${L("الموسيقى")}`, color: "#047857", items: [{ id: "m", s: 0, e: seconds, label: gMusic === 0 ? L("مطفية") : `${L("الموسيقى")} ${Math.round(gMusic * 100)}%` }] });
+    return rows;
+  }, [pages, cues, els, adds, captions, data, wordEdits, sfx, names, seconds, gMusic]);
+  const tlPick = (p: TlPick) => {
+    setPicked(p);
+    if (!p) return;
+    if (p.row === "cards") { const [k, sel] = [Number(p.id.split("|")[0]), p.id.slice(p.id.indexOf("|") + 1)]; const c = cues[k]?.find((x) => x.sel === sel); if (k === idx && c) setSelEl({ sel, text: c.text }); }
+    if (p.row === "caps") { setTab("caps"); }
+    if (p.row === "adds") { setTab("add"); }
+    if (p.row === "sfx") { setTab("sound"); }
+  };
+  const tlMove = (row: string, id: string, s0: number, e0: number) => {
+    if (row === "sfx") { const i = Number(id); setSfx((p) => (p ?? []).map((x, j) => (j === i ? { ...x, t: Math.round(s0 * 100) / 100 } : x))); setDirty(true); return; }
+    if (row === "adds") {
+      const [k, j] = id.split("|").map(Number), p = pages[k]; if (!p) return;
+      const len = p.b - p.a, s = Math.max(0, Math.min(len - 0.3, s0 - p.a)), e = Math.max(s + 0.3, Math.min(len, e0 - p.a));
+      setAdds((q) => ({ ...q, [k]: (q[k] ?? []).map((a, n) => (n === j ? { ...a, s: Math.round(s * 100) / 100, e: Math.round(e * 100) / 100 } : a)) })); setDirty(true);
+    }
+  };
+  const tlDelete = (row: string, id: string) => {
+    if (row === "cards") {
+      const k = Number(id.split("|")[0]), sel = id.slice(id.indexOf("|") + 1);
+      setEls((p) => { const cur = { ...(p[k] ?? {}) }, was = cur[sel]; if (was?.hide) { const { hide: _h, ...rest } = was; void _h; if (rest.s === 1 && !rest.x && !rest.y) delete cur[sel]; else cur[sel] = { ...rest, hide: false }; } else cur[sel] = { ...(was ?? { s: 1, x: 0, y: 0 }), hide: true }; return { ...p, [k]: cur }; });
+      setDirty(true); return;
+    }
+    if (row === "adds") { const [k, j] = id.split("|").map(Number); setAdds((q) => ({ ...q, [k]: (q[k] ?? []).filter((_, n) => n !== j) })); setPicked(null); setDirty(true); return; }
+    if (row === "caps") { const i = Number(id), w = data?.words?.[i]; if (!w) return; setWordEdits((p) => { const cur = typeof p[i] === "string" ? p[i] : w.t; const n = { ...p }; if (!cur.trim()) delete n[i]; else n[i] = ""; return n; }); setDirty(true); return; }
+    if (row === "sfx") { const i = Number(id); setSfx((p) => (p ?? []).filter((_, j) => j !== i)); setPicked(null); setDirty(true); }
+  };
+  // keyboard: Space plays, Delete removes the picked block, ← → step (Shift: one second)
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName; if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target as HTMLElement | null)?.isContentEditable) return;
+      if (e.key === " ") { e.preventDefault(); toggle(); }
+      else if ((e.key === "Delete" || e.key === "Backspace") && picked) { e.preventDefault(); tlDelete(picked.row, picked.id); }
+      else if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); const st = e.shiftKey ? 1 : 0.1; seek((video.current?.currentTime ?? 0) + (e.key === "ArrowLeft" ? st : -st)); } // RTL: left is later
+      else if (e.key === "Escape") setPicked(null);
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  });
+
   async function exportNow() {
     if (!data || busy) return;
     setBusy(true); setErr(""); video.current?.pause();
@@ -252,7 +317,9 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
       <div className="order-1 flex min-h-0 min-w-0 flex-col items-center gap-2.5 overflow-hidden [background:var(--st-stage)] p-3.5 lg:order-3 [&>*]:shrink-0">
         <div className="flex min-h-0 w-full items-center justify-center" style={{ flex: "1 1 0", containerType: "size" }}>
           <div ref={box} dir="ltr" className="relative shrink-0 overflow-hidden rounded-3xl border-2 border-[#C9A45C] bg-black shadow-[0_18px_45px_rgba(0,0,0,.65)]" style={{ width: `min(${tall ? 330 : 520}px, 100cqw, calc(100cqh * ${w / h}))`, aspectRatio: `${w} / ${h}` }}>
-            <video ref={video} src={data.srcUrl} playsInline preload="auto" className="absolute inset-0 h-full w-full object-cover" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
+            {data.voiceUrl && <audio ref={voiceA} src={data.voiceUrl} preload="auto" />}
+            {data.voiceUrl && data.musicUrl && <audio ref={musicA} src={data.musicUrl} preload="auto" />}
+            <video ref={video} src={data.srcUrl} muted={!!data.voiceUrl} playsInline preload="auto" className="absolute inset-0 h-full w-full object-cover" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
             {srcBack && <iframe key={`b${rev}`} ref={iframeBack} title={L("عناصر الخلف")} sandbox="allow-scripts" srcDoc={srcBack} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0", background: "transparent", pointerEvents: pick && pickBack ? "auto" : "none" }} />}
             {srcBack && data.matteUrl && <video ref={matteV} src={data.matteUrl} muted playsInline preload="auto" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />}
             {srcDoc && <iframe key={`r${rev}`} ref={iframe} title={L("معاينة مباشرة")} sandbox="allow-scripts" srcDoc={srcDoc} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0", background: "transparent", pointerEvents: pick && !(srcBack && pickBack) ? "auto" : "none" }} />}
@@ -404,9 +471,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
         {pages.length > 1 && <div className="mt-1 flex flex-col gap-1.5 border-t border-[var(--st-line)] pt-3"><span className="text-[12px] font-bold text-[var(--st-muted)]">{L("المقاطع")}</span><div className="flex flex-wrap gap-1.5">{pages.map((p, i) => <button key={i} type="button" onClick={() => seek(p.a + 0.05)} className={`rounded-lg border px-2.5 py-1 text-[12px] ${i === idx ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] font-semibold text-[var(--st-gold)]" : "border-[var(--st-line)] text-[var(--st-muted)]"}`}>{L("مقطع")} {i + 1} · <span dir="ltr">{mmss(p.a)}</span></button>)}</div></div>}
       </aside>
     </div>
-    <div className="shrink-0"><FxTimeline total={seconds} t={t} playing={playing} onToggle={toggle} onSeek={seek} pages={pages} idx={idx} words={data.words ?? []} hasMusic={!!data.sound?.music} hasSfx={!!data.sound?.sfx} hasMatte={!!data.matteUrl}
-      edits={Object.fromEntries(Object.entries(els).map(([k, m]) => [Number(k), Object.keys(m).length]))}
-      onWord={(i) => { setTab("caps"); setPick(false); seek(Math.max(0, (data.words?.[i]?.s ?? 0) - 0.1)); }} /></div>
+    <div className="shrink-0"><FxTimeline total={seconds} t={t} playing={playing} onToggle={toggle} onSeek={seek} rows={tlRows} picked={picked} onPick={tlPick} onMove={tlMove} onDelete={tlDelete} onPlayItem={(_, id) => { const x = sfx?.[Number(id)]; if (x) play1(sfxUrl(x)); }} /></div>
     </div></EditorFrame>
   );
 }
