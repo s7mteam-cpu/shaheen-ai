@@ -84,6 +84,10 @@ export async function POST(req: Request) {
     const o = (x ?? {}) as Record<string, unknown>, path = String(o.path ?? "");
     return /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(mp4|mov|webm)$/i.test(path) && path.startsWith(`${user.id}/`) && !path.includes("..") ? [{ path, note: clean(String(o.note ?? "").replace(/[<>`]/g, ""), 80) }] : [];
   });
+  // «فيديو مرجعي»: a video he likes the editing of, inside his own folder (only its style is read)
+  const rv = String(b.refVideo ?? "");
+  const refVideo = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(mp4|mov|webm)$/i.test(rv) && rv.startsWith(`${user.id}/`) && !rv.includes("..") ? rv : "";
+  const hold = [2, 3, 5].includes(Number(b.hold)) ? Number(b.hold) : 0; // «ثبّت آخر لقطة»
   // «موسيقتك»: the customer's own sound file, inside his own folder (the worker checks again and re-encodes it)
   const mf = String(b.musicFile ?? "");
   const musicFile = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(mp3|m4a|wav|ogg|aac|flac|opus)$/i.test(mf) && mf.startsWith(`${user.id}/`) && !mf.includes("..") ? mf : "";
@@ -109,7 +113,7 @@ export async function POST(req: Request) {
   const clipN = clips ? Math.max(1, Math.min(picCount, Number.isInteger(b.clipN) ? Number(b.clipN) : picCount)) : 0; // how many of the pictures move
   const clipsCost = clipN * xp.fx_clip_cost; // its own price in «أسعار إضافية»
   const cost = Math.ceil((bsecs * tool.credit_cost) / 30) + Math.ceil((bsecs * ((behind || bgImg ? eng.fxBehindCost : 0) + (music ? eng.fxMusicCost : 0))) / 60) + picsCost + clipsCost;
-  const input = { kind: "fx", mode: "new", video, seconds: bsecs, ...(limit ? { limit } : {}), notes, fx, styles, depth, ...(styleDesc ? { styleDesc } : {}), captions: b.captions !== false, model: eng.model, ...(eng.fxDesigner === "claude" ? { designer: "claude" } : {}), maxSeconds, ...(eng.fxReview ? { review: true } : {}), ...(behind ? { behind: true, behindUnit: eng.fxBehindCost } : {}), ...(img ? { img, pics: picCount, picUnit: xp.ai_image_cost, ...(clips ? { clipUnit: xp.fx_clip_cost, clipN } : {}) } : {}), ...(clips ? { clips: true } : {}), ...(music ? { music: true } : {}), ...(bgImg ? { bg: bgText, bgImg } : {}), ...(musicFile ? { musicFile } : {}), ...(b.tight === true ? { tight: true } : {}), ...(b.sfx === false ? { sfx: false } : {}), ...(b.moves === false ? { moves: false } : {}), ...(photos.length ? { photos } : {}), ...(myClips.length ? { myClips } : {}), ...(colors.length ? { colors } : {}) };
+  const input = { kind: "fx", mode: "new", video, seconds: bsecs, ...(limit ? { limit } : {}), notes, fx, styles, depth, ...(styleDesc ? { styleDesc } : {}), captions: b.captions !== false, model: eng.model, ...(eng.fxDesigner === "claude" ? { designer: "claude" } : {}), maxSeconds, ...(eng.fxReview ? { review: true } : {}), ...(behind ? { behind: true, behindUnit: eng.fxBehindCost } : {}), ...(img ? { img, pics: picCount, picUnit: xp.ai_image_cost, ...(clips ? { clipUnit: xp.fx_clip_cost, clipN } : {}) } : {}), ...(clips ? { clips: true } : {}), ...(music ? { music: true } : {}), ...(bgImg ? { bg: bgText, bgImg } : {}), ...(musicFile ? { musicFile } : {}), ...(b.tight === true ? { tight: true } : {}), ...(b.sfx === false ? { sfx: false } : {}), ...(b.moves === false ? { moves: false } : {}), ...(photos.length ? { photos } : {}), ...(myClips.length ? { myClips } : {}), ...(refVideo ? { refVideo } : {}), ...(hold ? { hold } : {}), ...(b.cleanVoice === true ? { cleanVoice: true } : {}), ...(colors.length ? { colors } : {}) };
   Object.assign(input, { team_brief: await teamBriefFor("free-montage", user.id, notes) }); // «فريق التوجيه»
   const { data: job, error } = await admin.from("jobs").insert({ user_id: user.id, tool_id: TOOL, title: (notes || "مونتاج مبتكر").slice(0, 60), status: "queued", progress: 0, input }).select("id").single();
   if (error || !job) return NextResponse.json({ error: "تعذّر بدء المونتاج." }, { status: 500 });
@@ -220,7 +224,7 @@ export async function PUT(req: Request) {
   const askText = askRaw ? clean(askRaw.text, 600) : "";
   const askChunk = askRaw ? Number(askRaw.chunk) : -1;
   const ask = askText.length >= 4 && Number.isInteger(askChunk) && askChunk >= 0 && askChunk < n ? { chunk: askChunk, text: askText } : null;
-  const blocked = await guardContent(user.id, `${askText} ${Object.values(chunks).flatMap((c) => [...Object.values(c.texts), ...c.adds.map((x) => x.text)]).join(" ")} ${Object.values(words).join(" ")}`.slice(0, 6000), TOOL);
+  const blocked = await guardContent(user.id, `${askText} ${Object.values(chunks).flatMap((c) => [...Object.values(c.texts), ...c.adds.map((x) => `${x.text} ${x.sub ?? ""}`)]).join(" ")} ${Object.values(words).join(" ")}`.slice(0, 6000), TOOL);
   if (blocked) return blocked;
   const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
   const { count: today } = await admin.from("jobs").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("tool_id", TOOL).not("input->>fromJob", "is", null).gte("created_at", since);
@@ -232,7 +236,7 @@ export async function PUT(req: Request) {
   const srcSecs = Number((src.input as { cseconds?: unknown } | null)?.cseconds) || 1800;
   const sfxEdit = Array.isArray(e.sfxList) ? (e.sfxList as unknown[]).slice(0, 60).flatMap((x) => { const o = (x ?? {}) as Record<string, unknown>; const t = Number(o.t); const f = typeof o.f === "string" && SFX_FILE.test(o.f) ? o.f : ""; const k = typeof o.k === "string" && /^(whoosh|pop|ding)$/.test(o.k) ? o.k : ""; const v = Number(o.v); return Number.isFinite(t) && t >= 0 && t <= srcSecs && (f || k) ? [{ t: Math.round(t * 100) / 100, ...(f ? { f } : { k }), v: Number.isFinite(v) ? Math.min(1, Math.max(0.05, v)) : 0.3 }] : []; }) : null;
   const vol = (v: unknown) => { const x = Number(v); return Number.isFinite(x) ? Math.min(2, Math.max(0, Math.round(x * 100) / 100)) : 1; };
-  const input = { kind: "fx", mode: "export", fromJob: from, edit: { chunks, words, ...(mineOff.length ? { mineOff } : {}), ...(Object.keys(mineAt).length ? { mineAt } : {}), ...(logo !== undefined ? { logo } : {}), captions: e.captions !== false, ...(CAP_SKINS.includes(String(e.capSkin)) ? { capSkin: String(e.capSkin) } : {}), ...(LIB_FONT_IDS.includes(String(e.capFont)) ? { capFont: String(e.capFont) } : {}), ...(sRaw ? { sound: { sfx: vol(sRaw.sfx), music: vol(sRaw.music) } } : {}), ...(sfxEdit ? { sfx: sfxEdit } : {}) }, ...(ask ? { ask } : {}) };
+  const input = { kind: "fx", mode: "export", fromJob: from, edit: { chunks, words, ...([0, 2, 3, 5].includes(Number(e.hold)) && e.hold !== undefined ? { hold: Number(e.hold) } : {}), ...(mineOff.length ? { mineOff } : {}), ...(Object.keys(mineAt).length ? { mineAt } : {}), ...(logo !== undefined ? { logo } : {}), captions: e.captions !== false, ...(CAP_SKINS.includes(String(e.capSkin)) ? { capSkin: String(e.capSkin) } : {}), ...(LIB_FONT_IDS.includes(String(e.capFont)) ? { capFont: String(e.capFont) } : {}), ...(sRaw ? { sound: { sfx: vol(sRaw.sfx), music: vol(sRaw.music) } } : {}), ...(sfxEdit ? { sfx: sfxEdit } : {}) }, ...(ask ? { ask } : {}) };
   const { data: job, error } = await admin.from("jobs").insert({ user_id: user.id, tool_id: TOOL, title: String(src.title ?? "مونتاج مبتكر").slice(0, 60), status: "queued", progress: 0, input }).select("id").single();
   if (error || !job) return NextResponse.json({ error: "تعذّر بدء التصدير." }, { status: 500 });
   if (ask) {

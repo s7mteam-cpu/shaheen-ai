@@ -35,6 +35,7 @@ type SavedMix = { voiceVol?: number; musicVol?: number; trim?: Trim; own?: (Musi
 export type GemData = {
   status: "gemini"; title: string; aspect: string; seconds: number; videoUrl: string; downloadUrl: string; htmlUrl: string; shotUrls?: Record<string, string>; voiceUrl: string; musicUrl: string;
   hasVoice: boolean; scenes: string[] | null; dialect: string; musicOff: boolean; editCost: number; mix: SavedMix | null; logo: { path: string; url: string; box: LogoBox } | null;
+  sfxList?: { t: number; rel: string; vol: number }[]; mine?: { id: string; s: number; e: number; note: string }[];
 };
 const SIZES: Record<string, [number, number]> = { "9:16": [1080, 1920], "16:9": [1920, 1080], "1:1": [1080, 1080], "4:5": [1080, 1350] };
 /** the preview frame is sealed (no origin), so it cannot use the page's fonts: copy the chosen family's @font-face rules into it with the files inlined */
@@ -108,7 +109,14 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
   // click-to-edit: pick an element in the video, then drag / resize / hide it
   const [pick, setPick] = useState(false);
   const [els, setEls] = useState<Record<string, { hide?: boolean; s: number; x: number; y: number }>>({});
-  const [selEl, setSelEl] = useState<{ sel: string; text: string } | null>(null);
+  const [selEl, setSelEl] = useState<{ sel: string; text: string; keys?: string[] } | null>(null);
+  // «أصوات الموشن» (each kept sound: remove, move, add from the library; heard live while the preview plays), «مقاطعك» (remove), «المشاهد» (as the page reports them)
+  const [sfxL, setSfxL] = useState(data.sfxList ?? []);
+  const [mineOff, setMineOff] = useState<string[]>([]);
+  const [scenes, setScenes] = useState<{ sel: string; s: number; e: number; text: string; texts?: string[] }[]>([]);
+  const [cat, setCat] = useState<{ kit: { f: string; n: string; c: string }[] } | null>(null), [q, setQ] = useState("");
+  const lastT = useRef(0), sfxRef = useRef(sfxL); sfxRef.current = sfxL;
+  const fire = (from: number, to: number) => { if (to <= from || to - from > 0.6) return; for (const x of sfxRef.current) if (x.t > from && x.t <= to) { try { const a = new Audio(`/sfx/${x.rel}`); a.volume = Math.min(1, x.vol * 2.2); void a.play().catch(() => {}); } catch {} } };
   const elList = useMemo(() => Object.entries(els).filter(([, e]) => e.hide || e.s !== 1 || e.x !== 0 || e.y !== 0).map(([sel, e]) => ({ sel, ...e })), [els]);
   const pickRef = useRef({ pick, els, sel: selEl?.sel ?? "" }); pickRef.current = { pick, els, sel: selEl?.sel ?? "" };
   const sendPick = useCallback(() => { const p = pickRef.current; iframe.current?.contentWindow?.postMessage({ type: "pick", on: p.pick, sel: p.sel, bases: Object.fromEntries(Object.entries(p.els).map(([k, e]) => [k, { x: e.x, y: e.y }])) }, "*"); }, []);
@@ -157,6 +165,11 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
     return () => { dead = true; };
   }, []);
   const fields = useMemo(() => (raw ? extractTexts(raw) : []), [raw]);
+  // the text fields inside an element or a scene, matched by what it shows now (his edits included); fixed when chosen, so they stay while he types
+  const keysRef = useRef<(shown: string[]) => string[]>(() => []);
+  keysRef.current = (shown) => { const norm = (x: string) => x.replace(/\s+/g, " ").trim(); const set = new Set(shown.map(norm)); return fields.filter((f) => set.has(norm(vals[f.key] ?? f.value))).map((f) => f.key); };
+  const keysOf = (shown: string[]) => keysRef.current(shown);
+  const [sceneKeys, setSceneKeys] = useState<{ i: number; keys: string[] } | null>(null);
   const colors = useMemo(() => (raw ? extractColors(raw) : []), [raw]);
   const baseFont = useMemo(() => (raw ? currentFont(raw) : "Cairo"), [raw]);
   useEffect(() => { if (raw) { setVals(Object.fromEntries(fields.map((f) => [f.key, f.value]))); setHex(Object.fromEntries(colors.map((c) => [c, c]))); setFont(baseFont); } }, [raw]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -204,11 +217,12 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
   useEffect(() => {
     const on = (e: MessageEvent) => {
       if (e.source !== iframe.current?.contentWindow) return;
-      const m = (e.data ?? {}) as { type?: string; t?: number; playing?: boolean; sel?: string; text?: string; x?: number; y?: number };
+      const m = (e.data ?? {}) as { type?: string; t?: number; playing?: boolean; sel?: string; text?: string; texts?: unknown; list?: unknown; x?: number; y?: number };
+      if (m.type === "cues" && Array.isArray(m.list)) { setScenes((m.list as { sel: string; s: number; e: number; text: string; texts?: string[] }[]).filter((c) => typeof c?.sel === "string" && Number.isFinite(c.s)).sort((a, b) => a.s - b.s).slice(0, 40)); return; }
       if (m.type === "ready") { sendPick(); return; }
-      if (m.type === "picked" && typeof m.sel === "string") { setSelEl({ sel: m.sel, text: String(m.text ?? "") }); return; }
+      if (m.type === "picked" && typeof m.sel === "string") { setSelEl({ sel: m.sel, text: String(m.text ?? ""), keys: keysOf(Array.isArray(m.texts) ? m.texts.map(String) : []) }); return; }
       if (m.type === "moved" && typeof m.sel === "string") { const k = m.sel, x = Math.round(Number(m.x) || 0), y = Math.round(Number(m.y) || 0); setEls((p) => ({ ...p, [k]: { ...(p[k] ?? { s: 1 }), x, y } })); return; }
-      if (typeof m.t === "number") setT(m.t);
+      if (typeof m.t === "number") { if (m.type === "gt" && playingRef.current) fire(lastT.current, m.t); lastT.current = m.t; setT(m.t); }
       if (m.type === "state") { setPlaying(!!m.playing); sync(m.t ?? 0, !!m.playing); }
       else if (m.type === "gt" && playingRef.current) sync(m.t ?? 0, true);
       else if (m.type === "end") { setPlaying(false); sync(m.t ?? 0, false); }
@@ -226,8 +240,9 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
   const savedKey = JSON.stringify({ voiceVol: saved.voiceVol ?? 1, musicVol: saved.musicVol ?? 0.14, trim: saved.trim ?? { start: 0, end: seconds }, own: ownPlain(saved.own) });
   const mixChanged = JSON.stringify(curMix) !== savedKey;
   const textsChanged = fields.some((f) => (vals[f.key] ?? f.value) !== f.value);
+  const sfxChanged = JSON.stringify(sfxL) !== JSON.stringify(data.sfxList ?? []);
   const regen = vOpen && !!data.scenes;
-  const changed = textsChanged || colors.some((c) => (hex[c] ?? c) !== c) || font !== baseFont || (logo?.path ?? "") !== (data.logo?.path ?? "") || JSON.stringify(logo?.box ?? null) !== JSON.stringify(data.logo?.box ?? null) || musicOff !== data.musicOff || instruction.trim().length > 2 || regen || mixChanged || elList.length > 0;
+  const changed = textsChanged || colors.some((c) => (hex[c] ?? c) !== c) || font !== baseFont || (logo?.path ?? "") !== (data.logo?.path ?? "") || JSON.stringify(logo?.box ?? null) !== JSON.stringify(data.logo?.box ?? null) || musicOff !== data.musicOff || instruction.trim().length > 2 || regen || mixChanged || elList.length > 0 || sfxChanged || mineOff.length > 0;
   const changedLogo = (logo?.path ?? "") !== (data.logo?.path ?? "") || JSON.stringify(logo?.box ?? null) !== JSON.stringify(data.logo?.box ?? null);
   const cost = data.editCost * (1 + (instruction.trim().length > 2 ? 1 : 0) + (regen ? 1 : 0));
 
@@ -241,7 +256,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
     try {
       const texts = Object.fromEntries(fields.filter((f) => (vals[f.key] ?? f.value) !== f.value).map((f) => [f.key, vals[f.key]]));
       const hx = Object.fromEntries(colors.filter((c) => (hex[c] ?? c) !== c).map((c) => [c, hex[c]]));
-      const r = await fetch("/api/free-motion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "gemedit", fromJob: jobId, texts, hex: hx, els: elList, font, logo: logo ? { path: logo.path, box: logo.box } : null, musicOff, mix: curMix, instruction: instruction.trim(), ...(regen ? { voiceEdit: { mode: "regen", sentences: lines, dialect: dialect || undefined, vtype, voice: voiceId || undefined, rewrite, translateTo: lang || undefined } } : {}) }) });
+      const r = await fetch("/api/free-motion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "gemedit", fromJob: jobId, ...(sfxChanged ? { sfxList: sfxL } : {}), ...(mineOff.length ? { mineOff } : {}), texts, hex: hx, els: elList, font, logo: logo ? { path: logo.path, box: logo.box } : null, musicOff, mix: curMix, instruction: instruction.trim(), ...(regen ? { voiceEdit: { mode: "regen", sentences: lines, dialect: dialect || undefined, vtype, voice: voiceId || undefined, rewrite, translateTo: lang || undefined } } : {}) }) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error ?? L("صار خطأ، حاول مرة ثانية."));
       onSent(d.jobId);
@@ -326,6 +341,28 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
 
           </G>
           <G on={rail === "audio"}>
+          <Card more open title={`${L("المؤثرات الصوتية")} (${sfxL.length})`} icon="🔊">
+            <p className="text-[12px] text-subtle">{L("كل صوت لحاله: اسمعه ▶، امسحه 🗑، أو انقل الفيديو للحظة اللي بدك وأضف صوت من المكتبة. تسمعهم مباشرة وأنت تشغّل المعاينة.")}</p>
+            <div className="flex max-h-[220px] flex-col gap-1 overflow-y-auto">
+              {sfxL.map((x, i) => ({ x, i })).sort((a, b) => a.x.t - b.x.t).map(({ x, i }) => <div key={`${i}-${x.t}`} className="flex items-center gap-2 rounded-lg border border-line bg-white px-2 py-1 text-[12px] text-[#111]">
+                <button type="button" onClick={() => seek(Math.max(0, x.t - 0.4))} className="font-mono" dir="ltr">{x.t.toFixed(1)}s</button>
+                <span className="min-w-0 flex-1 truncate" dir="ltr">{x.rel.replace(/^.*\//, "").replace(/\.mp3$/, "")}</span>
+                <button type="button" title={L("أبكر")} onClick={() => setSfxL((p) => p.map((y, j) => (j === i ? { ...y, t: Math.max(0, +(y.t - 0.2).toFixed(2)) } : y)))} className="px-1">⏪</button>
+                <button type="button" title={L("أتأخر")} onClick={() => setSfxL((p) => p.map((y, j) => (j === i ? { ...y, t: Math.min(seconds - 0.4, +(y.t + 0.2).toFixed(2)) } : y)))} className="px-1">⏩</button>
+                <button type="button" onClick={() => { try { void new Audio(`/sfx/${x.rel}`).play(); } catch {} }} className="px-1">▶</button>
+                <button type="button" onClick={() => setSfxL((p) => p.filter((_, j) => j !== i))} className="px-1 text-red-700">🗑</button>
+              </div>)}
+              {!sfxL.length && <p className="text-[12px] text-subtle">{L("ما في مؤثرات محفوظة. أضف من المكتبة.")}</p>}
+            </div>
+            {!cat ? <button type="button" className="btn btn-outline mt-1 self-start px-3 py-1.5 text-[13px]" onClick={() => fetch("/sfx/catalog.json").then((r) => r.json()).then((j) => setCat(j)).catch(() => {})}>➕ {L("أضف صوت عند")} {t.toFixed(1)}s</button> : <div className="mt-1 flex flex-col gap-1.5">
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("ابحث بالإنجليزي: whoosh، pop، click، impact…")} className="rounded-lg border border-line px-2 py-1 text-[13px] text-[#111]" dir="ltr" />
+              <div className="flex max-h-[180px] flex-col gap-1 overflow-y-auto">{cat.kit.filter((x) => !q.trim() || `${x.n} ${x.c} ${x.f}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 80).map((x) => <div key={x.f} className="flex items-center gap-2 rounded border border-line bg-white px-2 py-1 text-[12px] text-[#111]" dir="ltr"><span className="min-w-0 flex-1 truncate">{x.n}</span><button type="button" onClick={() => { try { void new Audio(`/sfx/${x.f}`).play(); } catch {} }} className="px-1">▶</button><button type="button" onClick={() => setSfxL((p) => [...p, { t: Math.round(t * 100) / 100, rel: x.f, vol: 0.3 }].slice(0, 60))} className="rounded bg-navy-800 px-2 text-white">+ {t.toFixed(1)}s</button></div>)}</div>
+            </div>}
+          </Card>
+          {(data.mine ?? []).length > 0 && <Card more open title={L("مقاطعك")} icon="🎞️">
+            {(data.mine ?? []).map((m) => <div key={m.id} className="flex items-center gap-2 text-[13px]"><button type="button" onClick={() => seek(m.s)} className="font-mono" dir="ltr">{m.s.toFixed(1)}–{m.e.toFixed(1)}s</button><span className={`min-w-0 flex-1 truncate ${mineOff.includes(m.id) ? "line-through opacity-50" : ""}`}>{m.note || L("مقطعك")}</span><button type="button" onClick={() => setMineOff((p) => (p.includes(m.id) ? p.filter((x) => x !== m.id) : [...p, m.id]))} className="text-[12px] font-semibold text-red-700">{mineOff.includes(m.id) ? L("↩️ رجّعه") : L("🗑 شيله")}</button></div>)}
+            <p className="text-[11px] text-subtle">{L("التغيير يطلع بالتصدير.")}</p>
+          </Card>}
           <Card more open title={L("الصوت وإضافة صوت من جوالك")} icon="🎚️">
             {data.hasVoice && (
               <label className="flex flex-col gap-1 text-[13px]"><span className="flex justify-between font-semibold text-subtle"><span>{L("🎙️ علو التعليق الصوتي")}</span><span dir="ltr">{Math.round(voiceVol * 100)}%</span></span>
@@ -391,6 +428,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
                 {!selEl ? <p className="text-[12px] leading-6 text-[var(--st-muted)]">{L("اضغط على أي نص أو شكل داخل الفيديو لتحديده، واسحبه بالماوس أو الإصبع لتغيير مكانه.")}</p> : (
                   <>
                     <p className="truncate text-[12px] text-[var(--st-text)]">{L("العنصر المحدد")}: <b>{selEl.text || L("شكل بدون نص")}</b> · {Math.round((els[selEl.sel] ?? { s: 1, x: 0, y: 0 }).s * 100)}%</p>
+                    {(selEl.keys ?? []).length > 0 && <div className="flex flex-col gap-1.5"><span className="text-[12px] font-bold text-[var(--st-muted)]">✏️ {L("النص المكتوب")}</span>{fields.filter((f) => selEl.keys!.includes(f.key)).map((f) => <input key={f.key} dir="auto" className="field !py-1.5 text-[14px]" value={vals[f.key] ?? f.value} maxLength={300} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} />)}</div>}
                     <div className="flex flex-wrap gap-2">
                       <button type="button" className="chip" onClick={() => editEl((e) => ({ ...e, s: Math.min(3, +(e.s + 0.1).toFixed(2)) }))}>{L("➕ كبّر")}</button>
                       <button type="button" className="chip" onClick={() => editEl((e) => ({ ...e, s: Math.max(0.3, +(e.s - 0.1).toFixed(2)) }))}>{L("➖ صغّر")}</button>
@@ -413,6 +451,10 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
         </aside>
       </div>
       <div className="flex shrink-0 flex-col gap-2">
+        {scenes.length > 0 && <div dir="rtl" className="flex flex-col gap-1.5 px-2">
+          <div className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:thin]">{scenes.map((c, i) => <button key={c.sel} type="button" onClick={() => { seek(c.s + 0.05); setSceneKeys({ i, keys: keysOf(c.texts ?? []) }); }} className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${t >= c.s && t < c.e ? "border-[var(--st-gold)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-[var(--st-line)] text-[var(--st-muted)]"}`} title={c.text}>🎬 {L("مشهد")} {i + 1} · {c.s.toFixed(0)}s</button>)}</div>
+          {sceneKeys && sceneKeys.keys.length > 0 && <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[var(--st-line)] p-2"><span className="text-[11px] font-bold text-[var(--st-muted)]">✏️ {L("نصوص مشهد")} {sceneKeys.i + 1}:</span>{fields.filter((f) => sceneKeys.keys.includes(f.key)).map((f) => <input key={f.key} dir="auto" className="field !w-auto min-w-[140px] flex-1 !py-1 text-[13px]" value={vals[f.key] ?? f.value} maxLength={300} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} />)}<button type="button" onClick={() => setSceneKeys(null)} className="px-1 text-[12px]">✕</button></div>}
+        </div>}
         <FreeTimeline compact total={seconds} playhead={t} trim={trim} onTrim={setTrim} disabled={busy}
           voice={data.hasVoice ? { at: 0, dur: seconds } : null} music={!musicOff && !!data.musicUrl}
           own={own ? { at: own.at ?? 0, len: Math.max(0.5, Math.min((own.end ?? own.dur ?? seconds) - (own.start ?? 0), seconds - (own.at ?? 0))), name: own.name } : null}

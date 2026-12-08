@@ -123,27 +123,55 @@ export function injectShots(html: string, shots: Record<string, string | undefin
   });
 }
 
-/** «بطاقة جديدة من الاستوديو»: the customer's own text cards on a piece (times from the piece's start). Same code as worker/htmlkit.mjs applyAdds. */
-export type AddCard = { text: string; s: number; e: number; x: number; y: number; size: "s" | "m" | "l"; bg: string; fg: string };
+/** «بطاقة جديدة من الاستوديو»: the customer's own cards on a piece, at his chosen seconds (times from the piece's start). Plain text only (escaped).
+ * On a montage made with the fixed design library (its page has <style id="fxkit">) the card IS a library part (same look, colours and motion as the
+ * rest of the video): word card, accent card, dark card, bare title, big number, tag, name strip, quote, closing card, animated icon. Older pages get our simple card.
+ * Same code as worker/htmlkit.mjs applyAdds. */
+export const ADD_KINDS = ["card", "accent", "dark", "title", "num", "tag", "lower", "quote", "cta", "icon"] as const;
+export type AddKind = (typeof ADD_KINDS)[number];
+export type AddCard = { text: string; sub?: string; kind?: AddKind; icon?: string; s: number; e: number; x: number; y: number; size: "s" | "m" | "l"; bg: string; fg: string };
 export function cleanAdds(list: unknown, len = 600): AddCard[] {
   const n = (v: unknown, d: number, lo: number, hi: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
   const hex = (v: unknown, d: string) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v) : d);
   return (Array.isArray(list) ? list : []).slice(0, 12).flatMap((raw) => {
     const o = (raw ?? {}) as Record<string, unknown>;
-    const text = String(o.text ?? "").replace(/[<>]/g, "").trim().slice(0, 120);
-    if (!text) return [];
+    const kind = (ADD_KINDS as readonly string[]).includes(String(o.kind)) ? (String(o.kind) as AddKind) : undefined;
+    const text = String(o.text ?? "").replace(/[<>]/g, "").trim().slice(0, 120), sub = String(o.sub ?? "").replace(/[<>]/g, "").trim().slice(0, 120);
+    const icon = /^[A-Za-z0-9]{2,30}$/.test(String(o.icon ?? "")) ? String(o.icon) : "";
+    if (!text && !(kind === "icon" && icon)) return [];
     const s = n(o.s, 0, 0, len), e = n(o.e, s + 2.5, s + 0.5, len);
     const size = o.size === "s" || o.size === "l" ? o.size : "m";
-    return [{ text, s: +s.toFixed(2), e: +e.toFixed(2), x: Math.round(n(o.x, 50, 5, 95)), y: Math.round(n(o.y, 20, 5, 90)), size, bg: hex(o.bg, "#ffffff"), fg: hex(o.fg, "#111111") }];
+    return [{ text, ...(sub ? { sub } : {}), ...(kind ? { kind } : {}), ...(icon ? { icon } : {}), s: +s.toFixed(2), e: +e.toFixed(2), x: Math.round(n(o.x, 50, 5, 95)), y: Math.round(n(o.y, 20, 5, 90)), size, bg: hex(o.bg, "#ffffff"), fg: hex(o.fg, "#111111") }];
   });
 }
 export function applyAdds(html: string, list: unknown, len = 600) {
   const adds = cleanAdds(list, len);
   if (!adds.length) return html;
   const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
-  const fs = { s: "4.6vw", m: "6.5vw", l: "9.5vw" };
-  const css = `<style data-shaheen="adds">.fx-added{position:absolute;transform:translate(-50%,-50%);max-width:86vw;width:fit-content;text-wrap:balance;text-align:center;font-family:'Cairo',sans-serif;font-weight:800;line-height:1.25;padding:.3em .65em;border-radius:.45em;box-shadow:0 .25em .8em rgba(0,0,0,.25);opacity:0;z-index:50;pointer-events:none}@keyframes fxAddIn{from{opacity:0;translate:0 .6em;scale:.92}to{opacity:1;translate:0 0;scale:1}}@keyframes fxAddOut{from{opacity:1}to{opacity:0}}</style>`;
-  const divs = adds.map((a, i) => `<div class="fx-added-cue" data-start="${a.s}" data-end="${a.e}"><div class="fx-added" style="left:${a.x}%;top:${a.y}%;font-size:${fs[a.size]};background:${a.bg};color:${a.fg};animation:fxAddIn .4s cubic-bezier(.2,.9,.3,1.2) ${a.s}s forwards,fxAddOut .3s ease-in ${Math.max(a.s + 0.4, a.e - 0.3)}s forwards">${keepLinks(esc(a.text))}</div></div>`).join("");
+  const lib = /\/\*fxlib1\*\//.test(html); // only the fixed library has the ready motions (an older generated kit does not)
+  const fs = { s: "4.6vw", m: "6.5vw", l: "9.5vw" }, step = { s: "fx-small", m: "fx-mid", l: "fx-big" };
+  const css = `<style data-shaheen="adds">.fx-added-cue{position:absolute;transform:translate(-50%,-50%);z-index:50;pointer-events:none;width:max-content;max-width:90vw;display:flex;justify-content:center}.fx-added{width:fit-content;max-width:86vw;text-wrap:balance;text-align:center;font-family:'Cairo',sans-serif;font-weight:800;line-height:1.25;padding:.3em .65em;border-radius:.45em;box-shadow:0 .25em .8em rgba(0,0,0,.25);opacity:0}@keyframes fxAddIn{from{opacity:0;translate:0 .6em;scale:.92}to{opacity:1;translate:0 0;scale:1}}@keyframes fxAddOut{from{opacity:1}to{opacity:0}}</style>`;
+  const part = (a: AddCard) => {
+    const t = keepLinks(esc(a.text)), sub = a.sub ? `<span class="fx-sub">${keepLinks(esc(a.sub))}</span>` : "", sz = step[a.size];
+    const ic = a.icon ? `<span class="fx-lottie" data-lottie="${a.icon}"></span>` : "";
+    switch (a.kind) {
+      case "accent": return `<div class="fx-card fx-accent ${sz} fx-auto">${ic}${t}${sub}</div>`;
+      case "dark": return `<div class="fx-card fx-dark ${sz} fx-auto">${ic}${t}${sub}</div>`;
+      case "title": return `<div class="fx-title ${a.size === "l" ? "fx-hero" : "fx-big"} fx-auto-up">${t}</div>`;
+      case "num": return `<div class="fx-num fx-auto-pop">${t}${sub}</div>`;
+      case "tag": return `<div class="fx-tag fx-auto">${ic}${t}</div>`;
+      case "lower": return `<div class="fx-lower fx-auto-side">${t}${sub}</div>`;
+      case "quote": return `<div class="fx-quote fx-auto-side">${t}</div>`;
+      case "cta": return `<div class="fx-cta fx-auto-up">${a.sub ? `<span class="fx-tag">${keepLinks(esc(a.sub))}</span>` : ""}<span>${t}</span></div>`;
+      case "icon": return `<div style="display:flex;flex-direction:column;align-items:center;gap:1vw"><div class="fx-lottie ${a.size === "l" ? "fx-big" : a.size === "s" ? "fx-small" : "fx-mid"} fx-auto-pop" data-lottie="${a.icon || "check"}"></div>${a.text ? `<div class="fx-tag fx-auto">${t}</div>` : ""}</div>`;
+      default: return `<div class="fx-card ${sz} fx-auto">${ic}${t}${sub}</div>`;
+    }
+  };
+  const divs = adds.map((a) => {
+    const pos = `left:${a.x}%;top:${a.y}%`;
+    if (lib && a.kind) return `<div class="fx-added-cue" data-start="${a.s}" data-end="${a.e}" style="--s:${a.s}s;--e:${a.e}s;${pos}">${part(a)}</div>`;
+    return `<div class="fx-added-cue" data-start="${a.s}" data-end="${a.e}" style="${pos}"><div class="fx-added" style="font-size:${fs[a.size]};background:${a.bg};color:${a.fg};animation:fxAddIn .4s cubic-bezier(.2,.9,.3,1.2) ${a.s}s forwards,fxAddOut .3s ease-in ${Math.max(a.s + 0.4, a.e - 0.3)}s forwards">${keepLinks(esc(a.text))}${a.sub ? `<br><span style="font-size:.62em;font-weight:600">${keepLinks(esc(a.sub))}</span>` : ""}</div></div>`;
+  }).join("");
   const at = html.toLowerCase().lastIndexOf("</body>");
   return at > 0 ? html.slice(0, at) + css + divs + html.slice(at) : html + css + divs;
 }

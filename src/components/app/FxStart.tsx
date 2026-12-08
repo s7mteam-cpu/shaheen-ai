@@ -38,6 +38,23 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
   // «مقاطعك»: up to 3 of his own short clips (60 s max each), placed in the montage by the director: a window on the side while he talks, or over the whole screen
   const [mine, setMine] = useState<{ path: string; url: string; note: string; seconds: number }[]>([]);
   const [mineBusy, setMineBusy] = useState(false);
+  const [hold, setHold] = useState(3); // «ثبّت آخر لقطة»: seconds the closing frame stays (0 = off)
+  const [cleanVoice, setCleanVoice] = useState(false); // «نظّف صوتي»
+  const [ref, setRef] = useState<{ path: string; name: string } | null>(null), [refBusy, setRefBusy] = useState(false); // «فيديو مرجعي»
+  async function addRef(file: File | undefined) {
+    if (!file) return;
+    setErr(""); setRefBusy(true);
+    try {
+      if (!/^video\/(mp4|quicktime|webm)$/.test(file.type)) throw new Error(L("الفيديو لازم يكون MP4 أو MOV أو WEBM."));
+      const r = await fetch("/api/uploads", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "video", type: file.type, size: file.size, name: file.name }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(L(d.error));
+      const { error } = await createClient().storage.from("uploads").uploadToSignedUrl(d.path, d.token, file);
+      if (error) throw new Error(L("تعذّر رفع الفيديو."));
+      setRef({ path: d.path, name: file.name });
+    } catch (e) { setErr(e instanceof Error ? e.message : L("تعذّر رفع الفيديو.")); }
+    finally { setRefBusy(false); }
+  }
   async function addMine(file: File | undefined) {
     if (!file || mine.length >= 3) return;
     setErr(""); setMineBusy(true);
@@ -172,7 +189,7 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
     e.preventDefault();
     if (!video || busy) return;
     setBusy(true); setErr("");
-    const r = await fetch("/api/free-montage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ video: video.path, seconds: Math.ceil(video.seconds), limit, notes, styles, styleDesc, depth, captions, useIdentity, behind: behind && behindCost >= 0, aiImages: aiImages && imagesCost >= 0, clips: aiImages && clips && imagesCost >= 0, ...(aiImages && imagesCost >= 0 ? { picN: picCount, ...(clips ? { clipN: clipCount } : {}) } : {}), sfx, moves, tight, ...(wantBg ? { bg: bgText.trim() } : {}), music: music && !ownMusic && musicCost >= 0, ...(ownMusic ? { musicFile: ownMusic.path } : {}), myClips: mine.map((x) => ({ path: x.path, note: x.note.trim() })), photos: photos.map((x) => ({ path: x.path, note: x.note })) }) }).catch(() => null);
+    const r = await fetch("/api/free-montage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ video: video.path, seconds: Math.ceil(video.seconds), limit, notes, styles, styleDesc, depth, captions, useIdentity, behind: behind && behindCost >= 0, aiImages: aiImages && imagesCost >= 0, clips: aiImages && clips && imagesCost >= 0, ...(aiImages && imagesCost >= 0 ? { picN: picCount, ...(clips ? { clipN: clipCount } : {}) } : {}), sfx, moves, tight, ...(wantBg ? { bg: bgText.trim() } : {}), music: music && !ownMusic && musicCost >= 0, ...(ownMusic ? { musicFile: ownMusic.path } : {}), myClips: mine.map((x) => ({ path: x.path, note: x.note.trim() })), hold, cleanVoice, ...(ref ? { refVideo: ref.path } : {}), photos: photos.map((x) => ({ path: x.path, note: x.note })) }) }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
     setBusy(false);
     if (!r || !r.ok || !d?.jobId) { setErr(L(d?.error ?? "تعذّر بدء المونتاج.")); return; }
@@ -275,6 +292,14 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
         {mine.length < 3 && <label className={`inline-flex cursor-pointer items-center gap-2 self-start rounded-xl border border-dashed border-line bg-tint px-4 py-2.5 text-[14px] font-semibold text-navy-900 ${mineBusy ? "pointer-events-none opacity-60" : ""}`}>{mineBusy ? L("جارٍ الرفع…") : `➕ ${L("أضف مقطع فيديو")}`}<input type="file" accept="video/mp4,video/quicktime,video/webm" className="sr-only" disabled={mineBusy} onChange={(e) => { void addMine(e.target.files?.[0]); e.target.value = ""; }} /></label>}
         <span className="text-[12px] text-subtle">{L("شاهين يحط كل مقطع بالوقت المناسب لكلامك: بنافذة على جنب وأنت تتكلم، أو يغطي الشاشة لحظة. صوت المقطع ما يطلع، صوتك يبقى. ببلاش. ارفع فقط ما تملك حق نشره.")}</span>
       </div>
+      <div className="flex flex-col gap-1.5 rounded-xl border border-line p-3">
+        <span className="text-[15px]">{L("فيديو مرجعي 🎯")} <span className="text-[12px] text-subtle">{L("(اختياري)")}</span></span>
+        <span className="text-[12px] text-subtle">{L("عاجبك مونتاج شفته؟ ارفعه وشاهين يمنتج فيديوك بنفس الأسلوب: الإيقاع، شكل النصوص، الألوان، البطاقات. ما ينسخ منه كلام ولا أشخاص.")}</span>
+        {ref ? <div className="flex items-center gap-3 text-[14px]"><span className="min-w-0 flex-1 truncate">🎬 {ref.name}</span><button type="button" onClick={() => setRef(null)} className="px-2 text-[13px] font-semibold text-red-700">{L("حذف")}</button></div>
+          : <label className={`inline-flex cursor-pointer items-center gap-2 self-start rounded-xl border border-dashed border-line bg-tint px-4 py-2 text-[14px] font-semibold text-navy-900 ${refBusy ? "pointer-events-none opacity-60" : ""}`}>{refBusy ? L("جارٍ الرفع…") : `➕ ${L("ارفع الفيديو المرجعي")}`}<input type="file" accept="video/mp4,video/quicktime,video/webm" className="sr-only" disabled={refBusy} onChange={(e) => { void addRef(e.target.files?.[0]); e.target.value = ""; }} /></label>}
+      </div>
+      <label className="flex items-start gap-3"><input type="checkbox" checked={cleanVoice} onChange={(e) => setCleanVoice(e.target.checked)} className="mt-1 h-5 w-5" /><span className="text-[15px]">{L("نظّف صوتي 🎙️")}<span className="block text-[12px] text-subtle">{L("يخفف الضجة والوشوشة وصدى الغرفة ويوزن صوتك. ببلاش.")}</span></span></label>
+      <label className="flex items-center gap-3 text-[15px]">{L("ثبّت آخر لقطة ⏸️")}<select value={hold} onChange={(e) => setHold(Number(e.target.value))} className="rounded-lg border border-line bg-white px-2 py-1 text-[14px]"><option value={0}>{L("لا")}</option><option value={2}>{L("ثانيتين")}</option><option value={3}>{L("3 ثواني")}</option><option value={5}>{L("5 ثواني")}</option></select><span className="text-[12px] text-subtle">{L("بطاقة الختام ورقمك يبقون على الشاشة بعد ما تخلص كلامك")}</span></label>
       <label className="flex items-start gap-3"><input type="checkbox" checked={sfx} onChange={(e) => setSfx(e.target.checked)} className="mt-1 h-5 w-5" /><span className="text-[15px]">{L("مؤثرات صوتية 🔊")}<span className="block text-[12px] text-subtle">{L("صوت خفيف مع دخول كل عنصر (ووش، نقرة، رنّة مع الأرقام). صوتك يبقى مثل ما هو.")}</span></span></label>
       <label className="flex items-start gap-3"><input type="checkbox" checked={moves} onChange={(e) => setMoves(e.target.checked)} className="mt-1 h-5 w-5" /><span className="text-[15px]">{L("زوم وانتقالات 🎥")}<span className="block text-[12px] text-subtle">{L("تقريب ناعم على وجهك بالجمل المهمة، ولمعة سريعة لما تنتقل لموضوع جديد.")}</span></span></label>
       <label className="flex items-start gap-3"><input type="checkbox" checked={tight} onChange={(e) => setTight(e.target.checked)} className="mt-1 h-5 w-5" /><span className="text-[15px]">{L("قص السكتات ✂️")}<span className="block text-[12px] text-subtle">{L("شاهين يشيل السكتات الطويلة من كلامك (ثانية وأكثر) فيطلع الفيديو مشدود وأقصر.")}</span></span></label>

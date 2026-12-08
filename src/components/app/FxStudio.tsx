@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { withClock } from "@/lib/gemClock";
 import { fontCssFor } from "@/lib/iframeFonts";
-import { applyEdits, applyEls, applyAdds, extractColors, extractTexts, type ElEdit, type AddCard } from "@/lib/htmlKit";
+import { applyEdits, applyEls, applyAdds, extractColors, extractTexts, type ElEdit, type AddCard, type AddKind } from "@/lib/htmlKit";
+import { LOTTIE_IDS } from "@/lib/lottieIds";
 import { FONT_LIBRARY } from "@/lib/fonts";
 import { DEFAULT_LOGO_BOX, LogoDrag, LogoSize, type LogoBox } from "@/components/app/LogoDrag";
 import { uploadImage } from "@/components/app/DesignStart";
@@ -51,6 +52,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const [mineOff, setMineOff] = useState<string[]>([]), [mineAt, setMineAt] = useState<Record<string, { s: number; e: number }>>({}); // «مقاطعك»: removed / moved clips
   const [logo, setLogo] = useState<Logo | null>(null), [logoBusy, setLogoBusy] = useState(false); // «الشعار»: laid on the whole exported video
   const [nText, setNText] = useState(""), [nSize, setNSize] = useState<"s" | "m" | "l">("m"), [nCol, setNCol] = useState(0), [nY, setNY] = useState(20), [nLen, setNLen] = useState(2.5);
+  const [nKind, setNKind] = useState<AddKind>("card"), [nSub, setNSub] = useState(""), [nIcon, setNIcon] = useState(""); // «أضف بطاقة»: a part of the design library
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("els");
   const [idx, setIdx] = useState(0);
   const [t, setT] = useState(0);
@@ -219,12 +221,13 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
     return () => window.removeEventListener("keydown", on);
   });
   const addCard = () => {
-    const txt = nText.trim(); if (!txt || !page) return;
+    const txt = nText.trim(); if ((!txt && !(nKind === "icon" && nIcon)) || !page) return;
     const [bg, fg] = ADD_COLORS[nCol] ?? ADD_COLORS[0];
     const s0 = Math.max(0, Math.min(page.b - page.a - 0.5, t - page.a)), e0 = Math.min(page.b - page.a, s0 + nLen);
-    setAdds((p) => ({ ...p, [idx]: [...(p[idx] ?? []), { text: txt, s: Math.round(s0 * 100) / 100, e: Math.round(e0 * 100) / 100, x: 50, y: nY, size: nSize, bg, fg }].slice(0, 12) }));
-    setNText(""); setDirty(true);
+    setAdds((p) => ({ ...p, [idx]: [...(p[idx] ?? []), { text: txt, ...(nSub.trim() ? { sub: nSub.trim() } : {}), ...(libPage ? { kind: nKind } : {}), ...(nIcon ? { icon: nIcon } : {}), s: Math.round(s0 * 100) / 100, e: Math.round(e0 * 100) / 100, x: 50, y: nY, size: nSize, bg, fg }].slice(0, 12) }));
+    setNText(""); setNSub(""); setDirty(true);
   };
+  const libPage = !!page?.html && /\/\*fxlib1\*\//.test(page.html); // made with the fixed library: the new card is one of its parts
   const setAdd = (j: number, fn: (a: AddCard) => AddCard | null) => { setAdds((p) => { const list = [...(p[idx] ?? [])], n = fn(list[j]); if (n) list[j] = n; else list.splice(j, 1); return { ...p, [idx]: list }; }); setDirty(true); };
 
   const logoChanged = (logo?.path ?? "") !== (data?.logo?.path ?? "") || JSON.stringify(logo?.box ?? null) !== JSON.stringify(data?.logo?.box ?? null);
@@ -359,7 +362,11 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
 
         {tab === "add" && page && <div className="flex flex-col gap-3">
           <p className="text-[12px] text-subtle">{L("وقّف الفيديو عند اللحظة اللي بدك، اكتب النص واضغط أضف. يطلع على المقطع الظاهر الآن.")}</p>
-          <textarea value={nText} onChange={(e) => setNText(e.target.value)} maxLength={120} rows={2} className="field" placeholder={L("مثال: سجّل الآن 👇")} />
+          {libPage && <div className="grid grid-cols-2 gap-1.5 text-[12px]">{([["card", "🃏 بطاقة"], ["accent", "🟨 بطاقة ملوّنة"], ["dark", "⬛ بطاقة غامقة"], ["title", "🔠 عنوان كبير"], ["num", "🔢 رقم كبير"], ["tag", "🏷️ شارة"], ["lower", "🪪 شريط اسم"], ["quote", "❝ اقتباس"], ["cta", "📣 بطاقة ختام"], ["icon", "✨ أيقونة متحركة"]] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={nKind === k} onClick={() => setNKind(k)} className={`rounded-lg border px-2 py-1.5 text-start ${nKind === k ? "border-gold-500 bg-gold-500/10 font-bold" : "border-line"}`}>{L(n)}</button>)}</div>}
+          <textarea value={nText} onChange={(e) => setNText(e.target.value)} maxLength={120} rows={2} className="field" placeholder={L(nKind === "num" ? "مثال: 70%" : nKind === "lower" ? "مثال: د. صالح العجمي" : nKind === "cta" ? "مثال: سجّل الآن" : "مثال: سجّل الآن 👇")} />
+          {libPage && ["card", "accent", "dark", "num", "lower", "cta"].includes(nKind) && <input value={nSub} onChange={(e) => setNSub(e.target.value)} maxLength={120} className="field" placeholder={L(nKind === "lower" ? "السطر الثاني: الصفة (مثال: مدرب معتمد)" : nKind === "cta" ? "فوقه: مثال واتساب 67778416 أو www.shaheen-kw.com" : nKind === "num" ? "تحته: مثال من الناس" : "سطر صغير ثاني (اختياري)")} />}
+          {libPage && ["card", "accent", "dark", "tag", "icon"].includes(nKind) && <label className="flex items-center gap-2 text-[12px]">{L(nKind === "icon" ? "الأيقونة:" : "أيقونة متحركة (اختياري):")}<select value={nIcon} onChange={(e) => setNIcon(e.target.value)} className="min-w-0 flex-1 rounded border border-line bg-white px-1.5 py-1 text-[#111]" dir="ltr"><option value="">{nKind === "icon" ? "—" : L("بدون")}</option>{LOTTIE_IDS.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>}
+          {!libPage && <p className="text-[11px] text-subtle">{L("هذا الفيديو معمول قبل مكتبة القطع، فالبطاقة تطلع بالشكل البسيط.")}</p>}
           <div className="flex flex-wrap items-center gap-1.5 text-[12px]">{L("الحجم:")}{([["s", "صغير"], ["m", "وسط"], ["l", "كبير"]] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={nSize === k} onClick={() => setNSize(k)} className={`rounded-lg border px-2.5 py-1 ${nSize === k ? "border-gold-500 bg-gold-500/10 font-bold" : "border-line"}`}>{L(n)}</button>)}</div>
           <div className="flex flex-wrap items-center gap-1.5 text-[12px]">{L("اللون:")}{ADD_COLORS.map(([bg, fg, n], j) => <button key={bg} type="button" aria-pressed={nCol === j} onClick={() => setNCol(j)} title={L(n)} className={`h-7 w-7 rounded-full border-2 text-[10px] font-black ${nCol === j ? "border-[var(--st-gold)]" : "border-line"}`} style={{ background: bg, color: fg }}>أ</button>)}</div>
           <div className="flex flex-wrap items-center gap-1.5 text-[12px]">{L("المكان:")}{([[15, "فوق"], [50, "وسط"], [72, "تحت"]] as const).map(([y, n]) => <button key={y} type="button" aria-pressed={nY === y} onClick={() => setNY(y)} className={`rounded-lg border px-2.5 py-1 ${nY === y ? "border-gold-500 bg-gold-500/10 font-bold" : "border-line"}`}>{L(n)}</button>)}</div>

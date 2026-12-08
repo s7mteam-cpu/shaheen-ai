@@ -8,6 +8,7 @@ import { animNote } from "./animstyles.mjs";
 import { fxJob } from "./fxflow.mjs";
 import { skillFor, skillNote, joinTeam } from "./skills.mjs";
 import { sceneSfx } from "./sfxgen.mjs";
+import { layMine } from "./fxclips.mjs";
 import { initUsage, setUsageJob, noteUsage } from "./usage.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { PDFDocument } from "pdf-lib";
@@ -1207,6 +1208,46 @@ function hideBars(html) {
   const s = String(html);
   return /<\/head>/i.test(s) ? s.replace(/<\/head>/i, `${css}</head>`) : css + s;
 }
+/** «مقاطعك» في الموشن المبتكر: the customer's own clips (his product, his place) shown full screen for a moment inside the motion video, sliding in at the
+ * start of a middle scene and out again (picture only; the voice and music go on). New order: his uploads are cleaned, kept beside the video and timed by the scenes.
+ * Studio export: the kept ones are laid in again at the same seconds (minus the ones he removed). Returns the list kept with the video. */
+async function motionClips({ job, list, page, seconds, workDir, W, H, base, kept = null, off = [] }) {
+  const own = (p) => typeof p === "string" && p.startsWith(`${job.user_id}/`) && !p.includes("..");
+  const out = [];
+  try {
+    if (kept) { // studio export: the same clips at the same seconds
+      for (const [k, m] of (Array.isArray(kept) ? kept : []).slice(0, 3).entries()) {
+        if (!own(m?.path) || off.includes(m.id)) continue;
+        const dl = await db.storage.from("results").download(m.path); if (dl.error) continue;
+        const f = join(workDir, `gmc-${job.id}-${k}.mp4`); await writeFile(f, Buffer.from(await dl.data.arrayBuffer()));
+        out.push({ ...m, file: f });
+      }
+      return out;
+    }
+    const sc = (() => { const m = /<!--\s*SCENES:\s*(\[[\s\S]*?\])\s*-->/.exec(page); try { return m ? JSON.parse(m[1]) : []; } catch { return []; } })().map((x) => ({ a: Number(x.start), b: Number(x.end) })).filter((x) => Number.isFinite(x.a) && x.b > x.a + 2);
+    const cand = sc.length >= 3 ? sc.slice(1, -1) : sc.length ? sc.slice(Math.min(1, sc.length - 1)) : [{ a: 1.5, b: seconds - 1.5 }];
+    const items = (Array.isArray(list) ? list : []).slice(0, 3);
+    for (const [k, mc] of items.entries()) {
+      if (!own(mc?.path)) continue;
+      const r = await db.storage.from("uploads").download(mc.path); if (r.error) continue;
+      const inF = join(workDir, `gmi-${job.id}-${k}`), f = join(workDir, `gmc-${job.id}-${k}.mp4`);
+      await writeFile(inF, Buffer.from(await r.data.arrayBuffer()));
+      await ff(["-i", inF, "-t", "60", "-an", "-vf", "scale='min(1080,iw)':-2,fps=30,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", f]);
+      await rm(inF, { force: true });
+      const len = (await probe(f).catch(() => ({ duration: 0 }))).duration;
+      if (!(len >= 1)) continue;
+      const scn = cand[Math.min(cand.length - 1, Math.floor((k * cand.length) / items.length))];
+      const s0 = Math.max(0.5, scn.a + 0.5), e0 = Math.min(scn.b - 0.3, s0 + Math.min(len, 3.5), seconds - 0.5);
+      if (e0 - s0 < 1.2 || out.some((x) => s0 < x.e && e0 > x.s)) continue;
+      const path = `${base}.m${k + 1}.mp4`;
+      if ((await db.storage.from("results").upload(path, await readFile(f), { contentType: "video/mp4", upsert: true })).error) continue;
+      out.push({ id: `m${k + 1}`, path, file: f, note: String(mc.note ?? "").slice(0, 80), s: +s0.toFixed(2), e: +e0.toFixed(2), mode: "full", from: 0 });
+    }
+  } catch (e) { console.error("motion clips skipped", e?.message ?? e); }
+  return out;
+}
+const layIn = async ({ video, clips, W, H, out }) => (clips.length ? await layMine({ d: { ff }, base: video, clips, out, W, H, FPS: 30 }) : "");
+
 async function gemFlowJob(job) {
   const inp = job.input ?? {};
   const idea = String(inp.idea ?? "").slice(0, 1500);
@@ -1316,6 +1357,14 @@ async function gemFlowJob(job) {
     await stage("يرسم الفيديو…", 80);
     await recordHtml({ html: view(page), width: W, height: H, seconds, outFile, fontCss: htmlFontCss(page) });
     lap("record");
+    let mineKept = [];
+    if (cust && Array.isArray(inp.myClips) && inp.myClips.length) {
+      await stage("يركّب مقاطعك…", 86);
+      const mc = await motionClips({ job, list: inp.myClips, page, seconds, workDir, W, H, base });
+      const laid = await layIn({ video: outFile, clips: mc, W, H, out: join(workDir, `gml-${job.id}.mp4`) });
+      if (laid) { await writeFile(outFile, await readFile(laid)); await rm(laid, { force: true }); mineKept = mc.map(({ file, ...m }) => m); console.log(`motion clips laid ${mineKept.length}`); }
+      for (const m of mc) await rm(m.file, { force: true }).catch(() => {});
+    }
     let finalFile = outFile; let sfxKeep = [];
     if (vo) {
       await stage("يركّب الصوت والموسيقى…", 92);
@@ -1340,7 +1389,7 @@ async function gemFlowJob(job) {
     if (up.error) throw new Error(`upload: ${up.error.message}`);
     await db.storage.from("results").upload(`${base}.html`, Buffer.from(page), { contentType: "text/html", upsert: true });
     if (cust) {
-      await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(meta.plan?.title || inp.brand?.name || "تصميم مبتكر").slice(0, 80), input: { ...inp, mode: "done", cseconds: seconds, gem: { htmlPath: `${base}.html`, sfx: sfxKeep, voicePath: vo?.path ?? null, musicPath: musicBuf ? `${base}.music.mp3` : null, scenes: vo ? (meta.plan?.scenes ?? []).map((x, i) => ({ start: x.start, end: x.end, text: String(sentsOrig[i] ?? x.narration ?? "").slice(0, 300) })) : null, model: meta.attempts.at(-1)?.model ?? null, usage: meta.attempts.map((a) => a.usage ?? null), timings: meta.timings, ...(shots ? { shots: shots.paths } : {}), ...(logoLay ? { logo: { path: inp.logoPath, box: { x: logoLay.x, y: logoLay.y, w: logoLay.w } } } : {}) } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: now() }).eq("id", job.id);
+      await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(meta.plan?.title || inp.brand?.name || "تصميم مبتكر").slice(0, 80), input: { ...inp, mode: "done", cseconds: seconds, gem: { htmlPath: `${base}.html`, mine: mineKept, sfx: sfxKeep, voicePath: vo?.path ?? null, musicPath: musicBuf ? `${base}.music.mp3` : null, scenes: vo ? (meta.plan?.scenes ?? []).map((x, i) => ({ start: x.start, end: x.end, text: String(sentsOrig[i] ?? x.narration ?? "").slice(0, 300) })) : null, model: meta.attempts.at(-1)?.model ?? null, usage: meta.attempts.map((a) => a.usage ?? null), timings: meta.timings, ...(shots ? { shots: shots.paths } : {}), ...(logoLay ? { logo: { path: inp.logoPath, box: { x: logoLay.x, y: logoLay.y, w: logoLay.w } } } : {}) } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: now() }).eq("id", job.id);
     }
   } catch (e) { console.error("gemini flow failed", e?.message ?? e); meta.error = String(e?.message ?? e).slice(0, 400); if (cust) { await fail(job, e); } }
   finally {
@@ -1492,6 +1541,16 @@ async function gemEditJob(job) {
     const blank = await frameIsBlank(probe); await rm(probe, { force: true });
     if (blank) throw new Error("التعديل خرّب الصفحة (طلعت فاضية)");
     await recordHtml({ html: hideBars(injectShots(page, shotData)), width: W, height: H, seconds, outFile, fontCss: htmlFontCss(page) }); // same as the first version: no progress bars
+    // «مقاطعك»: his own clips go in again at the same seconds (minus the ones he removed in the studio)
+    let mineNow = Array.isArray(g.mine) ? g.mine : [];
+    if (mineNow.length) {
+      const off = Array.isArray(inp.mineOff) ? inp.mineOff.map(String) : [];
+      const mc = await motionClips({ job, kept: mineNow, off, page, seconds, workDir, W, H, base: "" });
+      const laid = await layIn({ video: outFile, clips: mc, W, H, out: join(workDir, `gml-${job.id}.mp4`) });
+      if (laid) { await writeFile(outFile, await readFile(laid)); await rm(laid, { force: true }); }
+      for (const m of mc) await rm(m.file, { force: true }).catch(() => {});
+      mineNow = mineNow.filter((m) => !off.includes(m.id));
+    }
     let finalFile = outFile; let voicePath = null;
     const useVoice = voiceDone?.path ?? g.voicePath;
     const mixIn = inp.mix && typeof inp.mix === "object" ? inp.mix : (g.mix ?? {});
@@ -1511,8 +1570,9 @@ async function gemEditJob(job) {
       await mixAudio({ video: outFile, voice: haveVoice ? vf : null, music: haveMusic ? mf : null, own: ownIn ? { ...ownIn, file: ownFile } : null, voiceVol: mixIn.voiceVol, musicVol: mixIn.musicVol, seconds, out: mixed }); finalFile = mixed;
       if (ownFile) await rm(ownFile, { force: true });
     }
-    if (inp.sfxOff !== true && Array.isArray(g.sfx) && g.sfx.length) { // the sound effects of the first version come along
-      try { const sx = join(workDir, `ges-${job.id}.mp4`); if (await addSfx({ video: finalFile, sfx: g.sfx, seconds, out: sx })) finalFile = sx; } catch (e) { console.error("studio sfx", e?.message ?? e); }
+    const sfxUse = Array.isArray(inp.sfxList) ? inp.sfxList : g.sfx; // «أصوات الموشن»: the list as he left it in the studio (removed, added, moved), else the first version's
+    if (inp.sfxOff !== true && Array.isArray(sfxUse) && sfxUse.length) { // the sound effects come along
+      try { const sx = join(workDir, `ges-${job.id}.mp4`); if (await addSfx({ video: finalFile, sfx: sfxUse, seconds, out: sx })) finalFile = sx; } catch (e) { console.error("studio sfx", e?.message ?? e); }
     }
     const tr = mixIn.trim && Number(mixIn.trim.end) - Number(mixIn.trim.start) >= 1 ? { start: Math.max(0, Number(mixIn.trim.start)), end: Math.min(seconds, Number(mixIn.trim.end)) } : (voiceDone?.endAt && !mixIn.trim && voiceDone.endAt + 2 < seconds - 3 ? { start: 0, end: Math.round((voiceDone.endAt + 2) * 10) / 10 } : null); // a new, shorter narration: the video ends 2 s after the last word instead of staying empty
     if (tr && (tr.start > 0.05 || tr.end < seconds - 0.05)) { // cut the finished video to the chosen part
@@ -1524,7 +1584,7 @@ async function gemEditJob(job) {
     const up = await db.storage.from("results").upload(`${base}.mp4`, await readFile(finalFile), { contentType: "video/mp4", upsert: true });
     if (up.error) throw new Error(`upload: ${up.error.message}`);
     await db.storage.from("results").upload(`${base}.html`, Buffer.from(page), { contentType: "text/html", upsert: true });
-    await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(src.title ?? "تصميم مبتكر").slice(0, 80), input: { ...src.input, mode: "done", gem: { ...g, usage: editUsage, htmlPath: `${base}.html`, voicePath, ...(voiceDone?.scenes ? { scenes: voiceDone.scenes } : {}), edited: true, logo: logoKeep, musicOff: inp.musicOff === true, mix: mixIn } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: now() }).eq("id", job.id);
+    await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(src.title ?? "تصميم مبتكر").slice(0, 80), input: { ...src.input, mode: "done", gem: { ...g, mine: mineNow, ...(Array.isArray(inp.sfxList) ? { sfx: inp.sfxList } : {}), usage: editUsage, htmlPath: `${base}.html`, voicePath, ...(voiceDone?.scenes ? { scenes: voiceDone.scenes } : {}), edited: true, logo: logoKeep, musicOff: inp.musicOff === true, mix: mixIn } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: now() }).eq("id", job.id);
   } catch (e) { console.error("gemini edit failed", e?.message ?? e); await fail(job, e); }
   finally { for (const f of [outFile, mixed, vf, mf, join(workDir, `gev2-${job.id}.mp3`), join(workDir, `gec-${job.id}.mp4`)]) await rm(f, { force: true }); }
 }
