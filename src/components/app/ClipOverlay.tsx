@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 
 /** «مقاطعك» live in the studio preview: the customer's own clips drawn over the preview exactly where the export lays them (same sizes, places,
  * slide-in, float and orbit as worker/fxclips.mjs layMine), so a change of place, size, motion or time is seen at once, before exporting. */
-export type LiveClip = { id: string; url: string; s: number; e: number; mode?: string; pos?: string; size?: string; motion?: string; phase?: number; cx?: number; cy?: number; from?: number; off?: boolean; bg?: boolean };
+export type LiveClip = { id: string; url: string; s: number; e: number; mode?: string; pos?: string; size?: string; motion?: string; phase?: number; cx?: number; cy?: number; from?: number; off?: boolean; bg?: boolean; box?: { x: number; y: number; w: number; h: number } | null; enter?: string };
 
 const SZ: Record<string, [number, number]> = { s: [30, 25], m: [44, 36], l: [62, 50] };
 
@@ -33,6 +33,15 @@ export function ClipOverlay({ clips, t, playing }: { clips: LiveClip[]; t: numbe
         if (c.mode === "full") {
           const k = rel < 0.3 ? Math.pow(1 - rel / 0.3, 3) : left < 0.3 ? -Math.pow(1 - left / 0.3, 3) : 0; // the same push in and out as the export
           return <video key={c.id} ref={(el) => { refs.current[c.id] = el; }} src={c.url} muted playsInline preload="auto" className="absolute inset-0 h-full w-full object-cover" style={{ display: on ? "block" : "none", transform: `translateX(${k * 100}%)` }} />;
+        }
+        if (c.box) { // the designer's exact box (as the export): the clip fits inside it, fades in, with a short slide when he chose one
+          const k = rel < 0.4 ? Math.pow(1 - rel / 0.4, 3) : 0, op2 = Math.max(0, Math.min(1, rel / 0.4, left / 0.4)), d = 8 * k;
+          const dx = c.enter === "left" ? -d : c.enter === "right" ? d : 0, dy = c.enter === "up" ? d : c.enter === "down" ? -d : 0;
+          return (
+            <div key={c.id} className="absolute flex items-center justify-center" style={{ display: on ? "flex" : "none", left: `${c.box.x * 100 + dx}%`, top: `${c.box.y * 100 + dy}%`, width: `${c.box.w * 100}%`, height: `${c.box.h * 100}%`, opacity: op2 }}>
+              <video ref={(el) => { refs.current[c.id] = el; }} src={c.url} muted playsInline preload="auto" className="max-h-full max-w-full rounded-[10px] object-contain" style={{ boxShadow: "0 0 0 3px #fff, 0 6px 18px rgba(0,0,0,.35)" }} />
+            </div>
+          );
         }
         const [bw, bh] = SZ[c.size ?? "m"] ?? SZ.m;
         const pos = c.pos || "right";

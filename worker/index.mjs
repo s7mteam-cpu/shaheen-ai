@@ -1220,14 +1220,15 @@ async function motionClips({ job, list, page, seconds, workDir, W, H, base, kept
   const out = [];
   try {
     if (kept) { // studio export: the same clips at the same seconds
-      for (const [k, m] of (Array.isArray(kept) ? kept : []).slice(0, 4).entries()) {
+      for (const [k, m] of (Array.isArray(kept) ? kept : []).slice(0, 12).entries()) {
         if (!own(m?.path) || off.includes(m.id)) continue;
         const dl = await db.storage.from("results").download(m.path); if (dl.error) continue;
         const f = join(workDir, `gmc-${job.id}-${k}.mp4`); await writeFile(f, Buffer.from(await dl.data.arrayBuffer()));
         const t = at && typeof at === "object" && at[m.id] && typeof at[m.id] === "object" ? at[m.id] : null; // his changes in the studio: seconds, place, size, full or window, motion
         const pick = (v, ok, d) => (ok.includes(v) ? v : d);
         const s0 = t && Number.isFinite(Number(t.s)) ? Math.max(0, Number(t.s)) : Number(m.s), e0 = t && Number.isFinite(Number(t.e)) ? Math.min(seconds, Number(t.e)) : Number(m.e);
-        out.push({ ...m, file: f, s: +s0.toFixed(2), e: +Math.max(s0 + 1, e0).toFixed(2), mode: pick(t?.mode, ["side", "full"], m.mode), pos: pick(t?.pos, ["left", "right", "center", "top", "bottom", "tl", "tr", "bl", "br"], m.pos), size: pick(t?.size, ["s", "m", "l"], m.size), motion: pick(t?.motion, ["slide", "orbit", "float"], m.motion || "slide"), bg: t && typeof t.bg === "boolean" ? t.bg : m.bg === true });
+        const moved = !!(t && ((t.pos && t.pos !== m.pos) || (t.size && t.size !== m.size) || (t.mode && t.mode !== m.mode) || (t.motion && t.motion !== (m.motion || "slide")))); // his own place / size / motion replaces the designer's box
+        out.push({ ...m, ...(moved ? { box: undefined } : {}), file: f, s: +s0.toFixed(2), e: +Math.max(s0 + 1, e0).toFixed(2), mode: pick(t?.mode, ["side", "full"], m.mode), pos: pick(t?.pos, ["left", "right", "center", "top", "bottom", "tl", "tr", "bl", "br"], m.pos), size: pick(t?.size, ["s", "m", "l"], m.size), motion: pick(t?.motion, ["slide", "orbit", "float"], m.motion || "slide"), bg: t && typeof t.bg === "boolean" ? t.bg : m.bg === true });
       }
       return out;
     }
@@ -1239,6 +1240,10 @@ async function motionClips({ job, list, page, seconds, workDir, W, H, base, kept
     const hall = sc.find((x) => x.clips) ?? mid.find((x) => /مقطع|مقاطع|أمثل|امثل|مثال|شغل|أعمال|اعمال|نماذج|شوف|example|showcase|work|demo/i.test(x.label)) ?? (mid.length ? mid[Math.floor(mid.length / 2)] : { a: 1.5, b: Math.max(4, seconds - 1.5) });
     const items = (Array.isArray(list) ? list : []).slice(0, 4);
     const look = clipLook(idea, items.map((x) => x?.note ?? "").join(" "));
+    // «تخطيط المصمم» (271): the designer may write the exact place, size and seconds of every clip, read from the customer's own words
+    // (a pyramid, a row, left and right, one big then two small…): <!-- CLIPS: [{"n":1,"start":20,"end":26,"x":0.31,"y":0.2,"w":0.38,"h":0.27,"enter":"fade","bg":false}] -->
+    // x,y,w,h are fractions of the screen. Read here, clamped inside the frame; when it is missing or broken, the automatic layout below is used.
+    const plan = (() => { const m = /<!--\s*CLIPS:\s*(\[[\s\S]*?\])\s*-->/.exec(page); let a = []; try { a = m ? JSON.parse(m[1]) : []; } catch { a = []; } const n01 = (v, lo, hi) => Math.min(hi, Math.max(lo, Number(v))); return (Array.isArray(a) ? a : []).slice(0, 8).flatMap((x) => { const n = Math.round(Number(x?.n)), st = Number(x?.start), en = Number(x?.end), w = n01(x?.w, 0.12, 1), h = n01(x?.h, 0.08, 1); if (!(n >= 1 && n <= 4) || !Number.isFinite(st) || !Number.isFinite(en) || en - st < 0.8 || !Number.isFinite(Number(x?.x)) || !Number.isFinite(Number(x?.y))) return []; return [{ n, s: Math.max(0, st), e: Math.min(seconds, en), box: { x: +n01(x.x, 0, 1 - w).toFixed(4), y: +n01(x.y, 0, 1 - h).toFixed(4), w: +w.toFixed(4), h: +h.toFixed(4) }, enter: ["fade", "left", "right", "up", "down"].includes(String(x?.enter)) ? String(x.enter) : "fade", bg: x?.bg === true }]; }); })();
     const corners = ["tl", "tr", "bl", "br"];
     // the window of time the clips may use: the kept scene, stretched over the next scene when it is too short for all of them
     let A = Math.max(0.5, hall.a + 0.3), B = Math.min(seconds - 0.4, hall.b - 0.2);
@@ -1254,6 +1259,16 @@ async function motionClips({ job, list, page, seconds, workDir, W, H, base, kept
       await rm(inF, { force: true });
       const len = (await probe(f).catch(() => ({ duration: 0 }))).duration;
       if (len >= 1) ready.push({ k, mc, f, len });
+    }
+    if (plan.length) {
+      for (const { k, mc, f, len } of ready) {
+        const mine = plan.filter((p) => p.n === k + 1); if (!mine.length) continue;
+        const path = `${base}.m${k + 1}.mp4`;
+        if ((await db.storage.from("results").upload(path, await readFile(f), { contentType: "video/mp4", upsert: true })).error) continue;
+        // one clip may show more than once (the designer's plan); each showing is its own entry, the first keeps the id m<k>, the rest m<k>b, m<k>c…
+        mine.forEach((p, j) => { const e0 = Math.min(p.e, p.s + len); if (e0 - p.s < 0.8) return; out.push({ id: j ? `m${k + 1}${"bcd"[j - 1] ?? "z"}` : `m${k + 1}`, path, file: f, note: String(mc.note ?? "").slice(0, 80), s: +p.s.toFixed(2), e: +e0.toFixed(2), mode: "side", box: p.box, enter: p.enter, bg: p.bg, motion: "slide", from: 0 }); });
+      }
+      if (out.length) { console.log(`motion clips: designer layout ${out.length}`); return out; }
     }
     const slot = (B - A) / Math.max(1, ready.length);
     for (const [j, { k, mc, f, len }] of ready.entries()) {
@@ -1283,9 +1298,15 @@ async function gemFlowJob(job) {
   // «مقاطعك»: the designer knows where the customer's own clips will play (at the start of the middle scenes), so nothing important sits under them
   const clipsIn = cust && Array.isArray(inp.myClips) ? inp.myClips.slice(0, 4) : [];
   const lookC = clipsIn.length ? clipLook(`${idea} ${clipsIn.map((x) => x?.note ?? "").join(" ")}`) : "";
-  const clipTxt = !clipsIn.length ? "" : `\nمقاطع فيديو حقيقية من العميل (${clipsIn.length}) تركّبها المنصة فوق الفيديو بعد التصميم: ${clipsIn.map((x, i) => `${i + 1}) ${String(x?.note ?? "").slice(0, 80) || "مقطع"}`).join("، ")}.
-خصّص لها مشهداً واحداً كاملاً في وسط الفيديو (ليس الأول ولا الأخير)، مدته ${lookC === "orbit" ? "6" : Math.max(6, Math.ceil(clipsIn.length * 3 + 1))} ثوانٍ على الأقل، وعلّمه في تعليق SCENES بـ "clips":true (مثال: {"n":4,"start":20,"end":30,"label":"أمثلة من شغلنا","clips":true}). إذا طلب العميل مشهداً لأمثلة أو لشغله، فهو هذا المشهد.
-في هذا المشهد: خلفية سادة هادئة من ألوان الفيديو، وعنوان قصير واحد فقط في أعلى الشاشة (أعلى 15%)، والباقي فاضٍ تماماً: لا نصوص ولا بطاقات ولا إطارات ولا أماكن محجوزة، لأن ${lookC === "orbit" ? "المقاطع تدور معاً حول وسط الشاشة كبطاقات صغيرة" : lookC === "full" ? "كل مقطع يملأ الشاشة كلها، واحداً بعد الآخر" : lookC === "side" ? "المقاطع تظهر نوافذ في زوايا الشاشة واحداً بعد الآخر" : "المقاطع تظهر واحداً بعد الآخر في نافذة كبيرة في وسط الشاشة (62% من العرض و50% من الارتفاع)"}، والمنصة تهدّئ الخلفية وراءها. إذا كان لكل مقطع عنوان، فاكتب العناوين بالتتابع في أعلى الشاشة: قسّم مدة المشهد بالتساوي على المقاطع بالترتيب أعلاه، وكل عنوان يظهر في حصّته فقط، لأن المقاطع تُعرض بنفس هذا التقسيم.`;
+  // 271: the designer lays the clips out himself, exactly as the customer described (any shape), and writes the boxes in <!-- CLIPS -->; the platform fills them
+  const clipTxt = !clipsIn.length ? "" : `\nمقاطع فيديو حقيقية من العميل (${clipsIn.length})، بالترتيب: ${clipsIn.map((x, i) => `${i + 1}) ${String(x?.note ?? "").slice(0, 80) || "مقطع"}`).join("، ")}. المنصة تركّبها فوق الفيديو بعد التصميم في الأماكن التي تحددها أنت.
+أنت من يقرّر مكان كل مقطع وحجمه ووقته، **حرفياً كما وصف العميل** (هرم: مقطعان تحت وواحد فوق بالنص، صف، شبكة، يمين ويسار، واحد كبير واثنان صغيران، واحداً بعد الآخر، معاً…). إذا لم يصف شيئاً، فأنت المخرج: اختر بنفسك أحدث وأفخم تخطيط يناسب عدد المقاطع ونوع الإعلان، كما في أدلة الحرفة وإعلانات الإطلاق الحديثة (مثلاً: واحد بعد الآخر بنافذة كبيرة مع عنوان متحرك، أو بطاقات متتالية بعمق ومسافات مدروسة، أو هرم، أو شبكة تنكشف تدريجياً، أو صف يمر أفقياً)، ولا تكرر نفس التخطيط في كل فيديو. خصّص لها مشهداً كاملاً في الوسط، ونحو 3 ثوانٍ لكل مقطع على الأقل.
+اكتب في أول الملف تعليقاً بالشكل الدقيق: <!-- CLIPS: [{"n":1,"start":20,"end":26,"x":0.31,"y":0.22,"w":0.38,"h":0.26,"enter":"fade","bg":false}] -->
+- n رقم المقطع بالترتيب أعلاه (يجوز أن يظهر المقطع نفسه أكثر من مرة)، start وend بالثواني، وكل مقطع يظهر 2 ثانية على الأقل.
+- x وy وw وh أجزاء من عرض الشاشة وارتفاعها (من 0 إلى 1)، ومن الزاوية العليا اليسرى؛ الصندوق كله داخل الشاشة مع هامش 4% على الأقل، والمقاطع لا تتداخل إذا ظهرت معاً. المقطع يُعرض داخل صندوقه كاملاً بإطار أبيض وزوايا مدوّرة، بنسبة أبعاده الأصلية (الفيديو العمودي يناسبه صندوق أطول من عرضه).
+- enter طريقة الدخول: fade أو left أو right أو up أو down. وbg: true إذا أردت أن تهدّئ المنصة كل ما خلف المقاطع (تغبيش وتغميق).
+- علّم المشهد الذي فيه المقاطع في SCENES بـ "clips":true.
+في الصفحة نفسها: اترك أماكن الصناديق فاضية تماماً في أوقاتها (لا نص ولا بطاقة ولا إطار فوقها أو تحتها)، وخلفية ذلك المشهد هادئة، وأي عنوان لمقطع اكتبه خارج صندوقه (فوقه أو تحته) وفي نفس ثوانيه.`;
   const ideaFull = (contactsTxt ? `${idea}\nحسابات التواصل (تظهر كما هي): ${contactsTxt}` : idea) + photoTxt + clipTxt;
   const voiceIn = inp.voice && typeof inp.voice.id === "string" ? inp.voice : null;
   let vo = null, musicBuf = null, sentsOrig = [];

@@ -101,7 +101,7 @@ export async function layClips({ d, base, clips, out, W, H, FPS }) {
     // «خلفية سادة ورا مقاطعك» (270): while a window with bg:true shows, the picture behind it melts into a soft, darker blur of its own colours,
     // so no text or card of the scene shows through; windows shown together (orbit) share one backdrop. It fades in and out with them.
     const spans = [];
-    for (const c of ok) if (c.mode !== "full" && c.bg === true) { const last = spans.at(-1); if (last && c.s <= last.e + 0.05) last.e = Math.max(last.e, c.e); else spans.push({ s: c.s, e: c.e }); }
+    for (const c of [...ok].sort((p, q) => p.s - q.s)) if (c.mode !== "full" && c.bg === true) { const last = spans.at(-1); if (last && c.s <= last.e + 0.05) last.e = Math.max(last.e, c.e); else spans.push({ s: c.s, e: c.e }); }
     if (spans.length) {
       const BR = Math.max(8, Math.round(Math.min(W, H) / 14));
       chains.push(`[0:v]split=${spans.length + 1}[bb0]${spans.map((_, j) => `[bs${j}]`).join("")}`);
@@ -145,7 +145,7 @@ export async function layMine({ d, base, clips, out, W, H, FPS }) {
     // «خلفية سادة ورا مقاطعك» (270): while a window with bg:true shows, the picture behind it melts into a soft, darker blur of its own colours,
     // so no text or card of the scene shows through; windows shown together (orbit) share one backdrop. It fades in and out with them.
     const spans = [];
-    for (const c of ok) if (c.mode !== "full" && c.bg === true) { const last = spans.at(-1); if (last && c.s <= last.e + 0.05) last.e = Math.max(last.e, c.e); else spans.push({ s: c.s, e: c.e }); }
+    for (const c of [...ok].sort((p, q) => p.s - q.s)) if (c.mode !== "full" && c.bg === true) { const last = spans.at(-1); if (last && c.s <= last.e + 0.05) last.e = Math.max(last.e, c.e); else spans.push({ s: c.s, e: c.e }); }
     if (spans.length) {
       const BR = Math.max(8, Math.round(Math.min(W, H) / 14));
       chains.push(`[0:v]split=${spans.length + 1}[bb0]${spans.map((_, j) => `[bs${j}]`).join("")}`);
@@ -165,6 +165,18 @@ export async function layMine({ d, base, clips, out, W, H, FPS }) {
         chains.push(`[${i + 1}:v]trim=start=${from}:duration=${len},setpts=PTS-STARTPTS+${S}/TB,scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=${FPS},format=yuv420p[k${i}]`);
         const D = 0.3;
         chains.push(`${cur}[k${i}]overlay=enable='between(t,${S},${E})':x='if(lt(t,${S}+${D}),W*pow(1-(t-${S})/${D},3),if(gt(t,${E}-${D}),-W*pow((t-(${E}-${D}))/${D},3),0))':eof_action=pass[v${i}]`);
+      } else if (c.box && [c.box.x, c.box.y, c.box.w, c.box.h].every(Number.isFinite)) {
+        // 271 «صندوق المصمم»: the exact box the designer drew from the customer's words (fractions of the screen); the clip fits inside it whole,
+        // centred, white-framed with round corners, and comes in as he chose (fade, or a short slide from left / right / up / down with a fade)
+        const bx = Math.round(W * c.box.x), by = Math.round(H * c.box.y), BW = Math.max(40, Math.round(W * c.box.w)), BH = Math.max(40, Math.round(H * c.box.h));
+        const b = Math.max(4, Math.round(W * 0.006)), R = Math.round(Math.min(BW, BH) * 0.06), D = 0.4;
+        const iw = Math.max(16, Math.floor((BW - 2 * b) / 2) * 2), ih = Math.max(16, Math.floor((BH - 2 * b) / 2) * 2);
+        chains.push(`[${i + 1}:v]trim=start=${from}:duration=${len},setpts=PTS-STARTPTS+${S}/TB,scale=w=${iw}:h=${ih}:force_original_aspect_ratio=decrease,pad=iw+${2 * b}:ih+${2 * b}:${b}:${b}:white,fps=${FPS},format=yuva420p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='255*(1-gt(hypot(max(0,abs(X-W/2)-(W/2-${R})),max(0,abs(Y-H/2)-(H/2-${R}))),${R}))',fade=t=in:st=${S}:d=${D}:alpha=1,fade=t=out:st=${(c.e - D).toFixed(3)}:d=${D}:alpha=1[k${i}]`);
+        const X = `${bx}+(${BW}-w)/2`, Y = `${by}+(${BH}-h)/2`, dist = Math.round(W * 0.08);
+        const k = `(if(lt(t,${S}+${D}),pow(1-(t-${S})/${D},3),0))`; // 1 → 0 over the entrance
+        const xe = c.enter === "left" ? `${X}-${dist}*${k}` : c.enter === "right" ? `${X}+${dist}*${k}` : X;
+        const ye = c.enter === "up" ? `${Y}+${dist}*${k}` : c.enter === "down" ? `${Y}-${dist}*${k}` : Y;
+        chains.push(`${cur}[k${i}]overlay=enable='between(t,${S},${E})':x='${xe}':y='${ye}':format=auto:eof_action=pass,format=yuv420p[v${i}]`);
       } else {
         // a framed window: where (left / right / center / top / bottom / the four corners) and how big (s / m / l) as the director or the customer chose
         const SZ = { s: [0.3, 0.25], m: [0.44, 0.36], l: [0.62, 0.5] }[["s", "m", "l"].includes(c.size) ? c.size : "m"];
