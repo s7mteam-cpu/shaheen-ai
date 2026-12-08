@@ -21,7 +21,8 @@ import "@fontsource/changa/arabic-400.css";
 import "@fontsource/changa/arabic-700.css";
 import "@fontsource/amiri/arabic-400.css";
 import "@fontsource/amiri/arabic-700.css";
-import { applyEdits, applyEls, applyFont, applyLogo, currentFont, extractColors, extractTexts, injectShots } from "@/lib/htmlKit";
+import { applyAdds, applyEdits, applyEls, applyFont, applyLogo, currentFont, extractColors, extractTexts, injectShots, type AddCard } from "@/lib/htmlKit";
+import { FxTimeline, type TlPick, type TlRow } from "@/components/app/FxTimeline";
 import { injectLibs } from "@/lib/fxCaps";
 import { withClock } from "@/lib/gemClock";
 import { ERR_SNIPPET } from "@/lib/freeErrSnippet";
@@ -62,8 +63,10 @@ function fontCssFor(family: string): Promise<string> {
   })().catch(() => "");
   fontCache.set(family, job); return job;
 }
-type Rail = "texts" | "design" | "audio" | "ai";
-const RAIL: [Rail, string, string][] = [["texts", "✍️", "النصوص"], ["design", "🎨", "التصميم"], ["audio", "🎚️", "الصوت"], ["ai", "✨", "بالوصف"]];
+type Rail = "texts" | "add" | "design" | "audio" | "ai";
+const RAIL: [Rail, string, string][] = [["texts", "✍️", "النصوص"], ["add", "➕", "أضف نص"], ["design", "🎨", "التصميم"], ["audio", "🎚️", "الصوت"], ["ai", "✨", "بالوصف"]];
+/** one clicked element's edits (274: its own colours and the seconds it shows) */
+type El = { hide?: boolean; s: number; x: number; y: number; fg?: string; bg?: string; bd?: string; sh?: string; a?: number; b?: number };
 const G = ({ on, children }: { on: boolean; children: React.ReactNode }) => <div className={on ? "flex flex-col gap-4" : "hidden"}>{children}</div>;
 const Sub = ({ children }: { children: React.ReactNode }) => <h3 className="text-[13px] font-semibold text-subtle">{children}</h3>;
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -109,7 +112,9 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
   const [rail, setRail] = useState<Rail>("texts");
   // click-to-edit: pick an element in the video, then drag / resize / hide it
   const [pick, setPick] = useState(false);
-  const [els, setEls] = useState<Record<string, { hide?: boolean; s: number; x: number; y: number }>>({});
+  const [els, setEls] = useState<Record<string, El>>({});
+  const [adds, setAdds] = useState<AddCard[]>([]); // «أضف نص» (274)
+  const [tlPicked, setTlPicked] = useState<TlPick>(null);
   const [selEl, setSelEl] = useState<{ sel: string; text: string; keys?: string[] } | null>(null);
   // «أصوات الموشن» (each kept sound: remove, move, add from the library; heard live while the preview plays), «مقاطعك» (remove), «المشاهد» (as the page reports them)
   const [sfxL, setSfxL] = useState(data.sfxList ?? []);
@@ -119,11 +124,11 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
   const [cat, setCat] = useState<{ kit: { f: string; n: string; c: string }[] } | null>(null), [q, setQ] = useState("");
   const lastT = useRef(0), sfxRef = useRef(sfxL); sfxRef.current = sfxL;
   const fire = (from: number, to: number) => { if (to <= from || to - from > 0.6) return; for (const x of sfxRef.current) if (x.t > from && x.t <= to) { try { const a = new Audio(`/sfx/${x.rel}`); a.volume = Math.min(1, x.vol * 2.2); void a.play().catch(() => {}); } catch {} } };
-  const elList = useMemo(() => Object.entries(els).filter(([, e]) => e.hide || e.s !== 1 || e.x !== 0 || e.y !== 0).map(([sel, e]) => ({ sel, ...e })), [els]);
+  const elList = useMemo(() => Object.entries(els).filter(([, e]) => e.hide || e.s !== 1 || e.x !== 0 || e.y !== 0 || e.fg || e.bg || e.bd || e.sh || e.a !== undefined).map(([sel, e]) => ({ sel, ...e })), [els]);
   const pickRef = useRef({ pick, els, sel: selEl?.sel ?? "" }); pickRef.current = { pick, els, sel: selEl?.sel ?? "" };
   const sendPick = useCallback(() => { const p = pickRef.current; iframe.current?.contentWindow?.postMessage({ type: "pick", on: p.pick, sel: p.sel, bases: Object.fromEntries(Object.entries(p.els).map(([k, e]) => [k, { x: e.x, y: e.y }])) }, "*"); }, []);
   useEffect(() => { sendPick(); }, [pick, selEl?.sel, sendPick]);
-  const editEl = (fn: (e: { hide?: boolean; s: number; x: number; y: number }) => { hide?: boolean; s: number; x: number; y: number }) => { if (selEl) setEls((p) => ({ ...p, [selEl.sel]: fn(p[selEl.sel] ?? { s: 1, x: 0, y: 0 }) })); };
+  const editEl = (fn: (e: El) => El) => { if (selEl) setEls((p) => ({ ...p, [selEl.sel]: fn(p[selEl.sel] ?? { s: 1, x: 0, y: 0 }) })); };
   const [fontCss, setFontCss] = useState<Record<string, string>>({});
   useEffect(() => { let dead = false; fontCssFor(font).then((css) => { if (!dead && css) setFontCss((p) => (p[font] === css ? p : { ...p, [font]: css })); }); return () => { dead = true; }; }, [font]);
   const [startAt, setStartAt] = useState(Math.min(2, seconds));
@@ -184,6 +189,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
         let p = applyEdits(raw, { texts: vals, hex });
         p = applyFont(p, font);
         p = applyEls(p, elList);
+        p = applyAdds(p, adds, seconds);
         p = applyLogo(p, logo && logoSrc ? { src: logoSrc, ...logo.box } : null);
         p = injectShots(p, shotData);
         p = injectLibs(p, window.location.origin); // 3D / motion libraries: the saved page only marks where they go
@@ -193,7 +199,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
       } catch { setError(L("تعذّر تطبيق التعديل")); }
     }, 450);
     return () => clearTimeout(id);
-  }, [raw, vals, hex, font, logo, logoSrc, fontCss, elList, shotData]);
+  }, [raw, vals, hex, font, logo, logoSrc, fontCss, elList, adds, shotData]); // eslint-disable-line react-hooks/exhaustive-deps
   const srcDoc = useMemo(() => (doc ? withClock(doc, startAt, auto, seconds) : null), [doc, startAt, auto, seconds]);
 
   // preview sound: voice + music + the customer's own sound follow the page clock
@@ -244,9 +250,57 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
   const textsChanged = fields.some((f) => (vals[f.key] ?? f.value) !== f.value);
   const sfxChanged = JSON.stringify(sfxL) !== JSON.stringify(data.sfxList ?? []);
   const regen = vOpen && !!data.scenes;
-  const changed = textsChanged || colors.some((c) => (hex[c] ?? c) !== c) || font !== baseFont || (logo?.path ?? "") !== (data.logo?.path ?? "") || JSON.stringify(logo?.box ?? null) !== JSON.stringify(data.logo?.box ?? null) || musicOff !== data.musicOff || instruction.trim().length > 2 || regen || mixChanged || elList.length > 0 || sfxChanged || mineOff.length > 0 || Object.keys(mineAt).length > 0;
+  const changed = textsChanged || colors.some((c) => (hex[c] ?? c) !== c) || font !== baseFont || (logo?.path ?? "") !== (data.logo?.path ?? "") || JSON.stringify(logo?.box ?? null) !== JSON.stringify(data.logo?.box ?? null) || musicOff !== data.musicOff || instruction.trim().length > 2 || regen || mixChanged || elList.length > 0 || sfxChanged || mineOff.length > 0 || Object.keys(mineAt).length > 0 || adds.length > 0;
   const changedLogo = (logo?.path ?? "") !== (data.logo?.path ?? "") || JSON.stringify(logo?.box ?? null) !== JSON.stringify(data.logo?.box ?? null);
   const cost = data.editCost * (1 + (instruction.trim().length > 2 ? 1 : 0) + (regen ? 1 : 0));
+
+  // «↶ تراجع / ↷ إعادة» (274): every studio change (texts, colours, font, elements, added texts, sounds, clips) is one step back or forward
+  const ready = raw !== null && fields.every((f) => f.key in vals);
+  const snap = useMemo(() => JSON.stringify({ vals, hex, font, els, adds, sfxL, mineAt, mineOff }), [vals, hex, font, els, adds, sfxL, mineAt, mineOff]);
+  const hist = useRef<{ past: string[]; fut: string[]; cur: string | null; skip: boolean }>({ past: [], fut: [], cur: null, skip: false });
+  const [, bumpHist] = useState(0);
+  useEffect(() => {
+    if (!ready) return;
+    const hh = hist.current;
+    if (hh.cur === null || hh.skip) { hh.cur = snap; hh.skip = false; return; }
+    const id = setTimeout(() => { if (snap !== hh.cur) { hh.past.push(hh.cur!); if (hh.past.length > 80) hh.past.shift(); hh.fut = []; hh.cur = snap; bumpHist((x) => x + 1); } }, 450);
+    return () => clearTimeout(id);
+  }, [snap, ready]);
+  const restore = (j: string) => { const o = JSON.parse(j); hist.current.skip = true; setVals(o.vals); setHex(o.hex); setFont(o.font); setEls(o.els); setAdds(o.adds); setSfxL(o.sfxL); setMineAt(o.mineAt); setMineOff(o.mineOff); };
+  const undo = () => { const hh = hist.current; const prev = hh.past.pop(); if (!prev || hh.cur === null) return; hh.fut.push(hh.cur); hh.cur = prev; restore(prev); bumpHist((x) => x + 1); };
+  const redo = () => { const hh = hist.current; const nx = hh.fut.pop(); if (!nx || hh.cur === null) return; hh.past.push(hh.cur); hh.cur = nx; restore(nx); bumpHist((x) => x + 1); };
+  const undoRef = useRef({ undo, redo }); undoRef.current = { undo, redo };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { const tg = e.target as HTMLElement | null; if (tg && /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)) return; if (!(e.ctrlKey || e.metaKey)) return; const key = e.key.toLowerCase(); if (key === "z" && !e.shiftKey) { e.preventDefault(); undoRef.current.undo(); } else if (key === "y" || (key === "z" && e.shiftKey)) { e.preventDefault(); undoRef.current.redo(); } };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  }, []);
+
+  // «الخط الزمني للعناصر» (274): scenes, the elements he edited (the seconds each shows), his added texts, the sounds and his clips, each its own block
+  const elName = (sel: string) => { const sc = scenes.find((c) => sel === c.sel || sel.startsWith(`${c.sel} > `)); return sc ? `${L("عنصر")} · ${sc.text.slice(0, 18)}` : L("عنصر"); };
+  const tlRows: TlRow[] = [
+    { key: "scene", name: L("المشاهد"), color: "#3f4f7a", items: scenes.map((c, i) => ({ id: String(i), s: c.s, e: Math.min(seconds, c.e), label: `${i + 1} · ${c.text.slice(0, 24)}` })) },
+    { key: "el", name: L("عناصرك"), color: "#8a5a1f", hint: L("حدّد عنصر بالفيديو وعدّله، وبيطلع هون"), items: elList.map((e) => ({ id: e.sel, s: e.a ?? 0, e: e.b ?? seconds, label: elName(e.sel), off: !!e.hide, move: !e.hide, size: !e.hide })) },
+    { key: "add", name: L("نصوصك"), color: "#1f7a5a", hint: L("أضف نص من تبويب «أضف نص»"), items: adds.map((a, i) => ({ id: String(i), s: a.s, e: a.e, label: a.text || L("نص"), move: true, size: true })) },
+    { key: "sfx", name: L("الأصوات"), color: "#6a3f8a", items: sfxL.map((x, i) => ({ id: String(i), s: x.t, e: Math.min(seconds, x.t + 0.6), label: x.rel.split("/").pop()?.replace(/\.mp3$/, "") ?? "", move: true })) },
+    ...((data.mine ?? []).length ? [{ key: "mine", name: L("مقاطعك"), color: "#2b6fa8", items: (data.mine ?? []).map((m0) => { const m = { ...m0, ...(mineAt[m0.id] ?? {}) }; return { id: m0.id, s: m.s, e: m.e, label: m0.note || L("مقطعك"), off: mineOff.includes(m0.id), move: true, size: true }; }) }] : []),
+  ];
+  const tlMove = (row: string, id: string, s0: number, e0: number) => {
+    if (row === "el") setEls((p) => ({ ...p, [id]: { ...(p[id] ?? { s: 1, x: 0, y: 0 }), a: s0, b: e0 } }));
+    else if (row === "add") setAdds((p) => p.map((a, i) => (String(i) === id ? { ...a, s: s0, e: e0 } : a)));
+    else if (row === "sfx") setSfxL((p) => p.map((x, i) => (String(i) === id ? { ...x, t: s0 } : x)));
+    else if (row === "mine") { const m0 = (data.mine ?? []).find((m) => m.id === id); if (m0) setMineAt((q) => ({ ...q, [id]: { ...(q[id] ?? {}), s: s0, e: e0 } })); }
+  };
+  const tlDelete = (row: string, id: string) => {
+    if (row === "el") setEls((p) => ({ ...p, [id]: { ...(p[id] ?? { s: 1, x: 0, y: 0 }), hide: !p[id]?.hide } }));
+    else if (row === "add") setAdds((p) => p.filter((_, i) => String(i) !== id));
+    else if (row === "sfx") setSfxL((p) => p.filter((_, i) => String(i) !== id));
+    else if (row === "mine") setMineOff((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+    setTlPicked(null);
+  };
+  const tlPick = (pk: TlPick) => { setTlPicked(pk); if (pk?.row === "el") { setSelEl({ sel: pk.id, text: elName(pk.id) }); if (!pick) { if (playing) post("pause"); setPick(true); } } };
+  const newAdd = () => setAdds((p) => [...p, { text: L("نص جديد"), s: +Math.min(seconds - 1, t).toFixed(2), e: +Math.min(seconds, t + 3).toFixed(2), x: 50, y: 30, size: "m" as const, bg: "#ffffff", fg: "#111111" }].slice(0, 12));
+  const setAdd = (i: number, patch: Partial<AddCard>) => setAdds((p) => p.map((a, j) => (j === i ? { ...a, ...patch } : a)));
+  const curEl: El = selEl ? els[selEl.sel] ?? { s: 1, x: 0, y: 0 } : { s: 1, x: 0, y: 0 };
 
   async function uploadLogo(f: File) {
     setBusy(true); setError("");
@@ -258,7 +312,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
     try {
       const texts = Object.fromEntries(fields.filter((f) => (vals[f.key] ?? f.value) !== f.value).map((f) => [f.key, vals[f.key]]));
       const hx = Object.fromEntries(colors.filter((c) => (hex[c] ?? c) !== c).map((c) => [c, hex[c]]));
-      const r = await fetch("/api/free-motion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "gemedit", fromJob: jobId, ...(sfxChanged ? { sfxList: sfxL } : {}), ...(mineOff.length ? { mineOff } : {}), ...(Object.keys(mineAt).length ? { mineAt } : {}), texts, hex: hx, els: elList, font, logo: logo ? { path: logo.path, box: logo.box } : null, musicOff, mix: curMix, instruction: instruction.trim(), ...(regen ? { voiceEdit: { mode: "regen", sentences: lines, dialect: dialect || undefined, vtype, voice: voiceId || undefined, rewrite, translateTo: lang || undefined } } : {}) }) });
+      const r = await fetch("/api/free-motion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "gemedit", fromJob: jobId, ...(sfxChanged ? { sfxList: sfxL } : {}), ...(mineOff.length ? { mineOff } : {}), ...(Object.keys(mineAt).length ? { mineAt } : {}), texts, hex: hx, els: elList, ...(adds.length ? { adds } : {}), font, logo: logo ? { path: logo.path, box: logo.box } : null, musicOff, mix: curMix, instruction: instruction.trim(), ...(regen ? { voiceEdit: { mode: "regen", sentences: lines, dialect: dialect || undefined, vtype, voice: voiceId || undefined, rewrite, translateTo: lang || undefined } } : {}) }) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error ?? L("صار خطأ، حاول مرة ثانية."));
       onSent(d.jobId);
@@ -268,10 +322,12 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
   return (
     <>
       {cropFile && <LogoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadLogo(f); }} />}
-      <EditorFrame fill dark bare title={L("استوديو الفيديو الجاهز — شاهين")} actions={
+      <EditorFrame fill dark bare title={L("استوديو الفيديو الجاهز — شاهين")} actions={<div className="flex items-center gap-2">
+        <button type="button" onClick={undo} disabled={!hist.current.past.length} title={L("تراجع (Ctrl+Z)")} className="rounded-lg border border-white/25 px-2.5 py-1.5 text-[14px] text-white disabled:opacity-40">↶</button>
+        <button type="button" onClick={redo} disabled={!hist.current.fut.length} title={L("إعادة (Ctrl+Y)")} className="rounded-lg border border-white/25 px-2.5 py-1.5 text-[14px] text-white disabled:opacity-40">↷</button>
         <button type="button" disabled={busy || !changed || balance < cost} onClick={save} className="btn btn-gold px-5 py-2 text-[14px] shadow-lg disabled:opacity-60">
           {busy ? L("جاري الإرسال…") : LT(`🎞 احفظ كفيديو جديد (${cost} ريشة)`, `🎞 Save as a new video (${cost} credits)`)}
-        </button>}>
+        </button></div>}>
       <div className="flex min-h-0 flex-1 flex-col">
       <div className="grid grid-cols-1 lg:min-h-0 lg:flex-1 lg:grid-cols-[74px_250px_minmax(0,1fr)_260px]">
         <nav aria-label={L("الأدوات")} className="order-2 flex items-center gap-1.5 overflow-x-auto border-[var(--st-line)] bg-[var(--st-rail)] px-1 py-2.5 [scrollbar-width:none] max-lg:border-t lg:order-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-l">
@@ -428,6 +484,29 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
           )}
 
           </G>
+          <G on={rail === "add"}>
+          <Card more open title={L("أضف نص أو بطاقة")} icon="➕">
+            <p className="text-[12px] text-subtle">{L("يطلع بالثانية اللي واقف عليها، وتقدر تغيّر وقته من الخط الزمني تحت.")}</p>
+            <button type="button" onClick={newAdd} disabled={adds.length >= 12} className="btn btn-gold self-start px-3 py-1.5 text-[13px] disabled:opacity-50">{L("➕ أضف نص هون")} ({fmt(t)})</button>
+            {adds.map((a, i) => (
+              <div key={i} className="flex flex-col gap-1.5 rounded-xl border border-line p-2 text-[12px]">
+                <input dir="auto" value={a.text} maxLength={120} onChange={(e) => setAdd(i, { text: e.target.value })} className="field !py-1.5 text-[14px]" placeholder={L("النص")} />
+                <input dir="auto" value={a.sub ?? ""} maxLength={120} onChange={(e) => setAdd(i, { sub: e.target.value })} className="field !py-1 text-[12px]" placeholder={L("سطر ثاني (اختياري)")} />
+                <div className="flex flex-wrap items-center gap-2">
+                  {(["s", "m", "l"] as const).map((z) => <button key={z} type="button" className={`rounded border px-1.5 py-0.5 ${a.size === z ? "border-gold-500 bg-gold-500/10 font-bold" : "border-line"}`} onClick={() => setAdd(i, { size: z })}>{L(z === "s" ? "صغير" : z === "m" ? "وسط" : "كبير")}</button>)}
+                  <label className="flex items-center gap-1">{L("الخلفية")}<input type="color" value={a.bg} onChange={(e) => setAdd(i, { bg: e.target.value })} className="h-6 w-8 rounded border border-line" /></label>
+                  <label className="flex items-center gap-1">{L("النص")}<input type="color" value={a.fg} onChange={(e) => setAdd(i, { fg: e.target.value })} className="h-6 w-8 rounded border border-line" /></label>
+                </div>
+                <label className="flex items-center gap-2">{L("يمين ويسار")}<input type="range" dir="ltr" min={5} max={95} value={a.x} onChange={(e) => setAdd(i, { x: Number(e.target.value) })} className="flex-1" /></label>
+                <label className="flex items-center gap-2">{L("فوق وتحت")}<input type="range" dir="ltr" min={5} max={90} value={a.y} onChange={(e) => setAdd(i, { y: Number(e.target.value) })} className="flex-1" /></label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="flex items-center gap-1">{L("من")}<input type="number" dir="ltr" min={0} max={seconds} step={0.1} value={a.s} onChange={(e) => { const v = Math.max(0, Math.min(seconds - 0.5, Number(e.target.value) || 0)); setAdd(i, { s: v, e: Math.max(v + 0.5, a.e) }); }} className="w-16 rounded border border-line px-1 py-0.5" /></label>
+                  <label className="flex items-center gap-1">{L("لحد")}<input type="number" dir="ltr" min={0} max={seconds} step={0.1} value={a.e} onChange={(e) => setAdd(i, { e: Math.max(a.s + 0.5, Math.min(seconds, Number(e.target.value) || 0)) })} className="w-16 rounded border border-line px-1 py-0.5" /></label>
+                  <button type="button" className="ms-auto text-[12px] font-semibold text-red-700" onClick={() => setAdds((p) => p.filter((_, j) => j !== i))}>{L("🗑 احذف")}</button>
+                </div>
+              </div>))}
+          </Card>
+          </G>
           <G on={rail === "ai"}>
           <Card more open title={L("تعديل بالوصف (بالذكاء)")} icon="✨">
             <p className="text-[13px] text-subtle">{L("اوصف اللي تبغاه بكلامك: الخلفية، مكان النص وحركته، إضافة أيقونة، تأثير... والذكاء يعدّل التصميم. توقيت المشاهد والصوت يبقون كما هم.")}</p>
@@ -457,6 +536,29 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
                       <button type="button" className="chip" disabled={selEl.sel.split(" > ").length <= 2} onClick={() => setSelEl({ sel: selEl.sel.split(" > ").slice(0, -1).join(" > "), text: "" })}>{L("⬆ حدّد المجموعة الأكبر")}</button>
                       <button type="button" className="chip" onClick={() => editEl(() => ({ s: 1, x: 0, y: 0 }))}>{L("↺ أصله")}</button>
                     </div>
+                    <div className="flex flex-col gap-1.5 rounded-xl border border-[var(--st-line)] p-2">
+                      <span className="text-[12px] font-bold text-[var(--st-muted)]">🎨 {L("ألوانه")}</span>
+                      {([["fg", "النص"], ["bg", "الخلفية"], ["bd", "الإطار"], ["sh", "الشكل المرسوم"]] as const).map(([k, n]) => (
+                        <label key={k} className="flex items-center justify-between gap-2 text-[12px]">
+                          <span>{L(n)}</span>
+                          <span className="flex items-center gap-1">
+                            <input type="color" value={curEl[k] ?? (k === "fg" ? "#ffffff" : "#000000")} onChange={(e) => editEl((x) => ({ ...x, [k]: e.target.value }))} className="h-7 w-10 cursor-pointer rounded border border-[var(--st-line)] bg-transparent" aria-label={L(`لون ${n}`)} />
+                            {curEl[k] && <button type="button" className="px-1 text-[12px] text-[var(--st-muted)]" onClick={() => editEl((x) => { const y = { ...x }; delete y[k]; return y; })} title={L("رجّع لونه الأصلي")}>✕</button>}
+                          </span>
+                        </label>))}
+                    </div>
+                    <div className="flex flex-col gap-1.5 rounded-xl border border-[var(--st-line)] p-2">
+                      <span className="text-[12px] font-bold text-[var(--st-muted)]">⏱ {L("وقت ظهوره (بالثانية)")}</span>
+                      <div className="flex flex-wrap items-center gap-2 text-[12px]">
+                        <label className="flex items-center gap-1">{L("من")}<input type="number" dir="ltr" min={0} max={seconds} step={0.1} value={curEl.a ?? 0} onChange={(e) => { const v = Math.max(0, Math.min(seconds - 0.3, Number(e.target.value) || 0)); editEl((x) => ({ ...x, a: v, b: Math.max(v + 0.3, x.b ?? seconds) })); }} className="w-16 rounded border border-[var(--st-line)] bg-transparent px-1 py-0.5" /></label>
+                        <label className="flex items-center gap-1">{L("لحد")}<input type="number" dir="ltr" min={0} max={seconds} step={0.1} value={curEl.b ?? seconds} onChange={(e) => { const v = Math.max(0.3, Math.min(seconds, Number(e.target.value) || 0)); editEl((x) => ({ ...x, a: Math.min(x.a ?? 0, v - 0.3), b: v })); }} className="w-16 rounded border border-[var(--st-line)] bg-transparent px-1 py-0.5" /></label>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button type="button" className="chip" onClick={() => editEl((x) => ({ ...x, a: +t.toFixed(2), b: Math.max(+t.toFixed(2) + 0.3, x.b ?? seconds) }))}>{L("يبدأ من هلأ")}</button>
+                        <button type="button" className="chip" onClick={() => editEl((x) => ({ ...x, a: Math.min(x.a ?? 0, +t.toFixed(2) - 0.3), b: +t.toFixed(2) }))}>{L("يختفي هلأ")}</button>
+                        {curEl.a !== undefined && <button type="button" className="chip" onClick={() => editEl((x) => { const y = { ...x }; delete y.a; delete y.b; return y; })}>{L("كل وقته الأصلي")}</button>}
+                      </div>
+                    </div>
                   </>
                 )}
               </div>
@@ -480,6 +582,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
           voice={data.hasVoice ? { at: 0, dur: seconds } : null} music={!musicOff && !!data.musicUrl}
           own={own ? { at: own.at ?? 0, len: Math.max(0.5, Math.min((own.end ?? own.dur ?? seconds) - (own.start ?? 0), seconds - (own.at ?? 0))), name: own.name } : null}
           onOwnMove={(at) => own && setOwn({ ...own, at: +at.toFixed(1) })} onSeek={seek} />
+        <FxTimeline total={seconds} t={t} playing={playing} onToggle={toggle} onSeek={seek} rows={tlRows} picked={tlPicked} onPick={tlPick} onMove={tlMove} onDelete={tlDelete} onPlayItem={(row, id) => { if (row !== "sfx") return; const x = sfxL[Number(id)]; if (x) { try { void new Audio(`/sfx/${x.rel}`).play(); } catch {} } }} />
       </div>
       </div>
       </EditorFrame>

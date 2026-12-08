@@ -88,25 +88,39 @@ export function applyLogo(html: string, logo: { src: string; x: number; y: numbe
   return /<\/body>/i.test(clean) ? clean.replace(/<\/body>/i, tag + "</body>") : clean + tag;
 }
 
-export type ElEdit = { sel: string; hide?: boolean; s?: number; x?: number; y?: number };
+export type ElEdit = { sel: string; hide?: boolean; s?: number; x?: number; y?: number; fg?: string; bg?: string; bd?: string; sh?: string; a?: number; b?: number };
 const SEL_RE = /^body(?: > :nth-child\(\d{1,3}\)){1,30}$/;
-/** element edits made by clicking in the studio: only a strict structural path and clamped numbers get through */
+/** element edits made by clicking in the studio: only a strict structural path, clamped numbers and plain #rrggbb colours get through.
+ *  274: fg = its text colour, bg = its background, bd = its border, sh = the fill of its drawn shapes (SVG), a / b = the seconds it shows from / until. */
 export function cleanEls(list: unknown): ElEdit[] {
   const out: ElEdit[] = [];
   const n = (v: unknown, d: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number.isFinite(Number(v)) ? Number(v) : d));
-  for (const e of Array.isArray(list) ? list.slice(0, 40) : []) {
+  const hx = (v: unknown) => (/^#[0-9a-f]{6}$/i.test(String(v ?? "")) ? String(v).toLowerCase() : undefined);
+  for (const e of Array.isArray(list) ? list.slice(0, 60) : []) {
     const o = (e ?? {}) as Record<string, unknown>;
     if (typeof o.sel !== "string" || !SEL_RE.test(o.sel)) continue;
-    out.push({ sel: o.sel, hide: o.hide === true, s: Math.round(n(o.s, 1, 0.3, 3) * 100) / 100, x: Math.round(n(o.x, 0, -2000, 2000)), y: Math.round(n(o.y, 0, -2000, 2000)) });
+    const a = Number.isFinite(Number(o.a)) && o.a !== null && o.a !== "" ? Math.round(n(o.a, 0, 0, 600) * 100) / 100 : undefined;
+    const b = Number.isFinite(Number(o.b)) && o.b !== null && o.b !== "" ? Math.round(n(o.b, 0, 0, 600) * 100) / 100 : undefined;
+    const fg = hx(o.fg), bg = hx(o.bg), bd = hx(o.bd), sh = hx(o.sh);
+    out.push({ sel: o.sel, hide: o.hide === true, s: Math.round(n(o.s, 1, 0.3, 3) * 100) / 100, x: Math.round(n(o.x, 0, -2000, 2000)), y: Math.round(n(o.y, 0, -2000, 2000)), ...(fg ? { fg } : {}), ...(bg ? { bg } : {}), ...(bd ? { bd } : {}), ...(sh ? { sh } : {}), ...(a !== undefined && b !== undefined && b > a + 0.2 ? { a, b } : {}) });
   }
   return out;
 }
-/** hide / move / resize the chosen elements with one style block (the page's own animations keep running: translate and scale are separate from transform) */
+/** hide / move / resize / recolour the chosen elements with one style block (the page's own animations keep running: translate and scale are separate from transform);
+ *  an element with a time window (a…b) shows only between those seconds, read from the page clock (the same virtual clock in the preview and the recorder). */
 export function applyEls(html: string, list: unknown) {
   const els = cleanEls(list);
   if (!els.length) return html;
-  const css = els.map((e) => (e.hide ? `${e.sel}{visibility:hidden !important}` : `${e.sel}{translate:${e.x}px ${e.y}px !important;scale:${e.s} !important}`)).join("");
-  const tag = `<style data-shel="1">${css}</style>`;
+  const css = els.map((e) => {
+    if (e.hide) return `${e.sel}{visibility:hidden !important}`;
+    let r = `${e.sel}{translate:${e.x}px ${e.y}px !important;scale:${e.s} !important${e.bg ? `;background:${e.bg} !important` : ""}${e.bd ? `;border-color:${e.bd} !important;outline-color:${e.bd} !important` : ""}}`;
+    if (e.fg) r += `${e.sel},${e.sel} *{color:${e.fg} !important;-webkit-text-fill-color:${e.fg} !important}`;
+    if (e.sh) r += `${e.sel} :is(path,circle,rect,ellipse,polygon,polyline),${e.sel}:is(path,circle,rect,ellipse,polygon,polyline){fill:${e.sh} !important}`;
+    return r;
+  }).join("");
+  const win = els.filter((e) => !e.hide && e.a !== undefined && e.b !== undefined).map((e) => [e.sel, e.a, e.b]);
+  const js = win.length ? `<script data-shwin="1">(()=>{const W=${JSON.stringify(win)};const f=()=>{const t=performance.now()/1000;for(const [s,a,b] of W){let el=null;try{el=document.querySelector(s)}catch(e){}if(!el)continue;if(t>=a&&t<b){if(el.__shw){el.style.removeProperty("visibility");el.__shw=0}}else{el.style.setProperty("visibility","hidden","important");el.__shw=1}}requestAnimationFrame(f)};requestAnimationFrame(f)})()</script>` : "";
+  const tag = `<style data-shel="1">${css}</style>${js}`;
   return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, tag + "</head>") : /<body[^>]*>/i.test(html) ? html.replace(/<\/body>/i, tag + "</body>") : tag + html;
 }
 

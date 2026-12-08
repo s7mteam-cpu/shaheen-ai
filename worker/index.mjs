@@ -30,7 +30,7 @@ import { normalizeTemplate, verifyTemplate } from "./ingest.mjs";
 import { buildPreview } from "./freepreview.mjs";
 import { recordHtml, htmlStills, htmlPreviewDoc, htmlPdf } from "./htmlrec.mjs";
 import { FONT_LIB, FONT_IDS, freeFontCss } from "./fontlib.mjs";
-import { extractTexts, extractColors, applyEdits, applyFont, applyLogo, applyEls, injectShots } from "./htmlkit.mjs";
+import { extractTexts, extractColors, applyEdits, applyFont, applyLogo, applyEls, applyAdds, injectShots } from "./htmlkit.mjs";
 import { prepareHtml } from "./htmlprep.mjs";
 import { normalizeLibs, planVideo, geminiHtml, geminiEdit, geminiPrompt, unsafeHtml, missingContacts, sentencesOf, timeScenes } from "./gemflow.mjs";
 import { resolveAssets } from "./assets.mjs";
@@ -1539,6 +1539,7 @@ async function gemEditJob(job) {
     let page = applyEdits(before, { texts, hex });
     if (typeof inp.font === "string") page = applyFont(page, inp.font);
     page = applyEls(page, inp.els);
+    page = applyAdds(page, inp.adds, seconds); // «أضف نص» from the motion studio (274)
     if (ltr) page = page.replace(/(<html[^>]*?)\sdir=["']rtl["']/i, '$1 dir="ltr"');
     const editUsage = [];
     const instruction = typeof inp.instruction === "string" ? inp.instruction.replace(/\s+/g, " ").trim().slice(0, 600) : "";
