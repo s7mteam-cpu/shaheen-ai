@@ -102,8 +102,12 @@ export async function layClips({ d, base, clips, out, W, H, FPS }) {
       const len = (c.e - c.s).toFixed(3);
       args.push("-i", c.file);
       // the middle of the clip (where the motion is steady), filled to the frame, shifted to start at its cue
-      chains.push(`[${i + 1}:v]trim=start=0.6:duration=${len},setpts=PTS-STARTPTS+${c.s.toFixed(3)}/TB,scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=${FPS},format=yuv420p[k${i}]`);
-      chains.push(`${cur}[k${i}]overlay=enable='between(t,${c.s.toFixed(3)},${c.e.toFixed(3)})':eof_action=pass[v${i}]`);
+      // «الانتقالات»: how the clip comes in and goes out — "fade" (soft dissolve), "slide" (pushes in from the side), "whip" (a fast whip), "cut" (straight cut)
+      const tr = ["fade", "slide", "whip", "cut"].includes(c.tr) ? c.tr : "slide", S = c.s.toFixed(3), E = c.e.toFixed(3), D = tr === "whip" ? 0.16 : 0.3;
+      const fade = tr === "fade" ? `,fade=t=in:st=${S}:d=0.3:alpha=1,fade=t=out:st=${(c.e - 0.3).toFixed(3)}:d=0.3:alpha=1` : "";
+      chains.push(`[${i + 1}:v]trim=start=0.6:duration=${len},setpts=PTS-STARTPTS+${S}/TB,scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=${FPS},format=${tr === "fade" ? "yuva420p" : "yuv420p"}${fade}[k${i}]`);
+      const x = tr === "slide" || tr === "whip" ? `:x='if(lt(t,${S}+${D}),W*pow(1-(t-${S})/${D},3),if(gt(t,${E}-${D}),-W*pow((t-(${E}-${D}))/${D},3),0))'` : "";
+      chains.push(`${cur}[k${i}]overlay=enable='between(t,${S},${E})'${x}:eof_action=pass[v${i}]`);
       cur = `[v${i}]`;
     });
     await d.ff([...args, "-filter_complex", chains.join(";"), "-map", cur, "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", "-c:a", "copy", "-r", String(FPS), out]);

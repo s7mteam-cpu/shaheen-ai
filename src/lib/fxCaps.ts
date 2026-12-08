@@ -43,4 +43,12 @@ export const FX_BEHIND = /class\s*=\s*["'][^"']*\bfx-behind\b/i;
 export const onlyLayer = (page: string, which: "back" | "front") => { const css = `<style>${which === "back" ? ".cue:not(.fx-behind)" : ".cue.fx-behind"}{display:none!important}</style>`; const at = page.toLowerCase().lastIndexOf("</head>"); return at > 0 ? page.slice(0, at) + css + page.slice(at) : css + page; };
 
 /** «3D حقيقي»: the saved page only marks where the 3D library goes; for the studio preview it is loaded from the site's own copy */
-export const injectLibs = (html: string, origin: string) => String(html).replace(/<script\b[^>]*\bdata-lib\s*=\s*["']?(three|anime|gsap|studio3d)["']?[^>]*>\s*<\/script>/gi, (_m: string, k: string) => `<script src="${origin}/vendor/${k.toLowerCase()}.min.js"></script>`);
+export const injectLibs = (html: string, origin: string) => withLottie(String(html).replace(/<script\b[^>]*\bdata-lib\s*=\s*["']?(three|anime|gsap|studio3d)["']?[^>]*>\s*<\/script>/gi, (_m: string, k: string) => `<script src="${origin}/vendor/${k.toLowerCase()}.min.js"></script>`), origin);
+/** «حركات Lottie» in the studio preview: the player, the icons the page uses and our runtime, from the site's own copies (same files as the worker's) */
+function withLottie(html: string, origin: string) {
+  const used = [...new Set([...html.matchAll(/data-lottie\s*=\s*["']?([A-Za-z0-9]{2,30})/g)].map((m) => m[1]))].slice(0, 12);
+  if (!used.length) return html;
+  const tag = [`<script src="${origin}/vendor/lottie/lottie.min.js"></script>`, ...used.map((n) => `<script src="${origin}/vendor/lottie/${n}.js"></script>`), `<script src="${origin}/vendor/lottie/fxlot.js"></script>`].join("");
+  const at = html.toLowerCase().lastIndexOf("</body>");
+  return at > 0 ? html.slice(0, at) + tag + html.slice(at) : html + tag;
+}
