@@ -16,7 +16,8 @@ import { captionLayer, withCaps, injectPhotos, injectLibs, onlyLayer, FX_BEHIND,
 
 type Page = { a: number; b: number; html: string; els: ElEdit[] };
 type Data = { title: string; aspect: string; seconds: number; srcUrl: string; pages: Page[]; words: FxWord[]; captions: boolean; accent: string; editCost: number; photos?: Record<string, string>; /** «ورا المتحدث»: the cut-out speaker (a see-through video), when this montage has one */ matteUrl?: string; /** the montage's sound can be mixed again: which parts it has and their volumes (1 = as made) */ sound?: { sfx: boolean; music: boolean; gSfx: number; gMusic: number; list?: Sfx[] } | null; capSkin?: string; capFont?: string; logo?: Logo | null; brandLogo?: { path: string; url: string } | null; voiceUrl?: string; musicUrl?: string; mine?: Mine[] };
-type Mine = { id: string; s: number; e: number; mode: "side" | "full"; note: string; seconds: number };
+type Mine = { id: string; s: number; e: number; mode: "side" | "full"; pos?: string; size?: string; motion?: string; note: string; seconds: number };
+type MineAt = { s: number; e: number; pos?: string; size?: string; mode?: string; motion?: string };
 type Cue = { sel: string; s: number; e: number; text: string; texts?: string[] };
 type Logo = { path: string; url: string; box: LogoBox };
 type ElMap = Record<string, { s: number; x: number; y: number; hide?: boolean }>;
@@ -27,7 +28,7 @@ type Cat = { kit: { f: string; n: string; c: string }[]; ui: { packs: string[]; 
 const sfxUrl = (x: Sfx) => (x.f ? `/sfx/${x.f}` : x.k ? `/sfx/${x.k}.mp3` : "");
 const CAP_SKINS: [string, string][] = [["bold", "عريض"], ["punch", "ضربة"], ["clean", "نظيف"], ["highlight", "تظليل الكلمة"], ["pill", "كبسولة"], ["gradient", "تدرّج"], ["neon", "نيون"], ["editorial", "صحفي"], ["wipe", "مسح"], ["weight", "وزن متغيّر"], ["blend", "دمج"], ["glitch", "تشويش"], ["sparks", "شرارات"], ["squeeze", "عصر"], ["texture", "ملمس"], ["camera", "كاميرا"], ["depth", "عمق"], ["slam", "سقوط قوي"], ["tiktok", "تيك توك"], ["box", "صندوق الكلمة"], ["karaoke", "كاريوكي"], ["outline", "مفرّغ"], ["bounce", "نطّة"], ["reveal", "ظهور ناعم"], ["shadow3d", "ظل بارز"], ["duo", "لونين"], ["marker", "قلم تمييز"], ["zoom", "تكبير الكلمة"]];
 const ADD_COLORS: [string, string, string][] = [["#ffffff", "#111111", "أبيض"], ["#111111", "#ffffff", "أسود"], ["#C9A45C", "#111111", "ذهبي"], ["#e53935", "#ffffff", "أحمر"], ["#1e88e5", "#ffffff", "أزرق"], ["#43a047", "#ffffff", "أخضر"]];
-type Snap = { texts: Record<number, Record<string, string>>; hex: Record<string, string>; els: Record<number, ElMap>; wordEdits: Record<number, string>; captions: boolean; sfx: Sfx[] | null; adds: Record<number, AddCard[]>; capSkin: string; capFont: string; gSfx: number; gMusic: number; logo: Logo | null; mineOff: string[]; mineAt: Record<string, { s: number; e: number }> };
+type Snap = { texts: Record<number, Record<string, string>>; hex: Record<string, string>; els: Record<number, ElMap>; wordEdits: Record<number, string>; captions: boolean; sfx: Sfx[] | null; adds: Record<number, AddCard[]>; capSkin: string; capFont: string; gSfx: number; gMusic: number; logo: Logo | null; mineOff: string[]; mineAt: Record<string, MineAt> };
 const TABS = [["els", "🖐️", "العناصر"], ["add", "➕", "أضف نص"], ["logo", "🏷️", "الشعار"], ["texts", "✏️", "النصوص"], ["colors", "🎨", "الألوان"], ["caps", "💬", "الترجمة"], ["sound", "🔊", "الصوت"], ["ask", "✨", "عدّل بالوصف"]] as const;
 
 /** «استوديو المونتاج المبتكر»: the customer's own video plays under the saved graphics pages; he moves, resizes or removes any element, rewrites texts, changes colours, corrects the caption words, or asks for a change in words. Exporting makes a new video (a new job); the original montage stays. */
@@ -49,7 +50,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const [ask, setAsk] = useState("");
   const [adds, setAdds] = useState<Record<number, AddCard[]>>({}); // «أضف نص»: his own new text cards, per piece
   const [capSkin, setCapSkin] = useState(""), [capFont, setCapFont] = useState("");
-  const [mineOff, setMineOff] = useState<string[]>([]), [mineAt, setMineAt] = useState<Record<string, { s: number; e: number }>>({}); // «مقاطعك»: removed / moved clips
+  const [mineOff, setMineOff] = useState<string[]>([]), [mineAt, setMineAt] = useState<Record<string, MineAt>>({}); // «مقاطعك»: removed / moved clips
   const [logo, setLogo] = useState<Logo | null>(null), [logoBusy, setLogoBusy] = useState(false); // «الشعار»: laid on the whole exported video
   const [nText, setNText] = useState(""), [nSize, setNSize] = useState<"s" | "m" | "l">("m"), [nCol, setNCol] = useState(0), [nY, setNY] = useState(20), [nLen, setNLen] = useState(2.5);
   const [nKind, setNKind] = useState<AddKind>("card"), [nSub, setNSub] = useState(""), [nIcon, setNIcon] = useState(""); // «أضف بطاقة»: a part of the design library
@@ -253,6 +254,8 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
     if (data?.sound?.music) rows.push({ key: "music", name: `🎵 ${L("الموسيقى")}`, color: "#047857", items: [{ id: "m", s: 0, e: seconds, label: gMusic === 0 ? L("مطفية") : `${L("الموسيقى")} ${Math.round(gMusic * 100)}%` }] });
     return rows;
   }, [pages, cues, els, adds, captions, data, wordEdits, sfx, names, seconds, gMusic, mineAt, mineOff]);
+  const mineNow = (m: Mine) => ({ ...m, ...(mineAt[m.id] ?? {}) }) as Mine;
+  const setMine1 = (id: string, patch: Partial<MineAt>) => { const m = data?.mine?.find((x) => x.id === id); if (!m) return; setMineAt((q) => ({ ...q, [id]: { ...(q[id] ?? {}), s: q[id]?.s ?? m.s, e: q[id]?.e ?? m.e, ...patch } })); setDirty(true); };
   const tlPick = (p: TlPick) => {
     setPicked(p);
     if (!p) return;
@@ -263,7 +266,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   };
   const tlMove = (row: string, id: string, s0: number, e0: number) => {
     if (row === "sfx") { const i = Number(id); setSfx((p) => (p ?? []).map((x, j) => (j === i ? { ...x, t: Math.round(s0 * 100) / 100 } : x))); setDirty(true); return; }
-    if (row === "mine") { const m = data?.mine?.find((x) => x.id === id); if (!m) return; const e = Math.min(e0, s0 + m.seconds), s = Math.max(0, Math.min(s0, e - 1)); setMineAt((q) => ({ ...q, [id]: { s: Math.round(s * 100) / 100, e: Math.round(e * 100) / 100 } })); setDirty(true); return; }
+    if (row === "mine") { const m = data?.mine?.find((x) => x.id === id); if (!m) return; const e = Math.min(e0, s0 + m.seconds), s = Math.max(0, Math.min(s0, e - 1)); setMineAt((q) => ({ ...q, [id]: { ...(q[id] ?? {}), s: Math.round(s * 100) / 100, e: Math.round(e * 100) / 100 } })); setDirty(true); return; }
     if (row === "adds") {
       const [k, j] = id.split("|").map(Number), p = pages[k]; if (!p) return;
       const len = p.b - p.a, s = Math.max(0, Math.min(len - 0.3, s0 - p.a)), e = Math.max(s + 0.3, Math.min(len, e0 - p.a));
@@ -473,6 +476,21 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
       </div>
       <aside className="order-4 flex min-w-0 flex-col gap-3 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 text-[var(--st-text)] lg:min-h-0 lg:overflow-y-auto lg:border-r">
         <h3 className="text-[14px] font-black text-[var(--st-gold)]">{L("خصائص العنصر المحدد")}</h3>
+        {picked?.row === "mine" && (() => { const m0 = data.mine?.find((x) => x.id === picked.id); if (!m0) return null; const m = mineNow(m0); const B = (on: boolean) => `rounded-lg border px-2 py-1 text-[12px] ${on ? "border-gold-500 bg-gold-500/10 font-bold" : "border-[var(--st-line)]"}`; return (
+          <div className="flex flex-col gap-2 rounded-xl border border-[var(--st-line)] bg-[var(--st-card)] p-3 text-[var(--st-text)]">
+            <p className="truncate text-[13px] font-semibold">🎞️ {m.note || L("مقطعك")}</p>
+            <div className="flex flex-wrap gap-1">{([["side", "نافذة"], ["full", "ملء الشاشة"]] as const).map(([k, n]) => <button key={k} type="button" className={B(m.mode === k)} onClick={() => setMine1(m.id, { mode: k })}>{L(n)}</button>)}</div>
+            {m.mode !== "full" && <>
+              <span className="text-[11px] text-[var(--st-muted)]">{L("المكان")}</span>
+              <div className="grid grid-cols-3 gap-1" dir="ltr">{["tl", "top", "tr", "left", "center", "right", "bl", "bottom", "br"].map((k) => <button key={k} type="button" className={B((m.pos || "right") === k)} onClick={() => setMine1(m.id, { pos: k })}>{({ tl: "↖", top: "↑", tr: "↗", left: "←", center: "●", right: "→", bl: "↙", bottom: "↓", br: "↘" } as Record<string, string>)[k]}</button>)}</div>
+              <span className="text-[11px] text-[var(--st-muted)]">{L("الحجم")}</span>
+              <div className="flex gap-1">{([["s", "صغير"], ["m", "وسط"], ["l", "كبير"]] as const).map(([k, n]) => <button key={k} type="button" className={B((m.size || "m") === k)} onClick={() => setMine1(m.id, { size: k })}>{L(n)}</button>)}</div>
+              <span className="text-[11px] text-[var(--st-muted)]">{L("الحركة")}</span>
+              <div className="flex flex-wrap gap-1">{([["slide", "تدخل وتثبت"], ["float", "تطفو"], ["orbit", "تدور حولك"]] as const).map(([k, n]) => <button key={k} type="button" className={B((m.motion || "slide") === k)} onClick={() => setMine1(m.id, { motion: k })}>{L(n)}</button>)}</div>
+            </>}
+            <button type="button" className="self-start text-[12px] text-red-400 underline" onClick={() => tlDelete("mine", m.id)}>{mineOff.includes(m.id) ? L("↩️ رجّعه") : L("🗑 شيله")}</button>
+            <p className="text-[11px] text-[var(--st-muted)]">{L("التغيير يطلع بالفيديو بعد التصدير (ببلاش).")}</p>
+          </div>); })()}
         {selEl ? (
           <div className="rounded-xl border border-[var(--st-line)] bg-[var(--st-card)] p-3">
             <p className="truncate text-[14px] font-semibold text-[var(--st-text)]">{selEl.text || L("عنصر مرسوم")}</p>

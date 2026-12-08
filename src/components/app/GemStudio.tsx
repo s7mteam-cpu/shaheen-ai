@@ -35,7 +35,7 @@ type SavedMix = { voiceVol?: number; musicVol?: number; trim?: Trim; own?: (Musi
 export type GemData = {
   status: "gemini"; title: string; aspect: string; seconds: number; videoUrl: string; downloadUrl: string; htmlUrl: string; shotUrls?: Record<string, string>; voiceUrl: string; musicUrl: string;
   hasVoice: boolean; scenes: string[] | null; dialect: string; musicOff: boolean; editCost: number; mix: SavedMix | null; logo: { path: string; url: string; box: LogoBox } | null;
-  sfxList?: { t: number; rel: string; vol: number }[]; mine?: { id: string; s: number; e: number; note: string }[];
+  sfxList?: { t: number; rel: string; vol: number }[]; mine?: { id: string; s: number; e: number; note: string; pos?: string; size?: string; mode?: string; motion?: string }[];
 };
 const SIZES: Record<string, [number, number]> = { "9:16": [1080, 1920], "16:9": [1920, 1080], "1:1": [1080, 1080], "4:5": [1080, 1350] };
 /** the preview frame is sealed (no origin), so it cannot use the page's fonts: copy the chosen family's @font-face rules into it with the files inlined */
@@ -113,6 +113,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
   // «أصوات الموشن» (each kept sound: remove, move, add from the library; heard live while the preview plays), «مقاطعك» (remove), «المشاهد» (as the page reports them)
   const [sfxL, setSfxL] = useState(data.sfxList ?? []);
   const [mineOff, setMineOff] = useState<string[]>([]);
+  const [mineAt, setMineAt] = useState<Record<string, { s: number; e: number; pos?: string; size?: string; mode?: string; motion?: string }>>({});
   const [scenes, setScenes] = useState<{ sel: string; s: number; e: number; text: string; texts?: string[] }[]>([]);
   const [cat, setCat] = useState<{ kit: { f: string; n: string; c: string }[] } | null>(null), [q, setQ] = useState("");
   const lastT = useRef(0), sfxRef = useRef(sfxL); sfxRef.current = sfxL;
@@ -242,7 +243,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
   const textsChanged = fields.some((f) => (vals[f.key] ?? f.value) !== f.value);
   const sfxChanged = JSON.stringify(sfxL) !== JSON.stringify(data.sfxList ?? []);
   const regen = vOpen && !!data.scenes;
-  const changed = textsChanged || colors.some((c) => (hex[c] ?? c) !== c) || font !== baseFont || (logo?.path ?? "") !== (data.logo?.path ?? "") || JSON.stringify(logo?.box ?? null) !== JSON.stringify(data.logo?.box ?? null) || musicOff !== data.musicOff || instruction.trim().length > 2 || regen || mixChanged || elList.length > 0 || sfxChanged || mineOff.length > 0;
+  const changed = textsChanged || colors.some((c) => (hex[c] ?? c) !== c) || font !== baseFont || (logo?.path ?? "") !== (data.logo?.path ?? "") || JSON.stringify(logo?.box ?? null) !== JSON.stringify(data.logo?.box ?? null) || musicOff !== data.musicOff || instruction.trim().length > 2 || regen || mixChanged || elList.length > 0 || sfxChanged || mineOff.length > 0 || Object.keys(mineAt).length > 0;
   const changedLogo = (logo?.path ?? "") !== (data.logo?.path ?? "") || JSON.stringify(logo?.box ?? null) !== JSON.stringify(data.logo?.box ?? null);
   const cost = data.editCost * (1 + (instruction.trim().length > 2 ? 1 : 0) + (regen ? 1 : 0));
 
@@ -256,7 +257,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
     try {
       const texts = Object.fromEntries(fields.filter((f) => (vals[f.key] ?? f.value) !== f.value).map((f) => [f.key, vals[f.key]]));
       const hx = Object.fromEntries(colors.filter((c) => (hex[c] ?? c) !== c).map((c) => [c, hex[c]]));
-      const r = await fetch("/api/free-motion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "gemedit", fromJob: jobId, ...(sfxChanged ? { sfxList: sfxL } : {}), ...(mineOff.length ? { mineOff } : {}), texts, hex: hx, els: elList, font, logo: logo ? { path: logo.path, box: logo.box } : null, musicOff, mix: curMix, instruction: instruction.trim(), ...(regen ? { voiceEdit: { mode: "regen", sentences: lines, dialect: dialect || undefined, vtype, voice: voiceId || undefined, rewrite, translateTo: lang || undefined } } : {}) }) });
+      const r = await fetch("/api/free-motion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "gemedit", fromJob: jobId, ...(sfxChanged ? { sfxList: sfxL } : {}), ...(mineOff.length ? { mineOff } : {}), ...(Object.keys(mineAt).length ? { mineAt } : {}), texts, hex: hx, els: elList, font, logo: logo ? { path: logo.path, box: logo.box } : null, musicOff, mix: curMix, instruction: instruction.trim(), ...(regen ? { voiceEdit: { mode: "regen", sentences: lines, dialect: dialect || undefined, vtype, voice: voiceId || undefined, rewrite, translateTo: lang || undefined } } : {}) }) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error ?? L("صار خطأ، حاول مرة ثانية."));
       onSent(d.jobId);
@@ -360,7 +361,18 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
             </div>}
           </Card>
           {(data.mine ?? []).length > 0 && <Card more open title={L("مقاطعك")} icon="🎞️">
-            {(data.mine ?? []).map((m) => <div key={m.id} className="flex items-center gap-2 text-[13px]"><button type="button" onClick={() => seek(m.s)} className="font-mono" dir="ltr">{m.s.toFixed(1)}–{m.e.toFixed(1)}s</button><span className={`min-w-0 flex-1 truncate ${mineOff.includes(m.id) ? "line-through opacity-50" : ""}`}>{m.note || L("مقطعك")}</span><button type="button" onClick={() => setMineOff((p) => (p.includes(m.id) ? p.filter((x) => x !== m.id) : [...p, m.id]))} className="text-[12px] font-semibold text-red-700">{mineOff.includes(m.id) ? L("↩️ رجّعه") : L("🗑 شيله")}</button></div>)}
+            {(data.mine ?? []).map((m0) => { const m = { ...m0, ...(mineAt[m0.id] ?? {}) }; const set = (patch: Record<string, string | number>) => setMineAt((q) => ({ ...q, [m0.id]: { ...(q[m0.id] ?? {}), s: q[m0.id]?.s ?? m0.s, e: q[m0.id]?.e ?? m0.e, ...patch } })); const B = (on: boolean) => `rounded border px-1.5 py-0.5 text-[11px] ${on ? "border-gold-500 bg-gold-500/10 font-bold" : "border-line"}`; const off = mineOff.includes(m0.id); return (
+              <div key={m0.id} className="flex flex-col gap-1.5 rounded-lg border border-line p-2 text-[13px]">
+                <div className="flex items-center gap-2"><button type="button" onClick={() => seek(m.s)} className="font-mono" dir="ltr">{m.s.toFixed(1)}–{m.e.toFixed(1)}s</button><span className={`min-w-0 flex-1 truncate ${off ? "line-through opacity-50" : ""}`}>{m.note || L("مقطعك")}</span><button type="button" onClick={() => setMineOff((p) => (p.includes(m0.id) ? p.filter((x) => x !== m0.id) : [...p, m0.id]))} className="text-[12px] font-semibold text-red-700">{off ? L("↩️ رجّعه") : L("🗑 شيله")}</button></div>
+                {!off && <>
+                  <div className="flex flex-wrap items-center gap-1" dir="ltr"><button type="button" className={B(false)} onClick={() => set({ s: Math.max(0, +(m.s - 0.5).toFixed(2)), e: Math.max(0.5, +(m.e - 0.5).toFixed(2)) })}>⏪</button><button type="button" className={B(false)} onClick={() => set({ s: +(m.s + 0.5).toFixed(2), e: Math.min(seconds, +(m.e + 0.5).toFixed(2)) })}>⏩</button><button type="button" className={B(false)} onClick={() => set({ e: Math.max(m.s + 1, +(m.e - 0.5).toFixed(2)) })}>➖</button><button type="button" className={B(false)} onClick={() => set({ e: Math.min(seconds, +(m.e + 0.5).toFixed(2)) })}>➕</button></div>
+                  <div className="flex flex-wrap gap-1">{([["full", "ملء الشاشة"], ["side", "نافذة"]] as const).map(([k, n]) => <button key={k} type="button" className={B((m.mode || "full") === k)} onClick={() => set({ mode: k })}>{L(n)}</button>)}</div>
+                  {m.mode === "side" && <>
+                    <div className="grid w-28 grid-cols-3 gap-1" dir="ltr">{["tl", "top", "tr", "left", "center", "right", "bl", "bottom", "br"].map((k) => <button key={k} type="button" className={B((m.pos || "center") === k)} onClick={() => set({ pos: k })}>{({ tl: "↖", top: "↑", tr: "↗", left: "←", center: "●", right: "→", bl: "↙", bottom: "↓", br: "↘" } as Record<string, string>)[k]}</button>)}</div>
+                    <div className="flex flex-wrap gap-1">{([["s", "صغير"], ["m", "وسط"], ["l", "كبير"]] as const).map(([k, n]) => <button key={k} type="button" className={B((m.size || "l") === k)} onClick={() => set({ size: k })}>{L(n)}</button>)}{([["slide", "تثبت"], ["float", "تطفو"], ["orbit", "تدور"]] as const).map(([k, n]) => <button key={k} type="button" className={B((m.motion || "slide") === k)} onClick={() => set({ motion: k })}>{L(n)}</button>)}</div>
+                  </>}
+                </>}
+              </div>); })}
             <p className="text-[11px] text-subtle">{L("التغيير يطلع بالتصدير.")}</p>
           </Card>}
           <Card more open title={L("الصوت وإضافة صوت من جوالك")} icon="🎚️">

@@ -56,7 +56,7 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
     finally { setRefBusy(false); }
   }
   async function addMine(file: File | undefined) {
-    if (!file || mine.length >= 3) return;
+    if (!file || mine.length >= 4) return;
     setErr(""); setMineBusy(true);
     try {
       if (!/^video\/(mp4|quicktime|webm)$/.test(file.type)) throw new Error(L("المقطع لازم يكون فيديو MP4 أو MOV أو WEBM."));
@@ -68,7 +68,7 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
       if (!r.ok) throw new Error(L(d.error));
       const { error } = await createClient().storage.from("uploads").uploadToSignedUrl(d.path, d.token, file);
       if (error) throw new Error(L("تعذّر رفع المقطع."));
-      setMine((p) => [...p, { path: d.path, url, note: "", seconds: secs }].slice(0, 3));
+      setMine((p) => [...p, { path: d.path, url, note: "", seconds: secs }].slice(0, 4));
     } catch (e) { setErr(e instanceof Error ? e.message : L("تعذّر رفع المقطع.")); }
     finally { setMineBusy(false); }
   }
@@ -281,7 +281,7 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
         <span className="text-[12px] text-subtle">{L("أنت المسؤول عن الصور اللي ترفعها: ارفع فقط ما تملك حق استخدامه ونشره. الصورة تطلع كما هي بإطار وحركة من الستايل.")}</span>
       </div>
       <div className="flex flex-col gap-2">
-        <span className="font-semibold">{L("مقاطعك داخل المونتاج 🎞️")} <span className="text-[13px] font-normal text-subtle">{L("(اختياري، حتى 3 مقاطع، كل واحد لحد دقيقة: منتجك، مكانك، شغلك)")}</span></span>
+        <span className="font-semibold">{L("مقاطعك داخل المونتاج 🎞️")} <span className="text-[13px] font-normal text-subtle">{L("(اختياري، حتى 4 مقاطع، كل واحد لحد دقيقة: منتجك، مكانك، شغلك)")}</span></span>
         {mine.map((m, i) => (
           <div key={m.path} className="flex items-center gap-3 rounded-xl border border-line bg-white p-2">
             <video src={m.url} muted playsInline className="h-14 w-14 rounded-lg bg-black object-cover" />
@@ -289,8 +289,8 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
             <button type="button" onClick={() => setMine((p) => p.filter((_, k) => k !== i))} className="px-2 text-[13px] font-semibold text-red-700">{L("حذف")}</button>
           </div>
         ))}
-        {mine.length < 3 && <label className={`inline-flex cursor-pointer items-center gap-2 self-start rounded-xl border border-dashed border-line bg-tint px-4 py-2.5 text-[14px] font-semibold text-navy-900 ${mineBusy ? "pointer-events-none opacity-60" : ""}`}>{mineBusy ? L("جارٍ الرفع…") : `➕ ${L("أضف مقطع فيديو")}`}<input type="file" accept="video/mp4,video/quicktime,video/webm" className="sr-only" disabled={mineBusy} onChange={(e) => { void addMine(e.target.files?.[0]); e.target.value = ""; }} /></label>}
-        <span className="text-[12px] text-subtle">{L("شاهين يحط كل مقطع بالوقت المناسب لكلامك: بنافذة على جنب وأنت تتكلم، أو يغطي الشاشة لحظة. صوت المقطع ما يطلع، صوتك يبقى. ببلاش. ارفع فقط ما تملك حق نشره.")}</span>
+        {mine.length < 4 && <label className={`inline-flex cursor-pointer items-center gap-2 self-start rounded-xl border border-dashed border-line bg-tint px-4 py-2.5 text-[14px] font-semibold text-navy-900 ${mineBusy ? "pointer-events-none opacity-60" : ""}`}>{mineBusy ? L("جارٍ الرفع…") : `➕ ${L("أضف مقطع فيديو")}`}<input type="file" accept="video/mp4,video/quicktime,video/webm" className="sr-only" disabled={mineBusy} onChange={(e) => { void addMine(e.target.files?.[0]); e.target.value = ""; }} /></label>}
+        <span className="text-[12px] text-subtle">{L("شاهين يحط كل مقطع بالوقت المناسب لكلامك: نافذة على جنب أو بالوسط أو بطاقات حواليك، أو يغطي الشاشة لحظة. اكتب بالوصف إذا تبي طريقة معيّنة. صوت المقطع ما يطلع، صوتك يبقى. ببلاش. ارفع فقط ما تملك حق نشره.")}</span>
       </div>
       <div className="flex flex-col gap-1.5 rounded-xl border border-line p-3">
         <span className="text-[15px]">{L("فيديو مرجعي 🎯")} <span className="text-[12px] text-subtle">{L("(اختياري)")}</span></span>

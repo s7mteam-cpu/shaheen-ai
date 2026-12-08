@@ -4,6 +4,7 @@ import { claude } from "./freegen.mjs";
 import { geminiFetch } from "./gemgate.mjs";
 import { modelFor } from "./models.mjs";
 import { is3dOn, strip3dRules } from "./feat3d.mjs";
+import { designerGuides } from "./doctrine.mjs";
 import { BRAND_PATHS } from "./brandpaths.mjs";
 import { ICONS } from "./iconlib.mjs";
 
@@ -89,7 +90,8 @@ export function geminiPrompt(plan, idea, retry) {
 export async function geminiHtml({ plan, idea, retry, model: pick, system, user, images = [] }) {
   const model = await modelFor(/^gemini-[a-z0-9.-]{2,40}$/.test(String(pick ?? "")) ? pick : (process.env.GEMINI_MODEL || "gemini-3.8-flash"));
   // «ميزة الـ3D» off: only the main designer rules (no custom system text) lose the 3D library/studio lines; the other callers keep their own rules
-  const sysText = system == null && !(await is3dOn()) ? strip3dRules(RULES) : (system ?? RULES);
+  // the main designer rules get the craft guides too (motion design, kinetic type, easing, choreography); other callers keep their own rules
+  const sysText = system == null ? (!(await is3dOn()) ? strip3dRules(RULES) : RULES) + designerGuides() : system;
   // streaming (SSE): the answer arrives in pieces, so a long thinking + long code never hits Node's 5-minute "waiting for headers" limit
   let res;
   try {

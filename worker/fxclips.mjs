@@ -134,11 +134,26 @@ export async function layMine({ d, base, clips, out, W, H, FPS }) {
         const D = 0.3;
         chains.push(`${cur}[k${i}]overlay=enable='between(t,${S},${E})':x='if(lt(t,${S}+${D}),W*pow(1-(t-${S})/${D},3),if(gt(t,${E}-${D}),-W*pow((t-(${E}-${D}))/${D},3),0))':eof_action=pass[v${i}]`);
       } else {
-        const bw = Math.round((W * 0.44) / 2) * 2, bh = Math.round((H * 0.36) / 2) * 2, R = Math.round(W * 0.026), b = Math.max(4, Math.round(W * 0.006));
-        const m = Math.round(W * 0.05), left = c.side === "left", y = Math.round(H * (Number.isFinite(c.y) ? c.y : 0.12));
-        const X = left ? `${m}` : `W-w-${m}`, OFF = left ? `-w` : `W`, D = 0.35;
-        chains.push(`[${i + 1}:v]trim=start=${from}:duration=${len},setpts=PTS-STARTPTS+${S}/TB,scale=w=${bw}:h=${bh}:force_original_aspect_ratio=decrease,pad=iw+${2 * b}:ih+${2 * b}:${b}:${b}:white,fps=${FPS},format=yuva420p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='255*(1-gt(hypot(max(0,abs(X-W/2)-(W/2-${R})),max(0,abs(Y-H/2)-(H/2-${R}))),${R}))'[k${i}]`);
-        chains.push(`${cur}[k${i}]overlay=enable='between(t,${S},${E})':x='if(lt(t,${S}+${D}),(${OFF})+((${X})-(${OFF}))*(1-pow(1-(t-${S})/${D},3)),if(gt(t,${E}-${D}),(${X})+((${OFF})-(${X}))*pow((t-(${E}-${D}))/${D},3),${X}))':y=${y}:format=auto:eof_action=pass,format=yuv420p[v${i}]`);
+        // a framed window: where (left / right / center / top / bottom / the four corners) and how big (s / m / l) as the director or the customer chose
+        const SZ = { s: [0.3, 0.25], m: [0.44, 0.36], l: [0.62, 0.5] }[["s", "m", "l"].includes(c.size) ? c.size : "m"];
+        const bw = Math.round((W * SZ[0]) / 2) * 2, bh = Math.round((H * SZ[1]) / 2) * 2, R = Math.round(W * 0.026), b = Math.max(4, Math.round(W * 0.006));
+        const m = Math.round(W * 0.05);
+        const pos = ["left", "right", "center", "top", "bottom", "tl", "tr", "bl", "br"].includes(c.pos) ? c.pos : c.side === "left" ? "left" : "right";
+        const hx = pos === "left" || pos === "tl" || pos === "bl" ? "l" : pos === "right" || pos === "tr" || pos === "br" ? "r" : "c";
+        const vy = pos === "top" || pos === "tl" || pos === "tr" ? "t" : pos === "bottom" || pos === "bl" || pos === "br" ? "b" : pos === "center" ? "c" : "t";
+        const X = hx === "l" ? `${m}` : hx === "r" ? `W-w-${m}` : `(W-w)/2`;
+        const Y = vy === "t" ? `${Math.round(H * (Number.isFinite(c.y) ? c.y : 0.1))}` : vy === "b" ? `${Math.round(H * 0.7)}-h` : `(H-h)/2`;
+        const OFF = hx === "l" ? `-w` : hx === "r" ? `W` : "", D = 0.35;
+        const fadeIn = hx === "c" || c.motion === "orbit" ? `,fade=t=in:st=${S}:d=${D}:alpha=1,fade=t=out:st=${(c.e - D).toFixed(3)}:d=${D}:alpha=1` : "";
+        chains.push(`[${i + 1}:v]trim=start=${from}:duration=${len},setpts=PTS-STARTPTS+${S}/TB,scale=w=${bw}:h=${bh}:force_original_aspect_ratio=decrease,pad=iw+${2 * b}:ih+${2 * b}:${b}:${b}:white,fps=${FPS},format=yuva420p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='255*(1-gt(hypot(max(0,abs(X-W/2)-(W/2-${R})),max(0,abs(Y-H/2)-(H/2-${R}))),${R}))'${fadeIn}[k${i}]`);
+        let xe = OFF ? `if(lt(t,${S}+${D}),(${OFF})+((${X})-(${OFF}))*(1-pow(1-(t-${S})/${D},3)),if(gt(t,${E}-${D}),(${X})+((${OFF})-(${X}))*pow((t-(${E}-${D}))/${D},3),${X}))` : X, ye = Y;
+        // «حركة النافذة»: "orbit" = the windows turn slowly around him on an ellipse (several share it, spread by "phase"); "float" = a gentle up-and-down drift
+        if (c.motion === "orbit") {
+          const cx = Math.round(W * (Number.isFinite(c.cx) ? c.cx : 0.5)), cy = Math.round(H * (Number.isFinite(c.cy) ? c.cy : 0.4)), rx = Math.round(W * 0.34), ry = Math.round(H * 0.2);
+          const ph = (Number(c.phase) || 0) * 2 * Math.PI, sp = (2 * Math.PI) / 9; // one turn in 9 seconds
+          xe = `${cx}+${rx}*cos(${sp.toFixed(4)}*(t-${S})+${ph.toFixed(4)})-w/2`; ye = `${cy}+${ry}*sin(${sp.toFixed(4)}*(t-${S})+${ph.toFixed(4)})-h/2`;
+        } else if (c.motion === "float") ye = `(${Y})+${Math.round(H * 0.012)}*sin(2.1*(t-${S})+${((Number(c.phase) || 0) * 6.28).toFixed(2)})`;
+        chains.push(`${cur}[k${i}]overlay=enable='between(t,${S},${E})':x='${xe}':y='${ye}':format=auto:eof_action=pass,format=yuv420p[v${i}]`);
       }
       cur = `[v${i}]`;
     });

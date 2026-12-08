@@ -1211,7 +1211,7 @@ function hideBars(html) {
 /** «مقاطعك» في الموشن المبتكر: the customer's own clips (his product, his place) shown full screen for a moment inside the motion video, sliding in at the
  * start of a middle scene and out again (picture only; the voice and music go on). New order: his uploads are cleaned, kept beside the video and timed by the scenes.
  * Studio export: the kept ones are laid in again at the same seconds (minus the ones he removed). Returns the list kept with the video. */
-async function motionClips({ job, list, page, seconds, workDir, W, H, base, kept = null, off = [] }) {
+async function motionClips({ job, list, page, seconds, workDir, W, H, base, kept = null, off = [], at = {}, idea = "" }) {
   const own = (p) => typeof p === "string" && p.startsWith(`${job.user_id}/`) && !p.includes("..");
   const out = [];
   try {
@@ -1220,13 +1220,20 @@ async function motionClips({ job, list, page, seconds, workDir, W, H, base, kept
         if (!own(m?.path) || off.includes(m.id)) continue;
         const dl = await db.storage.from("results").download(m.path); if (dl.error) continue;
         const f = join(workDir, `gmc-${job.id}-${k}.mp4`); await writeFile(f, Buffer.from(await dl.data.arrayBuffer()));
-        out.push({ ...m, file: f });
+        const t = at && typeof at === "object" && at[m.id] && typeof at[m.id] === "object" ? at[m.id] : null; // his changes in the studio: seconds, place, size, full or window, motion
+        const pick = (v, ok, d) => (ok.includes(v) ? v : d);
+        const s0 = t && Number.isFinite(Number(t.s)) ? Math.max(0, Number(t.s)) : Number(m.s), e0 = t && Number.isFinite(Number(t.e)) ? Math.min(seconds, Number(t.e)) : Number(m.e);
+        out.push({ ...m, file: f, s: +s0.toFixed(2), e: +Math.max(s0 + 1, e0).toFixed(2), mode: pick(t?.mode, ["side", "full"], m.mode), pos: pick(t?.pos, ["left", "right", "center", "top", "bottom", "tl", "tr", "bl", "br"], m.pos), size: pick(t?.size, ["s", "m", "l"], m.size), motion: pick(t?.motion, ["slide", "orbit", "float"], m.motion || "slide") });
       }
       return out;
     }
     const sc = (() => { const m = /<!--\s*SCENES:\s*(\[[\s\S]*?\])\s*-->/.exec(page); try { return m ? JSON.parse(m[1]) : []; } catch { return []; } })().map((x) => ({ a: Number(x.start), b: Number(x.end) })).filter((x) => Number.isFinite(x.a) && x.b > x.a + 2);
     const cand = sc.length >= 3 ? sc.slice(1, -1) : sc.length ? sc.slice(Math.min(1, sc.length - 1)) : [{ a: 1.5, b: seconds - 1.5 }];
-    const items = (Array.isArray(list) ? list : []).slice(0, 3);
+    const items = (Array.isArray(list) ? list : []).slice(0, 4);
+    // how they show, read from what he wrote: around him / turning → cards on one orbit; in the middle → a big centered window; on the side / corner → windows; else full screen
+    const txt = String(idea ?? "");
+    const look = /حوال|حول|تدور|يدور|دوران|تلف|بطاقات/.test(txt) ? "orbit" : /بالنص|بالوسط|وسط الشاشة|بالمنتصف/.test(txt) ? "center" : /جنب|جانب|زاوية|زوايا|نافذة|صغير/.test(txt) ? "side" : "full";
+    const corners = ["tl", "tr", "bl", "br"];
     for (const [k, mc] of items.entries()) {
       if (!own(mc?.path)) continue;
       const r = await db.storage.from("uploads").download(mc.path); if (r.error) continue;
@@ -1236,12 +1243,14 @@ async function motionClips({ job, list, page, seconds, workDir, W, H, base, kept
       await rm(inF, { force: true });
       const len = (await probe(f).catch(() => ({ duration: 0 }))).duration;
       if (!(len >= 1)) continue;
-      const scn = cand[Math.min(cand.length - 1, Math.floor((k * cand.length) / items.length))];
-      const s0 = Math.max(0.5, scn.a + 0.5), e0 = Math.min(scn.b - 0.3, s0 + Math.min(len, 3.5), seconds - 0.5);
-      if (e0 - s0 < 1.2 || out.some((x) => s0 < x.e && e0 > x.s)) continue;
+      const together = look === "orbit" || (look === "side" && items.length > 1);
+      const scn = together ? cand[Math.floor(cand.length / 2)] : cand[Math.min(cand.length - 1, Math.floor((k * cand.length) / items.length))];
+      const s0 = Math.max(0.5, scn.a + 0.5), e0 = Math.min(scn.b - 0.3, s0 + Math.min(len, together ? 6 : 3.5), seconds - 0.5);
+      if (e0 - s0 < 1.2 || (!together && out.some((x) => s0 < x.e && e0 > x.s))) continue;
       const path = `${base}.m${k + 1}.mp4`;
       if ((await db.storage.from("results").upload(path, await readFile(f), { contentType: "video/mp4", upsert: true })).error) continue;
-      out.push({ id: `m${k + 1}`, path, file: f, note: String(mc.note ?? "").slice(0, 80), s: +s0.toFixed(2), e: +e0.toFixed(2), mode: "full", from: 0 });
+      const lay = look === "orbit" ? { mode: "side", size: "s", motion: "orbit", phase: +(k / items.length).toFixed(3), cy: 0.45 } : look === "center" ? { mode: "side", pos: "center", size: "l" } : look === "side" ? { mode: "side", pos: items.length > 1 ? corners[k % 4] : "right", size: items.length > 1 ? "s" : "m" } : { mode: "full" };
+      out.push({ id: `m${k + 1}`, path, file: f, note: String(mc.note ?? "").slice(0, 80), s: +s0.toFixed(2), e: +e0.toFixed(2), ...lay, from: 0 });
     }
   } catch (e) { console.error("motion clips skipped", e?.message ?? e); }
   return out;
@@ -1360,7 +1369,7 @@ async function gemFlowJob(job) {
     let mineKept = [];
     if (cust && Array.isArray(inp.myClips) && inp.myClips.length) {
       await stage("يركّب مقاطعك…", 86);
-      const mc = await motionClips({ job, list: inp.myClips, page, seconds, workDir, W, H, base });
+      const mc = await motionClips({ job, list: inp.myClips, page, seconds, workDir, W, H, base, idea: `${idea} ${inp.myClips.map((x) => x?.note ?? "").join(" ")}` });
       const laid = await layIn({ video: outFile, clips: mc, W, H, out: join(workDir, `gml-${job.id}.mp4`) });
       if (laid) { await writeFile(outFile, await readFile(laid)); await rm(laid, { force: true }); mineKept = mc.map(({ file, ...m }) => m); console.log(`motion clips laid ${mineKept.length}`); }
       for (const m of mc) await rm(m.file, { force: true }).catch(() => {});
@@ -1545,11 +1554,11 @@ async function gemEditJob(job) {
     let mineNow = Array.isArray(g.mine) ? g.mine : [];
     if (mineNow.length) {
       const off = Array.isArray(inp.mineOff) ? inp.mineOff.map(String) : [];
-      const mc = await motionClips({ job, kept: mineNow, off, page, seconds, workDir, W, H, base: "" });
+      const mc = await motionClips({ job, kept: mineNow, off, at: inp.mineAt, page, seconds, workDir, W, H, base: "" });
       const laid = await layIn({ video: outFile, clips: mc, W, H, out: join(workDir, `gml-${job.id}.mp4`) });
       if (laid) { await writeFile(outFile, await readFile(laid)); await rm(laid, { force: true }); }
       for (const m of mc) await rm(m.file, { force: true }).catch(() => {});
-      mineNow = mineNow.filter((m) => !off.includes(m.id));
+      mineNow = mc.map(({ file, ...m }) => m);
     }
     let finalFile = outFile; let voicePath = null;
     const useVoice = voiceDone?.path ?? g.voicePath;

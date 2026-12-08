@@ -49,7 +49,7 @@ const tidy = (s, n) => String(s ?? "").replace(/[<>`]/g, "").replace(/\s+/g, " "
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 const DIRECTOR = () => `You are a senior video editor and motion-graphics director for Arabic social videos. You get the word-timed transcript of a customer's own video (he talks to the camera), his wishes, and the graphics style. You plan the graphics layer that is drawn OVER his video (the video itself is never changed): what appears, exactly when, and what it looks like. Answer with ONE JSON object only, no markdown:
-{"myClips":[{"clip":"m1","s":0.0,"e":4.0,"mode":"side|full","from":0.0}],"title":"short Arabic title of the video","zooms":[{"s":0,"e":0}],"beats":[0],"music":"","background":"","spell":[{"from":"a word as the transcript wrote it","to":"the same word as the customer spelled it in his wishes"}],"spec":{"palette":["#rrggbb","#rrggbb","#rrggbb","#rrggbb","#rrggbb"],"type":"typography in Arabic: weights, sizes feel, how the key word is marked","materials":"surfaces and textures in Arabic (paper, glass, neon, metal, flat…) and how shadows and borders look","depth":"2d|2.5d|3d","motion":"the motion language in Arabic: speed, easing, the ONE family of entrances and exits, the idle motion","elements":"the vocabulary of shapes and graphic elements this style uses, in Arabic","avoid":"what this style never does, in Arabic","techniques":["up to 5 of: ${TECH_IDS.join(", ")}"],"fonts":{"head":"display font for big words, exact name from FONTS","body":"readable font for sentences and captions, exact name from FONTS"},"captions":"${CAP_SKIN_IDS.join("|")}","grade":"none|subtle|neutral_punch|warm_cinematic","capsBehind":false},"overFace":false,"note":"empty, or ONE short Arabic sentence for the customer when part of his style request cannot be done exactly and what was done instead","look":"art direction in Arabic, 3 to 5 sentences that sum the spec up for the designers","cues":[{"s":0.0,"e":3.2,"type":"hook|title|keyword|number|list|quote|sticker|clipping|map|compare|arrow|lowerthird|full|outro","size":"hero|big|mid|small","layer":"front|behind","image":"","imageShape":"square|tall|wide","transition":"slide|whip|fade|cut (cutaway only: how its moving clip comes in and goes out)","text":"the Arabic words shown, taken from his speech, short","visual":"what is drawn and how it moves, in Arabic, concrete and drawable"}]}
+{"myClips":[{"clip":"m1","s":0.0,"e":4.0,"mode":"side|full","pos":"left|right|center|top|bottom|tl|tr|bl|br","size":"s|m|l","motion":"slide|orbit|float","from":0.0}],"title":"short Arabic title of the video","zooms":[{"s":0,"e":0}],"beats":[0],"music":"","background":"","spell":[{"from":"a word as the transcript wrote it","to":"the same word as the customer spelled it in his wishes"}],"spec":{"palette":["#rrggbb","#rrggbb","#rrggbb","#rrggbb","#rrggbb"],"type":"typography in Arabic: weights, sizes feel, how the key word is marked","materials":"surfaces and textures in Arabic (paper, glass, neon, metal, flat…) and how shadows and borders look","depth":"2d|2.5d|3d","motion":"the motion language in Arabic: speed, easing, the ONE family of entrances and exits, the idle motion","elements":"the vocabulary of shapes and graphic elements this style uses, in Arabic","avoid":"what this style never does, in Arabic","techniques":["up to 5 of: ${TECH_IDS.join(", ")}"],"fonts":{"head":"display font for big words, exact name from FONTS","body":"readable font for sentences and captions, exact name from FONTS"},"captions":"${CAP_SKIN_IDS.join("|")}","grade":"none|subtle|neutral_punch|warm_cinematic","capsBehind":false},"overFace":false,"note":"empty, or ONE short Arabic sentence for the customer when part of his style request cannot be done exactly and what was done instead","look":"art direction in Arabic, 3 to 5 sentences that sum the spec up for the designers","cues":[{"s":0.0,"e":3.2,"type":"hook|title|keyword|number|list|quote|sticker|clipping|map|compare|arrow|lowerthird|full|outro","size":"hero|big|mid|small","layer":"front|behind","image":"","imageShape":"square|tall|wide","transition":"slide|whip|fade|cut (cutaway only: how its moving clip comes in and goes out)","text":"the Arabic words shown, taken from his speech, short","visual":"what is drawn and how it moves, in Arabic, concrete and drawable"}]}
 The style specification ("spec") comes FIRST and everything else obeys it:
 - "style.presets" are ready styles and "style.custom" is the customer's own description of the look. Turn them into ONE coherent visual system. With two presets or a preset plus a description: MERGE them (structure and layout from the first, materials, colours and accents from the second or from the description); never alternate between two looks. With only a description: build the whole system from it with the same completeness as a ready style, filling what he did not say with choices that fit what he did say.
 - Follow every concrete thing the customer described (mood, motion, colours, kind of scenes) exactly. Colours: when his wishes name colours (words like navy, gold, white, or #hex codes), THOSE colours make the palette, even when his brand colours differ. Only when his wishes name no colours do his brand colours lead the palette.
@@ -102,7 +102,7 @@ Rules:
 - No ghost text: a word on screen is always fully opaque and high-contrast on its own plate for the whole cue, even when it means "vanished" or "gone": describe the shapes fading, never the word.
 - Numbers must be read at a glance: a key number (a year, a count, a price) is described as bright, high-contrast against its own plate and never dark on dark, and nothing is drawn across it (a circle, a stamp or a line goes around it, not over its digits).
 - "referenceStyle" (when present): the editing style of a video the customer loves, written by an editor who watched it. Build THIS video in that style (rhythm, text treatment, colours, graphics, transitions, captions), adapted to his footage and words; his explicit wishes still come first. Choose "captions" and the palette to match it.
-- The customer's OWN clips ("customerClips", when present: id, his note, length in seconds): he filmed them himself (his product, his place, his work) and WANTS them in the video. Place EVERY one in "myClips" at the moment his words fit its note best (or where his note says): "mode":"side" = a framed window on the free side while he keeps talking (the usual choice, 2.5 to 6 seconds), "mode":"full" = it covers the screen like a cutaway (1.5 to 4 seconds, for a strong showing moment). e - s never longer than the clip; "from" = the second of the clip to start at (its best part, usually 0). Two of his clips never at the same time; no cutaway or full cue at the same time as one. Do NOT plan a cue for them in "cues": the platform lays them in itself.
+- The customer's OWN clips ("customerClips", when present: id, his note, length in seconds): he filmed them himself (his product, his place, his work) and WANTS them in the video. Place EVERY one in "myClips" at the moment his words fit its note best (or exactly where and how his wishes or note say): "mode":"side" = a framed window while he keeps talking (2.5 to 8 seconds), "mode":"full" = it covers the screen like a cutaway (1.5 to 4 seconds, for a strong showing moment). For a window: "pos" = where (left / right on the free side of his face by default; center for a big feature; top / bottom; tl tr bl br = the four corners) and "size" s / m / l. When he asks for his clips as cards AROUND him or all together, give them the SAME s and e and different corners (tl, tr, bl, br) at size s. "motion": "slide" (default: slides in and stays), "float" (a gentle drift up and down), "orbit" (the cards turn slowly around him in a circle; give every orbiting clip the same s and e and size s). Do what he describes, however he imagines it. e - s never longer than the clip; "from" = the second of the clip to start at (its best part, usually 0). Two windows at the same time only in different places; a full one is always alone; no cutaway or full cue at the same time as one of his clips. Do NOT plan a cue for them in "cues": the platform lays them in itself.
 - Cutaway transitions: give every cutaway a "transition" for its moving clip: "slide" (default, clean push), "whip" (fast and energetic, for punchy reels), "fade" (soft, for calm, emotional or luxury videos), "cut" (hard cut on a strong beat). Vary them across the video only when the style is energetic; a calm video keeps one.
 - PRIORITY: what the customer explicitly asks for (a look, a layout, an effect, a colour, a size, a full-screen moment, a 3D scene, anything) beats every taste rule and default in this brief and in the design library. Only these never bend: safety and the platform's rules, no music when it is off, sacred text never written, and his face is not covered unless he asked. Never refuse or water down a design he described; build it.
 - The customer leads: when his wishes say WHERE or HOW things appear (over his face, in the centre, covering the screen, a fixed corner, big or small, fast or calm), do exactly that, even against the defaults below, and write the place he asked for in each cue's "visual". Set "overFace" to true when he asked for graphics on or across his face or anywhere on screen. The defaults below apply only to what he did not specify.
@@ -165,19 +165,22 @@ async function directFx({ reference = null, customerClips = [], movingClips = fa
   // «مقاطعك»: where each of his own clips goes; every clip he uploaded is placed (spread out by us when the director left one out)
   const mineIds = new Map(customerClips.map((x) => [x.id, x]));
   const myClips = [];
-  for (const m of Array.isArray(j.myClips) ? j.myClips.slice(0, 6) : []) {
+  for (const m of Array.isArray(j.myClips) ? j.myClips.slice(0, 8) : []) {
     const cc = mineIds.get(m?.clip); if (!cc || myClips.some((x) => x.id === cc.id)) continue;
     const mode = m?.mode === "full" ? "full" : "side", from = Math.max(0, Math.min(cc.seconds - 1, Number(m?.from) || 0));
+    const pos = ["left", "right", "center", "top", "bottom", "tl", "tr", "bl", "br"].includes(m?.pos) ? m.pos : "", size = ["s", "m", "l"].includes(m?.size) ? m.size : "m";
+    const motion = ["orbit", "float"].includes(m?.motion) ? m.motion : "slide";
     let a = Math.max(0, Math.min(seconds - 1.5, Number(m?.s))); if (!Number.isFinite(a)) continue;
     let b = Math.min(seconds, a + Math.min(cc.seconds - from, mode === "full" ? 4 : 6), Math.max(a + 1.5, Number(m?.e) || a + 4));
-    if (myClips.some((x) => a < x.e && b > x.s)) continue;
-    myClips.push({ id: cc.id, s: +a.toFixed(2), e: +b.toFixed(2), mode, from: +from.toFixed(2) });
+    if (myClips.some((x) => a < x.e && b > x.s && (mode === "full" || x.mode === "full" || (motion === "orbit" ? x.motion !== "orbit" : !pos || x.pos === pos)))) continue; // windows share the time only in different places (or on one orbit)
+    myClips.push({ id: cc.id, s: +a.toFixed(2), e: +b.toFixed(2), mode, ...(pos ? { pos } : {}), size, ...(motion !== "slide" ? { motion } : {}), from: +from.toFixed(2) });
   }
   for (const cc of customerClips) if (!myClips.some((x) => x.id === cc.id)) { // left out: put it in the first free place, as a side window
     const len = Math.min(cc.seconds, 4);
     for (let a = 2; a + len < seconds - 1; a += 0.5) if (!myClips.some((x) => a < x.e + 0.5 && a + len > x.s - 0.5)) { myClips.push({ id: cc.id, s: +a.toFixed(2), e: +(a + len).toFixed(2), mode: "side", from: 0 }); break; }
   }
   myClips.sort((x, y) => x.s - y.s);
+  { const orb = myClips.filter((x) => x.motion === "orbit"); orb.forEach((x, k) => { x.phase = +(k / orb.length).toFixed(3); }); } // the orbiting cards spread evenly on the circle
   return { myClips, background, zooms, beats, music: wantMusic ? tidy(j.music, 220) : "", spell, title: tidy(j.title, 80), look: tidy(j.look, 900), note: tidy(j.note, 220), overFace: j.overFace === true, spec, cues };
 }
 
@@ -281,7 +284,7 @@ function fxPrompt({ c, n, total, aspect, spec, kit, look, faceTxt, overFace, cap
 ${specText(spec, look)}${kit ? `\n\n${FXLIB_GUIDE}\n\nكود المكتبة كما هو محقون (للاطلاع فقط):\n${kit}` : ""}${identity ? `\nألوان هوية العميل (للعلم فقط: ألوان المواصفة أعلاه هي المعتمدة ولا تستبدلها بهذه): ${identity}` : ""}
 ${photos.length ? `صور العميل المتاحة: ${photos.map((x) => `${x.id} (${x.shape})`).join("، ")}\n` : ""}مكان وجه المتحدث: ${faceTxt}${overFace ? "\nالعميل طلب أن تظهر العناصر بحرية حتى فوق وجهه: منع تغطية الوجه لا يُطبَّق في هذا الفيديو، والمكان كما في وصف كل عنصر." : ""}${capTxt ? `\n${capTxt}` : ""}
 
-${scale}${mine.length ? `\n\nمقاطع فيديو العميل نفسه (المنصة تركّبها بالفيديو، لا ترسمها ولا تضع لها مكاناً محجوزاً):\n${mine.map((m) => m.mode === "full" ? `- من ${m.s} إلى ${m.e}: مقطعه يغطي الشاشة كلها. لا ترسم أي عنصر في هذا الوقت.` : `- من ${m.s} إلى ${m.e}: نافذة مقطعه على ${m.side === "left" ? "الجهة اليسرى" : "الجهة اليمنى"} من الشاشة (عرضها نحو 46% وارتفاعها من 12% إلى 50% من الشاشة). لا تضع أي عنصر في هذه المنطقة بهذا الوقت.`).join("\n")}` : ""}
+${scale}${mine.length ? `\n\nمقاطع فيديو العميل نفسه (المنصة تركّبها بالفيديو، لا ترسمها ولا تضع لها مكاناً محجوزاً):\n${mine.map((m) => m.mode === "full" ? `- من ${m.s} إلى ${m.e}: مقطعه يغطي الشاشة كلها. لا ترسم أي عنصر في هذا الوقت.` : m.motion === "orbit" ? `- من ${m.s} إلى ${m.e}: بطاقات فيديو العميل تدور ببطء حوله في دائرة (حول وجهه وكتفيه). اترك هذه الحلقة فاضية بهذا الوقت، والنص إن وُجد أعلى الشاشة أو فوق الترجمة.` : `- من ${m.s} إلى ${m.e}: نافذة مقطعه ${({ left: "على الجهة اليسرى", right: "على الجهة اليمنى", center: "في وسط الشاشة", top: "أعلى الشاشة", bottom: "أسفل الشاشة فوق الترجمة", tl: "بالزاوية العليا اليسرى", tr: "بالزاوية العليا اليمنى", bl: "بالزاوية السفلى اليسرى", br: "بالزاوية السفلى اليمنى" })[m.pos || m.side] || "على الجنب"} (عرضها نحو ${m.size === "s" ? 32 : m.size === "l" ? 64 : 46}% من الشاشة). لا تضع أي عنصر في هذه المنطقة بهذا الوقت.`).join("\n")}` : ""}
 
 العناصر (رقم | من ثانية إلى ثانية | النوع والدرجة والطبقة | النص الظاهر | الوصف البصري):
 ${c.cues.map((x, i) => `${i + 1} | ${x.s} → ${x.e} | ${x.type} · ${x.size || "mid"}${x.layer === "behind" ? " (خلف المتحدث)" : ""} | ${x.text || "—"} | ${x.visual || "—"}`).join("\n")}${retry ? `\n\nملاحظة من المراجعة الفنية على المحاولة السابقة، أصلحها كلها وأعد الكود كاملاً:\n${retry}` : ""}${moves}${cardTxt}`;
@@ -830,7 +833,7 @@ export async function fxJob(job, d) {
     }
     // «مقاطعك»: his own clips (at most 3, 60 s each), made clean here (picture only, 30 fps); the copies are kept beside the montage for the studio and exports
     const mineClips = [];
-    for (const [k, mc] of (Array.isArray(inp.myClips) ? inp.myClips.slice(0, 3) : []).entries()) {
+    for (const [k, mc] of (Array.isArray(inp.myClips) ? inp.myClips.slice(0, 4) : []).entries()) {
       try {
         if (!own(mc?.path)) continue;
         const r = await db.storage.from("uploads").download(mc.path); if (r.error) continue;
@@ -908,7 +911,7 @@ export async function fxJob(job, d) {
     const chunks = splitChunks(plan.cues, seconds);
     // «مقاطعك»: which side his window goes (the free side of his face), and the seconds it takes in each piece (a full one also turns his cut-out off, like a cutaway)
     const mineSide = box && (box.l + box.r) / 2 > 52 ? "left" : "right";
-    const myClips = (plan.myClips ?? []).map((m) => ({ ...m, side: mineSide }));
+    const myClips = (plan.myClips ?? []).map((m) => ({ ...m, side: mineSide, ...(m.motion === "orbit" && box ? { cx: +((box.l + box.r) / 200).toFixed(3), cy: +((box.t + box.b) / 200 + 0.06).toFixed(3) } : {}) }));
     const mineIn = (c) => myClips.filter((m) => m.s < c.b && m.e > c.a).map((m) => ({ ...m, s: +Math.max(0, m.s - c.a).toFixed(2), e: +Math.min(c.b - c.a, m.e - c.a).toFixed(2) }));
     const coversOf = (c) => [...c.cues.filter((x) => x.type === "cutaway" || x.type === "full").map((x) => [x.s, x.e]), ...mineIn(c).filter((m) => m.mode === "full").map((m) => [m.s, m.e])];
     const skill = joinTeam(await skillFor("free-montage").catch(() => ""), inp.team_brief);
@@ -1028,7 +1031,7 @@ export async function fxJob(job, d) {
       if (laid) {
         norm = laid;
         if (bgBase) { const lb = await layMine({ d, base: bgBase, clips: lay, out: join(dir, "basemineb.mp4"), W, H, FPS }); if (lb) bgBase = lb; }
-        for (const m of lay) mineKept.push({ id: m.id, path: fileOf.get(m.id).path, note: fileOf.get(m.id).note, seconds: fileOf.get(m.id).seconds, s: m.s, e: m.e, mode: m.mode, side: m.side, from: m.from });
+        for (const m of lay) mineKept.push({ id: m.id, path: fileOf.get(m.id).path, note: fileOf.get(m.id).note, seconds: fileOf.get(m.id).seconds, s: m.s, e: m.e, mode: m.mode, side: m.side, ...(m.pos ? { pos: m.pos } : {}), size: m.size || "m", ...(m.motion ? { motion: m.motion, phase: m.phase ?? 0 } : {}), ...(Number.isFinite(m.cx) ? { cx: m.cx, cy: m.cy } : {}), from: m.from });
         console.log(`fx my clips laid ${mineKept.length}/${mineClips.length}`);
       }
     }
@@ -1170,9 +1173,11 @@ async function fxExport(job, d) {
       const t = atM[m.id] && typeof atM[m.id] === "object" ? atM[m.id] : null, len = Math.max(1, Number(m.seconds) || 4);
       const s0 = t && Number.isFinite(Number(t.s)) ? Math.max(0, Number(t.s)) : Number(m.s), e0 = t && Number.isFinite(Number(t.e)) ? Number(t.e) : Number(m.e);
       const e1 = Math.max(s0 + 1, Math.min(e0, s0 + len - (Number(m.from) || 0)));
-      return { ...m, s: +s0.toFixed(2), e: +e1.toFixed(2) };
-    }).slice(0, 3);
-    const mineSame = JSON.stringify(mineNow.map((m) => [m.id, m.s, m.e])) === JSON.stringify((Array.isArray(fr.mine) ? fr.mine : []).map((m) => [m.id, Number(m.s), Number(m.e)]));
+      const pos = t && ["left", "right", "center", "top", "bottom", "tl", "tr", "bl", "br"].includes(t.pos) ? t.pos : m.pos, size = t && ["s", "m", "l"].includes(t.size) ? t.size : m.size, mode = t && ["side", "full"].includes(t.mode) ? t.mode : m.mode;
+      const motion = t && ["slide", "orbit", "float"].includes(t.motion) ? t.motion : m.motion || "slide";
+      return { ...m, s: +s0.toFixed(2), e: +e1.toFixed(2), ...(pos ? { pos } : {}), ...(size ? { size } : {}), mode, motion };
+    }).slice(0, 4);
+    const mineSame = JSON.stringify(mineNow.map((m) => [m.id, m.s, m.e, m.pos || "", m.size || "", m.mode, m.motion || "slide"])) === JSON.stringify((Array.isArray(fr.mine) ? fr.mine : []).map((m) => [m.id, Number(m.s), Number(m.e), m.pos || "", m.size || "", m.mode, m.motion || "slide"]));
     const prepare = async () => {
       if (prepared) return prepared;
       const lim = Math.max(0, Number(src.input.limit) || 0); // the length the customer chose the first time: the same cut again
