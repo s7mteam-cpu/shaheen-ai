@@ -885,6 +885,15 @@ export async function fxJob(job, d) {
     const drawOne = async (i) => {
       const c = chunks[i], out = join(dir, `p${i}.mp4`);
       const r1 = await drawPiece({ d, dir, n: i, W, H, norm, bgBase: bgBase || "", matte, covers: c.cues.filter((x) => x.type === "cutaway" || x.type === "full").map((x) => [x.s, x.e]), capsBehind: !!plan.spec?.capsBehind, out, seconds: c.b - c.a, start: c.a, page: injectPhotos(pages[i] || EMPTY, photoData), caps: (captions ? captionLayer(words, c.a, c.b, { said: SAID, tall, accent: (Array.isArray(inp.colors) && inp.colors[1]) || "#ffd400", font: plan.spec?.fonts?.body || plan.spec?.fonts?.head || "", headFont: plan.spec?.fonts?.head || "", skin: plan.spec?.captions, behind: !!(plan.spec?.capsBehind && matte) }) : "") + beatLayer(plan.beats, c.a, c.b), onProgress: (p) => { if (cancelled) throw STOP; prog[i] = p; if (Date.now() - last > 8000) { last = Date.now(); stage("يركّب الغرافيكس فوق الفيديو…", 56 + (prog.reduce((x, y) => x + y, 0) / chunks.length) * 36).catch(() => {}); } } });
+      // «طول كل قطعة»: a piece shorter than its time (a service cut short, a layer that ended early) is drawn again in one plain pass over his video;
+      // if that is short too, the piece is his own video for that time without graphics. The montage is never stopped for one short piece.
+      const want = Math.round((c.b - c.a) * FPS);
+      let got = await d.countFrames(out).catch(() => 0);
+      if (Math.abs(got - want) > 3) {
+        console.error(`fx piece ${i + 1} came out ${got}/${want} frames, drawing it again in one pass`);
+        try { await drawPiece({ d, dir, n: i, W, H, norm, matte: "", out, seconds: c.b - c.a, start: c.a, page: injectPhotos(pages[i] || EMPTY, photoData), caps: captions ? captionLayer(words, c.a, c.b, { said: SAID, tall }) : "" }); got = await d.countFrames(out).catch(() => 0); } catch (e) { console.error("fx piece redraw", e?.message ?? e); got = 0; }
+        if (Math.abs(got - want) > 3) { console.error(`fx piece ${i + 1} still ${got}/${want}: his plain video is used for it`); await d.ff(["-ss", c.a.toFixed(3), "-i", norm, "-frames:v", String(want), "-an", "-r", String(FPS), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", out]); }
+      }
       prog[i] = 1; report[i].drawn = `${r1.drawn}/${r1.frames}`; parts[i] = out;
       await db.storage.from("results").upload(`${base}.p${i}.mp4`, await readFile(out), { contentType: "video/mp4", upsert: true }).catch(() => {}); // kept: a studio export draws again only the pieces that changed
       if (pages[i]) await db.storage.from("results").upload(`${base}.c${i}.html`, Buffer.from(pages[i]), { contentType: "text/html", upsert: true });
