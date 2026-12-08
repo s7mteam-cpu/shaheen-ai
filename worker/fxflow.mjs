@@ -119,12 +119,18 @@ async function directFx({ movingClips = false, watched = null, sents, seconds, a
     if (!res.ok) throw new Error(`claude ${res.status}: ${(await res.text()).slice(0, 200)}`);
     return ((await res.json()).content ?? []).map((x) => x.text ?? "").join("");
   };
-  const out = await ask({
+  const dAsk = {
     system: DIRECTOR() + directorGuides(),
     user: JSON.stringify({ seconds: +seconds.toFixed(1), screen: aspect, aboutCues: want, style, editorWatched: watched || null, wishes: tidy(notes, 800) || null, speakerFace: faceTxt, closeUp: !!closeUp, behindSpeaker: !!behind, aiPictures, movingClips: !!movingClips && aiPictures > 0, editorMoves: !!moves && !newBg, wantMusic: !!wantMusic, newBackground: newBg || null, customerPhotos: photos.length ? photos.map((x) => ({ id: x.id, note: x.note || null, shape: x.shape })) : null, captions: capTxt || null, brandColours: identity || null, transcript: sents.map((x) => ({ s: x.s, e: x.e, text: tidy(x.text, 400) })) }),
     maxTokens: 16000, model: process.env.GEM_DIRECTOR_MODEL || process.env.FREE_MODEL || "claude-sonnet-5-5", signal: AbortSignal.timeout(240_000),
-  });
-  const j = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1));
+  };
+  const pj = (t) => JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
+  let j;
+  try { j = pj(await ask(dAsk)); }
+  catch (e) { // a broken answer (a stray quote, a cut line) is asked for once more, with the reason, instead of losing the montage
+    console.error("fx director answer not valid JSON, asking again:", String(e?.message ?? e).slice(0, 160));
+    j = pj(await ask({ ...dAsk, user: `${dAsk.user}\n\nYour previous answer was not valid JSON (${String(e?.message ?? e).slice(0, 120)}). Answer again with ONE strictly valid JSON object: inside strings use «» or ' for quotes and never a raw double quote, no comments, no trailing commas.`, signal: AbortSignal.timeout(240_000) }));
+  }
   const cues = (Array.isArray(j.cues) ? j.cues : []).slice(0, want * 2 + 6).flatMap((c) => {
     const s = Math.max(0, Math.min(seconds - 1, Number(c?.s)));
     if (!Number.isFinite(s)) return [];
