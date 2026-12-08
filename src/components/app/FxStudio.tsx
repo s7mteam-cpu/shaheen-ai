@@ -14,7 +14,8 @@ import { FxTimeline, type TlRow, type TlPick } from "@/components/app/FxTimeline
 import { captionLayer, withCaps, injectPhotos, injectLibs, onlyLayer, FX_BEHIND, FX_EMPTY, FX_FILLER, type FxWord } from "@/lib/fxCaps";
 
 type Page = { a: number; b: number; html: string; els: ElEdit[] };
-type Data = { title: string; aspect: string; seconds: number; srcUrl: string; pages: Page[]; words: FxWord[]; captions: boolean; accent: string; editCost: number; photos?: Record<string, string>; /** «ورا المتحدث»: the cut-out speaker (a see-through video), when this montage has one */ matteUrl?: string; /** the montage's sound can be mixed again: which parts it has and their volumes (1 = as made) */ sound?: { sfx: boolean; music: boolean; gSfx: number; gMusic: number; list?: Sfx[] } | null; capSkin?: string; capFont?: string; logo?: Logo | null; brandLogo?: { path: string; url: string } | null; voiceUrl?: string; musicUrl?: string };
+type Data = { title: string; aspect: string; seconds: number; srcUrl: string; pages: Page[]; words: FxWord[]; captions: boolean; accent: string; editCost: number; photos?: Record<string, string>; /** «ورا المتحدث»: the cut-out speaker (a see-through video), when this montage has one */ matteUrl?: string; /** the montage's sound can be mixed again: which parts it has and their volumes (1 = as made) */ sound?: { sfx: boolean; music: boolean; gSfx: number; gMusic: number; list?: Sfx[] } | null; capSkin?: string; capFont?: string; logo?: Logo | null; brandLogo?: { path: string; url: string } | null; voiceUrl?: string; musicUrl?: string; mine?: Mine[] };
+type Mine = { id: string; s: number; e: number; mode: "side" | "full"; note: string; seconds: number };
 type Cue = { sel: string; s: number; e: number; text: string; texts?: string[] };
 type Logo = { path: string; url: string; box: LogoBox };
 type ElMap = Record<string, { s: number; x: number; y: number; hide?: boolean }>;
@@ -25,7 +26,7 @@ type Cat = { kit: { f: string; n: string; c: string }[]; ui: { packs: string[]; 
 const sfxUrl = (x: Sfx) => (x.f ? `/sfx/${x.f}` : x.k ? `/sfx/${x.k}.mp3` : "");
 const CAP_SKINS: [string, string][] = [["bold", "عريض"], ["punch", "ضربة"], ["clean", "نظيف"], ["highlight", "تظليل الكلمة"], ["pill", "كبسولة"], ["gradient", "تدرّج"], ["neon", "نيون"], ["editorial", "صحفي"], ["wipe", "مسح"], ["weight", "وزن متغيّر"], ["blend", "دمج"], ["glitch", "تشويش"], ["sparks", "شرارات"], ["squeeze", "عصر"], ["texture", "ملمس"], ["camera", "كاميرا"], ["depth", "عمق"], ["slam", "سقوط قوي"], ["tiktok", "تيك توك"], ["box", "صندوق الكلمة"], ["karaoke", "كاريوكي"], ["outline", "مفرّغ"], ["bounce", "نطّة"], ["reveal", "ظهور ناعم"], ["shadow3d", "ظل بارز"], ["duo", "لونين"], ["marker", "قلم تمييز"], ["zoom", "تكبير الكلمة"]];
 const ADD_COLORS: [string, string, string][] = [["#ffffff", "#111111", "أبيض"], ["#111111", "#ffffff", "أسود"], ["#C9A45C", "#111111", "ذهبي"], ["#e53935", "#ffffff", "أحمر"], ["#1e88e5", "#ffffff", "أزرق"], ["#43a047", "#ffffff", "أخضر"]];
-type Snap = { texts: Record<number, Record<string, string>>; hex: Record<string, string>; els: Record<number, ElMap>; wordEdits: Record<number, string>; captions: boolean; sfx: Sfx[] | null; adds: Record<number, AddCard[]>; capSkin: string; capFont: string; gSfx: number; gMusic: number; logo: Logo | null };
+type Snap = { texts: Record<number, Record<string, string>>; hex: Record<string, string>; els: Record<number, ElMap>; wordEdits: Record<number, string>; captions: boolean; sfx: Sfx[] | null; adds: Record<number, AddCard[]>; capSkin: string; capFont: string; gSfx: number; gMusic: number; logo: Logo | null; mineOff: string[]; mineAt: Record<string, { s: number; e: number }> };
 const TABS = [["els", "🖐️", "العناصر"], ["add", "➕", "أضف نص"], ["logo", "🏷️", "الشعار"], ["texts", "✏️", "النصوص"], ["colors", "🎨", "الألوان"], ["caps", "💬", "الترجمة"], ["sound", "🔊", "الصوت"], ["ask", "✨", "عدّل بالوصف"]] as const;
 
 /** «استوديو المونتاج المبتكر»: the customer's own video plays under the saved graphics pages; he moves, resizes or removes any element, rewrites texts, changes colours, corrects the caption words, or asks for a change in words. Exporting makes a new video (a new job); the original montage stays. */
@@ -47,6 +48,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const [ask, setAsk] = useState("");
   const [adds, setAdds] = useState<Record<number, AddCard[]>>({}); // «أضف نص»: his own new text cards, per piece
   const [capSkin, setCapSkin] = useState(""), [capFont, setCapFont] = useState("");
+  const [mineOff, setMineOff] = useState<string[]>([]), [mineAt, setMineAt] = useState<Record<string, { s: number; e: number }>>({}); // «مقاطعك»: removed / moved clips
   const [logo, setLogo] = useState<Logo | null>(null), [logoBusy, setLogoBusy] = useState(false); // «الشعار»: laid on the whole exported video
   const [nText, setNText] = useState(""), [nSize, setNSize] = useState<"s" | "m" | "l">("m"), [nCol, setNCol] = useState(0), [nY, setNY] = useState(20), [nLen, setNLen] = useState(2.5);
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("els");
@@ -193,7 +195,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   // «تراجع / إعادة»: every change is kept as a step (a moment after the last change), so any edit can be taken back
   const hist = useRef<{ list: Snap[]; at: number; quiet: boolean }>({ list: [], at: -1, quiet: false });
   const [, setHv] = useState(0);
-  const snap: Snap = useMemo(() => ({ texts, hex, els, wordEdits, captions, sfx, adds, capSkin, capFont, gSfx, gMusic, logo }), [texts, hex, els, wordEdits, captions, sfx, adds, capSkin, capFont, gSfx, gMusic, logo]);
+  const snap: Snap = useMemo(() => ({ texts, hex, els, wordEdits, captions, sfx, adds, capSkin, capFont, gSfx, gMusic, logo, mineOff, mineAt }), [texts, hex, els, wordEdits, captions, sfx, adds, capSkin, capFont, gSfx, gMusic, logo, mineOff, mineAt]);
   useEffect(() => {
     if (!data) return;
     const h = hist.current;
@@ -204,7 +206,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const restore = (to: number) => {
     const h = hist.current, x = h.list[to]; if (!x) return;
     h.at = to; h.quiet = true;
-    setTexts(x.texts); setHex(x.hex); setEls(x.els); setWordEdits(x.wordEdits); setCaptions(x.captions); setSfx(x.sfx); setAdds(x.adds); setCapSkin(x.capSkin); setCapFont(x.capFont); setGSfx(x.gSfx); setGMusic(x.gMusic); setLogo(x.logo);
+    setTexts(x.texts); setHex(x.hex); setEls(x.els); setWordEdits(x.wordEdits); setCaptions(x.captions); setSfx(x.sfx); setAdds(x.adds); setCapSkin(x.capSkin); setCapFont(x.capFont); setGSfx(x.gSfx); setGMusic(x.gMusic); setLogo(x.logo); setMineOff(x.mineOff); setMineAt(x.mineAt);
     setSelEl(null); setDirty(to > 0); setHv((v) => v + 1);
   };
   const canUndo = hist.current.at > 0, canRedo = hist.current.at < hist.current.list.length - 1;
@@ -241,12 +243,13 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
     const cards = Object.entries(cues).flatMap(([k, list]) => { const i = Number(k), p = pages[i]; if (!p) return []; return list.map((c) => ({ id: `${i}|${c.sel}`, s: Math.min(p.b, p.a + c.s), e: Math.min(p.b, p.a + Math.max(c.e, c.s + 0.3)), label: c.text || L("رسمة"), off: !!els[i]?.[c.sel]?.hide })); });
     rows.push({ key: "cards", name: `🃏 ${L("البطاقات")}`, color: "#7c3aed", items: cards, hint: L("شغّل الفيديو لتظهر بطاقات كل مقطع هون") });
     const added = Object.entries(adds).flatMap(([k, list]) => { const i = Number(k), p = pages[i]; if (!p) return []; return list.map((a, j) => ({ id: `${i}|${j}`, s: p.a + a.s, e: p.a + a.e, label: a.text, move: true, size: true })); });
+    if ((data?.mine ?? []).length) rows.push({ key: "mine", name: `🎞️ ${L("مقاطعك")}`, color: "#0e7490", items: (data?.mine ?? []).map((m) => { const t = mineAt[m.id]; return { id: m.id, s: t ? t.s : m.s, e: t ? t.e : m.e, label: `${m.mode === "full" ? L("ملء الشاشة") : L("نافذة")}${m.note ? ` · ${m.note}` : ""}`, off: mineOff.includes(m.id), move: true, size: true }; }) });
     rows.push({ key: "adds", name: `➕ ${L("نصوصك")}`, color: "#b45309", items: added, hint: L("من تبويب «أضف نص»") });
     if (captions && (data?.words ?? []).length) rows.push({ key: "caps", name: `💬 ${L("الترجمة")}`, color: "#0f8b8d", items: (data?.words ?? []).map((w, i) => { const v = typeof wordEdits[i] === "string" ? wordEdits[i] : w.t; return { id: String(i), s: w.s, e: w.e ?? w.s + 0.3, label: v || w.t, off: !v.trim() }; }) });
     if (data?.sound && sfx) rows.push({ key: "sfx", name: `🔊 ${L("الأصوات")}`, color: "#be123c", items: sfx.map((x, i) => ({ id: String(i), s: x.t, e: Math.min(seconds, x.t + 0.7), label: (x.f && names.get(x.f)) || x.f?.replace(/^.*\//, "").replace(/\.mp3$/, "") || x.k || "♪", move: true })), hint: L("من تبويب «الصوت» تضيف") });
     if (data?.sound?.music) rows.push({ key: "music", name: `🎵 ${L("الموسيقى")}`, color: "#047857", items: [{ id: "m", s: 0, e: seconds, label: gMusic === 0 ? L("مطفية") : `${L("الموسيقى")} ${Math.round(gMusic * 100)}%` }] });
     return rows;
-  }, [pages, cues, els, adds, captions, data, wordEdits, sfx, names, seconds, gMusic]);
+  }, [pages, cues, els, adds, captions, data, wordEdits, sfx, names, seconds, gMusic, mineAt, mineOff]);
   const tlPick = (p: TlPick) => {
     setPicked(p);
     if (!p) return;
@@ -257,6 +260,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   };
   const tlMove = (row: string, id: string, s0: number, e0: number) => {
     if (row === "sfx") { const i = Number(id); setSfx((p) => (p ?? []).map((x, j) => (j === i ? { ...x, t: Math.round(s0 * 100) / 100 } : x))); setDirty(true); return; }
+    if (row === "mine") { const m = data?.mine?.find((x) => x.id === id); if (!m) return; const e = Math.min(e0, s0 + m.seconds), s = Math.max(0, Math.min(s0, e - 1)); setMineAt((q) => ({ ...q, [id]: { s: Math.round(s * 100) / 100, e: Math.round(e * 100) / 100 } })); setDirty(true); return; }
     if (row === "adds") {
       const [k, j] = id.split("|").map(Number), p = pages[k]; if (!p) return;
       const len = p.b - p.a, s = Math.max(0, Math.min(len - 0.3, s0 - p.a)), e = Math.max(s + 0.3, Math.min(len, e0 - p.a));
@@ -269,6 +273,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
       setEls((p) => { const cur = { ...(p[k] ?? {}) }, was = cur[sel]; if (was?.hide) { const { hide: _h, ...rest } = was; void _h; if (rest.s === 1 && !rest.x && !rest.y) delete cur[sel]; else cur[sel] = { ...rest, hide: false }; } else cur[sel] = { ...(was ?? { s: 1, x: 0, y: 0 }), hide: true }; return { ...p, [k]: cur }; });
       setDirty(true); return;
     }
+    if (row === "mine") { setMineOff((q) => (q.includes(id) ? q.filter((x) => x !== id) : [...q, id])); setDirty(true); return; }
     if (row === "adds") { const [k, j] = id.split("|").map(Number); setAdds((q) => ({ ...q, [k]: (q[k] ?? []).filter((_, n) => n !== j) })); setPicked(null); setDirty(true); return; }
     if (row === "caps") { const i = Number(id), w = data?.words?.[i]; if (!w) return; setWordEdits((p) => { const cur = typeof p[i] === "string" ? p[i] : w.t; const n = { ...p }; if (!cur.trim()) delete n[i]; else n[i] = ""; return n; }); setDirty(true); return; }
     if (row === "sfx") { const i = Number(id); setSfx((p) => (p ?? []).filter((_, j) => j !== i)); setPicked(null); setDirty(true); }
@@ -290,7 +295,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
     if (!data || busy) return;
     setBusy(true); setErr(""); video.current?.pause();
     const chunks = Object.fromEntries(pages.map((_, i) => [i, { texts: texts[i] ?? {}, hex, els: elList(i), adds: adds[i] ?? [] }]));
-    const body = { job: jobId, edit: { chunks, words: wordEdits, captions, ...(logoChanged ? { logo: logo ? { path: logo.path, box: logo.box } : null } : {}), ...(capSkin && capSkin !== (data.capSkin ?? "") ? { capSkin } : {}), ...(capFont && capFont !== (data.capFont ?? "") ? { capFont } : {}), ...(data.sound ? { sound: { sfx: gSfx, music: gMusic } } : {}), ...(sfx && data.sound ? { sfxList: sfx } : {}) }, ...(ask.trim().length >= 4 ? { ask: { chunk: idx, text: ask.trim() } } : {}) };
+    const body = { job: jobId, edit: { chunks, words: wordEdits, captions, ...(mineOff.length ? { mineOff } : {}), ...(Object.keys(mineAt).length ? { mineAt } : {}), ...(logoChanged ? { logo: logo ? { path: logo.path, box: logo.box } : null } : {}), ...(capSkin && capSkin !== (data.capSkin ?? "") ? { capSkin } : {}), ...(capFont && capFont !== (data.capFont ?? "") ? { capFont } : {}), ...(data.sound ? { sound: { sfx: gSfx, music: gMusic } } : {}), ...(sfx && data.sound ? { sfxList: sfx } : {}) }, ...(ask.trim().length >= 4 ? { ask: { chunk: idx, text: ask.trim() } } : {}) };
     const r = await fetch("/api/free-montage", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
     setBusy(false);

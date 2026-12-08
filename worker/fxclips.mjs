@@ -116,3 +116,33 @@ export async function layClips({ d, base, clips, out, W, H, FPS }) {
     return out;
   } catch (e) { console.error("fx lay clips", e?.message ?? e); return ""; }
 }
+
+/** «مقاطعك»: the customer's OWN clips (his product, his place, his work), laid into his video at the seconds the director chose, picture only (his voice stays).
+ * mode "full": covers the screen (like a cutaway, with a transition). mode "side": a framed window (white border, round corners) on the free side of the screen
+ * while he keeps talking, sliding in and out. The length and the frame count never change. Returns the new file, or "". */
+export async function layMine({ d, base, clips, out, W, H, FPS }) {
+  const ok = clips.filter((c) => existsSync(c.file) && c.e - c.s >= 1);
+  if (!ok.length) return "";
+  try {
+    const args = ["-i", base];
+    const chains = []; let cur = "[0:v]";
+    ok.forEach((c, i) => {
+      const len = (c.e - c.s).toFixed(3), S = c.s.toFixed(3), E = c.e.toFixed(3), from = Math.max(0, Number(c.from) || 0).toFixed(3);
+      args.push("-i", c.file);
+      if (c.mode === "full") {
+        chains.push(`[${i + 1}:v]trim=start=${from}:duration=${len},setpts=PTS-STARTPTS+${S}/TB,scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=${FPS},format=yuv420p[k${i}]`);
+        const D = 0.3;
+        chains.push(`${cur}[k${i}]overlay=enable='between(t,${S},${E})':x='if(lt(t,${S}+${D}),W*pow(1-(t-${S})/${D},3),if(gt(t,${E}-${D}),-W*pow((t-(${E}-${D}))/${D},3),0))':eof_action=pass[v${i}]`);
+      } else {
+        const bw = Math.round((W * 0.44) / 2) * 2, bh = Math.round((H * 0.36) / 2) * 2, R = Math.round(W * 0.026), b = Math.max(4, Math.round(W * 0.006));
+        const m = Math.round(W * 0.05), left = c.side === "left", y = Math.round(H * (Number.isFinite(c.y) ? c.y : 0.12));
+        const X = left ? `${m}` : `W-w-${m}`, OFF = left ? `-w` : `W`, D = 0.35;
+        chains.push(`[${i + 1}:v]trim=start=${from}:duration=${len},setpts=PTS-STARTPTS+${S}/TB,scale=w=${bw}:h=${bh}:force_original_aspect_ratio=decrease,pad=iw+${2 * b}:ih+${2 * b}:${b}:${b}:white,fps=${FPS},format=yuva420p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='255*(1-gt(hypot(max(0,abs(X-W/2)-(W/2-${R})),max(0,abs(Y-H/2)-(H/2-${R}))),${R}))'[k${i}]`);
+        chains.push(`${cur}[k${i}]overlay=enable='between(t,${S},${E})':x='if(lt(t,${S}+${D}),(${OFF})+((${X})-(${OFF}))*(1-pow(1-(t-${S})/${D},3)),if(gt(t,${E}-${D}),(${X})+((${OFF})-(${X}))*pow((t-(${E}-${D}))/${D},3),${X}))':y=${y}:format=auto:eof_action=pass,format=yuv420p[v${i}]`);
+      }
+      cur = `[v${i}]`;
+    });
+    await d.ff([...args, "-filter_complex", chains.join(";"), "-map", cur, "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", "-c:a", "copy", "-r", String(FPS), out]);
+    return existsSync(out) ? out : "";
+  } catch (e) { console.error("fx my clips skipped", e?.message ?? e); return ""; }
+}

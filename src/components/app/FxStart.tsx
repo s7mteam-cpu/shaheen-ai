@@ -35,6 +35,26 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
   const TIERS = [30, 60, 120, 180, 240, 300].filter((t) => t <= FX_MAX_SECONDS);
   const [photos, setPhotos] = useState<{ path: string; url: string; note: string }[]>([]);
   const [photoBusy, setPhotoBusy] = useState(false);
+  // «مقاطعك»: up to 3 of his own short clips (60 s max each), placed in the montage by the director: a window on the side while he talks, or over the whole screen
+  const [mine, setMine] = useState<{ path: string; url: string; note: string; seconds: number }[]>([]);
+  const [mineBusy, setMineBusy] = useState(false);
+  async function addMine(file: File | undefined) {
+    if (!file || mine.length >= 3) return;
+    setErr(""); setMineBusy(true);
+    try {
+      if (!/^video\/(mp4|quicktime|webm)$/.test(file.type)) throw new Error(L("المقطع لازم يكون فيديو MP4 أو MOV أو WEBM."));
+      const url = URL.createObjectURL(file);
+      const secs = await new Promise<number>((ok) => { const v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = () => ok(v.duration || 0); v.onerror = () => ok(0); v.src = url; });
+      if (secs > 0 && secs < 1) throw new Error(L("المقطع قصير جداً (أقل من ثانية)."));
+      const r = await fetch("/api/uploads", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "video", type: file.type, size: file.size, name: file.name }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(L(d.error));
+      const { error } = await createClient().storage.from("uploads").uploadToSignedUrl(d.path, d.token, file);
+      if (error) throw new Error(L("تعذّر رفع المقطع."));
+      setMine((p) => [...p, { path: d.path, url, note: "", seconds: secs }].slice(0, 3));
+    } catch (e) { setErr(e instanceof Error ? e.message : L("تعذّر رفع المقطع.")); }
+    finally { setMineBusy(false); }
+  }
   async function addPhoto(file: File | undefined) {
     if (!file || photos.length >= 3) return;
     setErr(""); setPhotoBusy(true);
@@ -152,7 +172,7 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
     e.preventDefault();
     if (!video || busy) return;
     setBusy(true); setErr("");
-    const r = await fetch("/api/free-montage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ video: video.path, seconds: Math.ceil(video.seconds), limit, notes, styles, styleDesc, depth, captions, useIdentity, behind: behind && behindCost >= 0, aiImages: aiImages && imagesCost >= 0, clips: aiImages && clips && imagesCost >= 0, ...(aiImages && imagesCost >= 0 ? { picN: picCount, ...(clips ? { clipN: clipCount } : {}) } : {}), sfx, moves, tight, ...(wantBg ? { bg: bgText.trim() } : {}), music: music && !ownMusic && musicCost >= 0, ...(ownMusic ? { musicFile: ownMusic.path } : {}), photos: photos.map((x) => ({ path: x.path, note: x.note })) }) }).catch(() => null);
+    const r = await fetch("/api/free-montage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ video: video.path, seconds: Math.ceil(video.seconds), limit, notes, styles, styleDesc, depth, captions, useIdentity, behind: behind && behindCost >= 0, aiImages: aiImages && imagesCost >= 0, clips: aiImages && clips && imagesCost >= 0, ...(aiImages && imagesCost >= 0 ? { picN: picCount, ...(clips ? { clipN: clipCount } : {}) } : {}), sfx, moves, tight, ...(wantBg ? { bg: bgText.trim() } : {}), music: music && !ownMusic && musicCost >= 0, ...(ownMusic ? { musicFile: ownMusic.path } : {}), myClips: mine.map((x) => ({ path: x.path, note: x.note.trim() })), photos: photos.map((x) => ({ path: x.path, note: x.note })) }) }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
     setBusy(false);
     if (!r || !r.ok || !d?.jobId) { setErr(L(d?.error ?? "تعذّر بدء المونتاج.")); return; }
@@ -242,6 +262,18 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
         ))}
         {photos.length < 3 && <label className={`inline-flex cursor-pointer items-center gap-2 self-start rounded-xl border border-dashed border-line bg-tint px-4 py-2.5 text-[14px] font-semibold text-navy-900 ${photoBusy ? "pointer-events-none opacity-60" : ""}`}>{photoBusy ? L("جارٍ الرفع…") : `➕ ${L("أضف صورة")}`}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={photoBusy} onChange={(e) => { void addPhoto(e.target.files?.[0]); e.target.value = ""; }} /></label>}
         <span className="text-[12px] text-subtle">{L("أنت المسؤول عن الصور اللي ترفعها: ارفع فقط ما تملك حق استخدامه ونشره. الصورة تطلع كما هي بإطار وحركة من الستايل.")}</span>
+      </div>
+      <div className="flex flex-col gap-2">
+        <span className="font-semibold">{L("مقاطعك داخل المونتاج 🎞️")} <span className="text-[13px] font-normal text-subtle">{L("(اختياري، حتى 3 مقاطع، كل واحد لحد دقيقة: منتجك، مكانك، شغلك)")}</span></span>
+        {mine.map((m, i) => (
+          <div key={m.path} className="flex items-center gap-3 rounded-xl border border-line bg-white p-2">
+            <video src={m.url} muted playsInline className="h-14 w-14 rounded-lg bg-black object-cover" />
+            <input value={m.note} maxLength={80} onChange={(e) => { const v = e.target.value; setMine((p) => p.map((x, k) => (k === i ? { ...x, note: v } : x))); }} className="field min-w-0 flex-1" placeholder={L("شنو هالمقطع ومتى يطلع؟ مثال: العيادة من الداخل، لما أقول تعال زورنا")} />
+            <button type="button" onClick={() => setMine((p) => p.filter((_, k) => k !== i))} className="px-2 text-[13px] font-semibold text-red-700">{L("حذف")}</button>
+          </div>
+        ))}
+        {mine.length < 3 && <label className={`inline-flex cursor-pointer items-center gap-2 self-start rounded-xl border border-dashed border-line bg-tint px-4 py-2.5 text-[14px] font-semibold text-navy-900 ${mineBusy ? "pointer-events-none opacity-60" : ""}`}>{mineBusy ? L("جارٍ الرفع…") : `➕ ${L("أضف مقطع فيديو")}`}<input type="file" accept="video/mp4,video/quicktime,video/webm" className="sr-only" disabled={mineBusy} onChange={(e) => { void addMine(e.target.files?.[0]); e.target.value = ""; }} /></label>}
+        <span className="text-[12px] text-subtle">{L("شاهين يحط كل مقطع بالوقت المناسب لكلامك: بنافذة على جنب وأنت تتكلم، أو يغطي الشاشة لحظة. صوت المقطع ما يطلع، صوتك يبقى. ببلاش. ارفع فقط ما تملك حق نشره.")}</span>
       </div>
       <label className="flex items-start gap-3"><input type="checkbox" checked={sfx} onChange={(e) => setSfx(e.target.checked)} className="mt-1 h-5 w-5" /><span className="text-[15px]">{L("مؤثرات صوتية 🔊")}<span className="block text-[12px] text-subtle">{L("صوت خفيف مع دخول كل عنصر (ووش، نقرة، رنّة مع الأرقام). صوتك يبقى مثل ما هو.")}</span></span></label>
       <label className="flex items-start gap-3"><input type="checkbox" checked={moves} onChange={(e) => setMoves(e.target.checked)} className="mt-1 h-5 w-5" /><span className="text-[15px]">{L("زوم وانتقالات 🎥")}<span className="block text-[12px] text-subtle">{L("تقريب ناعم على وجهك بالجمل المهمة، ولمعة سريعة لما تنتقل لموضوع جديد.")}</span></span></label>
