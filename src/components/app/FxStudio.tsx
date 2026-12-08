@@ -7,12 +7,15 @@ import { withClock } from "@/lib/gemClock";
 import { fontCssFor } from "@/lib/iframeFonts";
 import { applyEdits, applyEls, applyAdds, extractColors, extractTexts, type ElEdit, type AddCard } from "@/lib/htmlKit";
 import { FONT_LIBRARY } from "@/lib/fonts";
+import { DEFAULT_LOGO_BOX, LogoDrag, LogoSize, type LogoBox } from "@/components/app/LogoDrag";
+import { uploadImage } from "@/components/app/DesignStart";
 import { EditorFrame } from "@/components/app/EditorFrame";
 import { FxTimeline } from "@/components/app/FxTimeline";
 import { captionLayer, withCaps, injectPhotos, injectLibs, onlyLayer, FX_BEHIND, FX_EMPTY, FX_FILLER, type FxWord } from "@/lib/fxCaps";
 
 type Page = { a: number; b: number; html: string; els: ElEdit[] };
-type Data = { title: string; aspect: string; seconds: number; srcUrl: string; pages: Page[]; words: FxWord[]; captions: boolean; accent: string; editCost: number; photos?: Record<string, string>; /** «ورا المتحدث»: the cut-out speaker (a see-through video), when this montage has one */ matteUrl?: string; /** the montage's sound can be mixed again: which parts it has and their volumes (1 = as made) */ sound?: { sfx: boolean; music: boolean; gSfx: number; gMusic: number; list?: Sfx[] } | null; capSkin?: string; capFont?: string };
+type Data = { title: string; aspect: string; seconds: number; srcUrl: string; pages: Page[]; words: FxWord[]; captions: boolean; accent: string; editCost: number; photos?: Record<string, string>; /** «ورا المتحدث»: the cut-out speaker (a see-through video), when this montage has one */ matteUrl?: string; /** the montage's sound can be mixed again: which parts it has and their volumes (1 = as made) */ sound?: { sfx: boolean; music: boolean; gSfx: number; gMusic: number; list?: Sfx[] } | null; capSkin?: string; capFont?: string; logo?: Logo | null; brandLogo?: { path: string; url: string } | null };
+type Logo = { path: string; url: string; box: LogoBox };
 type ElMap = Record<string, { s: number; x: number; y: number; hide?: boolean }>;
 const SIZES: Record<string, [number, number]> = { "9:16": [1080, 1920], "16:9": [1920, 1080], "1:1": [1080, 1080], "4:5": [1080, 1350] };
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -21,8 +24,8 @@ type Cat = { kit: { f: string; n: string; c: string }[]; ui: { packs: string[]; 
 const sfxUrl = (x: Sfx) => (x.f ? `/sfx/${x.f}` : x.k ? `/sfx/${x.k}.mp3` : "");
 const CAP_SKINS: [string, string][] = [["bold", "عريض"], ["punch", "ضربة"], ["clean", "نظيف"], ["highlight", "تظليل الكلمة"], ["pill", "كبسولة"], ["gradient", "تدرّج"], ["neon", "نيون"], ["editorial", "صحفي"], ["wipe", "مسح"], ["weight", "وزن متغيّر"], ["blend", "دمج"], ["glitch", "تشويش"], ["sparks", "شرارات"], ["squeeze", "عصر"], ["texture", "ملمس"], ["camera", "كاميرا"], ["depth", "عمق"], ["slam", "سقوط قوي"]];
 const ADD_COLORS: [string, string, string][] = [["#ffffff", "#111111", "أبيض"], ["#111111", "#ffffff", "أسود"], ["#C9A45C", "#111111", "ذهبي"], ["#e53935", "#ffffff", "أحمر"], ["#1e88e5", "#ffffff", "أزرق"], ["#43a047", "#ffffff", "أخضر"]];
-type Snap = { texts: Record<number, Record<string, string>>; hex: Record<string, string>; els: Record<number, ElMap>; wordEdits: Record<number, string>; captions: boolean; sfx: Sfx[] | null; adds: Record<number, AddCard[]>; capSkin: string; capFont: string; gSfx: number; gMusic: number };
-const TABS = [["els", "🖐️", "العناصر"], ["add", "➕", "أضف نص"], ["texts", "✏️", "النصوص"], ["colors", "🎨", "الألوان"], ["caps", "💬", "الترجمة"], ["sound", "🔊", "الصوت"], ["ask", "✨", "عدّل بالوصف"]] as const;
+type Snap = { texts: Record<number, Record<string, string>>; hex: Record<string, string>; els: Record<number, ElMap>; wordEdits: Record<number, string>; captions: boolean; sfx: Sfx[] | null; adds: Record<number, AddCard[]>; capSkin: string; capFont: string; gSfx: number; gMusic: number; logo: Logo | null };
+const TABS = [["els", "🖐️", "العناصر"], ["add", "➕", "أضف نص"], ["logo", "🏷️", "الشعار"], ["texts", "✏️", "النصوص"], ["colors", "🎨", "الألوان"], ["caps", "💬", "الترجمة"], ["sound", "🔊", "الصوت"], ["ask", "✨", "عدّل بالوصف"]] as const;
 
 /** «استوديو المونتاج المبتكر»: the customer's own video plays under the saved graphics pages; he moves, resizes or removes any element, rewrites texts, changes colours, corrects the caption words, or asks for a change in words. Exporting makes a new video (a new job); the original montage stays. */
 export function FxStudio({ jobId, balance }: { jobId: string; balance: number }) {
@@ -43,6 +46,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const [ask, setAsk] = useState("");
   const [adds, setAdds] = useState<Record<number, AddCard[]>>({}); // «أضف نص»: his own new text cards, per piece
   const [capSkin, setCapSkin] = useState(""), [capFont, setCapFont] = useState("");
+  const [logo, setLogo] = useState<Logo | null>(null), [logoBusy, setLogoBusy] = useState(false); // «الشعار»: laid on the whole exported video
   const [nText, setNText] = useState(""), [nSize, setNSize] = useState<"s" | "m" | "l">("m"), [nCol, setNCol] = useState(0), [nY, setNY] = useState(20), [nLen, setNLen] = useState(2.5);
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("els");
   const [idx, setIdx] = useState(0);
@@ -72,7 +76,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
       const d = await r.json().catch(() => null);
       if (dead) return;
       if (!r.ok || d?.status !== "studio") { setLoadErr(L(d?.error ?? "تعذّر فتح الاستوديو.")); return; }
-      setData(d as Data); setCaptions(d.captions !== false); setCapSkin(typeof d.capSkin === "string" ? d.capSkin : ""); setCapFont(typeof d.capFont === "string" ? d.capFont : ""); if (d.sound) setSfx(Array.isArray(d.sound.list) ? d.sound.list : []); if (d.sound) { setGSfx(Number(d.sound.gSfx) >= 0 ? Number(d.sound.gSfx) : 1); setGMusic(Number(d.sound.gMusic) >= 0 ? Number(d.sound.gMusic) : 1); }
+      setData(d as Data); setCaptions(d.captions !== false); setCapSkin(typeof d.capSkin === "string" ? d.capSkin : ""); setCapFont(typeof d.capFont === "string" ? d.capFont : ""); setLogo(d.logo && typeof d.logo.path === "string" ? d.logo : null); if (d.sound) setSfx(Array.isArray(d.sound.list) ? d.sound.list : []); if (d.sound) { setGSfx(Number(d.sound.gSfx) >= 0 ? Number(d.sound.gSfx) : 1); setGMusic(Number(d.sound.gMusic) >= 0 ? Number(d.sound.gMusic) : 1); }
       setEls(Object.fromEntries((d.pages as Page[]).map((p, i) => [i, Object.fromEntries((p.els ?? []).map((e) => [e.sel, { s: e.s ?? 1, x: e.x ?? 0, y: e.y ?? 0, hide: !!e.hide }]))])));
     }).catch(() => { if (!dead) setLoadErr(L("تعذّر فتح الاستوديو.")); });
     fontCssFor("Cairo").then((css) => { if (!dead && css) setFontCss(css); });
@@ -171,7 +175,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   // «تراجع / إعادة»: every change is kept as a step (a moment after the last change), so any edit can be taken back
   const hist = useRef<{ list: Snap[]; at: number; quiet: boolean }>({ list: [], at: -1, quiet: false });
   const [, setHv] = useState(0);
-  const snap: Snap = useMemo(() => ({ texts, hex, els, wordEdits, captions, sfx, adds, capSkin, capFont, gSfx, gMusic }), [texts, hex, els, wordEdits, captions, sfx, adds, capSkin, capFont, gSfx, gMusic]);
+  const snap: Snap = useMemo(() => ({ texts, hex, els, wordEdits, captions, sfx, adds, capSkin, capFont, gSfx, gMusic, logo }), [texts, hex, els, wordEdits, captions, sfx, adds, capSkin, capFont, gSfx, gMusic, logo]);
   useEffect(() => {
     if (!data) return;
     const h = hist.current;
@@ -182,7 +186,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const restore = (to: number) => {
     const h = hist.current, x = h.list[to]; if (!x) return;
     h.at = to; h.quiet = true;
-    setTexts(x.texts); setHex(x.hex); setEls(x.els); setWordEdits(x.wordEdits); setCaptions(x.captions); setSfx(x.sfx); setAdds(x.adds); setCapSkin(x.capSkin); setCapFont(x.capFont); setGSfx(x.gSfx); setGMusic(x.gMusic);
+    setTexts(x.texts); setHex(x.hex); setEls(x.els); setWordEdits(x.wordEdits); setCaptions(x.captions); setSfx(x.sfx); setAdds(x.adds); setCapSkin(x.capSkin); setCapFont(x.capFont); setGSfx(x.gSfx); setGMusic(x.gMusic); setLogo(x.logo);
     setSelEl(null); setDirty(to > 0); setHv((v) => v + 1);
   };
   const canUndo = hist.current.at > 0, canRedo = hist.current.at < hist.current.list.length - 1;
@@ -203,11 +207,20 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   };
   const setAdd = (j: number, fn: (a: AddCard) => AddCard | null) => { setAdds((p) => { const list = [...(p[idx] ?? [])], n = fn(list[j]); if (n) list[j] = n; else list.splice(j, 1); return { ...p, [idx]: list }; }); setDirty(true); };
 
+  const logoChanged = (logo?.path ?? "") !== (data?.logo?.path ?? "") || JSON.stringify(logo?.box ?? null) !== JSON.stringify(data?.logo?.box ?? null);
+  const pickLogo = async (f: File | undefined) => {
+    if (!f) return;
+    setLogoBusy(true); setErr("");
+    try { const u = await uploadImage(f); setLogo({ path: u.path, url: u.preview, box: logo?.box ?? DEFAULT_LOGO_BOX }); setDirty(true); }
+    catch (e) { setErr(e instanceof Error ? e.message : L("ما نجح رفع الصورة.")); }
+    setLogoBusy(false);
+  };
+
   async function exportNow() {
     if (!data || busy) return;
     setBusy(true); setErr(""); video.current?.pause();
     const chunks = Object.fromEntries(pages.map((_, i) => [i, { texts: texts[i] ?? {}, hex, els: elList(i), adds: adds[i] ?? [] }]));
-    const body = { job: jobId, edit: { chunks, words: wordEdits, captions, ...(capSkin && capSkin !== (data.capSkin ?? "") ? { capSkin } : {}), ...(capFont && capFont !== (data.capFont ?? "") ? { capFont } : {}), ...(data.sound ? { sound: { sfx: gSfx, music: gMusic } } : {}), ...(sfx && data.sound ? { sfxList: sfx } : {}) }, ...(ask.trim().length >= 4 ? { ask: { chunk: idx, text: ask.trim() } } : {}) };
+    const body = { job: jobId, edit: { chunks, words: wordEdits, captions, ...(logoChanged ? { logo: logo ? { path: logo.path, box: logo.box } : null } : {}), ...(capSkin && capSkin !== (data.capSkin ?? "") ? { capSkin } : {}), ...(capFont && capFont !== (data.capFont ?? "") ? { capFont } : {}), ...(data.sound ? { sound: { sfx: gSfx, music: gMusic } } : {}), ...(sfx && data.sound ? { sfxList: sfx } : {}) }, ...(ask.trim().length >= 4 ? { ask: { chunk: idx, text: ask.trim() } } : {}) };
     const r = await fetch("/api/free-montage", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
     setBusy(false);
@@ -243,7 +256,9 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
             {srcBack && <iframe key={`b${rev}`} ref={iframeBack} title={L("عناصر الخلف")} sandbox="allow-scripts" srcDoc={srcBack} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0", background: "transparent", pointerEvents: pick && pickBack ? "auto" : "none" }} />}
             {srcBack && data.matteUrl && <video ref={matteV} src={data.matteUrl} muted playsInline preload="auto" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />}
             {srcDoc && <iframe key={`r${rev}`} ref={iframe} title={L("معاينة مباشرة")} sandbox="allow-scripts" srcDoc={srcDoc} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0", background: "transparent", pointerEvents: pick && !(srcBack && pickBack) ? "auto" : "none" }} />}
-            {!playing && !pick && <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[54px] text-white/85 drop-shadow">▶</span>}
+            {logo && <img src={logo.url} alt="" className="pointer-events-none absolute z-[5] h-auto object-contain" style={{ left: `${logo.box.x * 100}%`, top: `${logo.box.y * 100}%`, width: `${logo.box.w * 100}%`, transform: "translate(-50%, -50%)" }} />}
+            {logo && tab === "logo" && !pick && <LogoDrag box={logo.box} onChange={(b) => { setLogo((p) => (p ? { ...p, box: b } : p)); setDirty(true); }} />}
+            {!playing && !pick && tab !== "logo" && <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[54px] text-white/85 drop-shadow">▶</span>}
           </div>
         </div>
         <div className="flex w-full max-w-md items-center gap-3" dir="ltr">
@@ -289,6 +304,19 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
               </div>
             </div>)}
           </div>}
+        </div>}
+
+        {tab === "logo" && <div className="flex flex-col gap-3">
+          <p className="text-[12px] text-subtle">{L("الشعار يطلع على الفيديو كله. اسحبه بالمعاينة لمكانه، واسحب الدائرة الصفرا لتكبيره.")}</p>
+          {logo && <img src={logo.url} alt={L("الشعار")} className="h-14 max-w-[140px] self-start rounded-lg bg-white object-contain p-1" />}
+          <label className={`btn btn-outline cursor-pointer self-start px-4 py-2 text-[14px] ${logoBusy ? "opacity-60" : ""}`}>{logoBusy ? L("يرفع…") : logo ? L("تغيير الشعار") : `⬆️ ${L("ارفع شعارك")}`}
+            <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={logoBusy} onChange={(e) => { void pickLogo(e.target.files?.[0]); e.target.value = ""; }} />
+          </label>
+          {data.brandLogo && data.brandLogo.path !== logo?.path && <button type="button" className="btn btn-outline self-start px-4 py-2 text-[14px]" onClick={() => { setLogo({ path: data.brandLogo!.path, url: data.brandLogo!.url, box: logo?.box ?? DEFAULT_LOGO_BOX }); setDirty(true); }}>🏷️ {L("استعمل شعار هويتي")}</button>}
+          {logo && <LogoSize box={logo.box} onChange={(b) => { setLogo({ ...logo, box: b }); setDirty(true); }} />}
+          {logo && <div className="flex flex-wrap gap-1.5 text-[12px]">{([[0.85, 0.09, "فوق يمين"], [0.15, 0.09, "فوق يسار"], [0.85, 0.91, "تحت يمين"], [0.15, 0.91, "تحت يسار"]] as const).map(([x, y, n]) => <button key={n} type="button" onClick={() => { setLogo({ ...logo, box: { ...logo.box, x, y } }); setDirty(true); }} className="rounded-lg border border-line px-2.5 py-1">{L(n)}</button>)}</div>}
+          {logo && <button type="button" className="self-start text-[14px] text-red-700 underline" onClick={() => { setLogo(null); setDirty(true); }}>{L("إزالة الشعار")}</button>}
+          <p className="text-[11px] text-subtle">{L("الأفضل صورة PNG بخلفية شفافة.")}</p>
         </div>}
 
         {tab === "texts" && <div className="flex flex-col gap-2.5">

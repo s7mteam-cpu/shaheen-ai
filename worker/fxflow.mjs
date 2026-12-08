@@ -122,7 +122,7 @@ async function directFx({ movingClips = false, watched = null, sents, seconds, a
   };
   const dAsk = {
     system: DIRECTOR() + directorGuides(),
-    user: JSON.stringify({ seconds: +seconds.toFixed(1), screen: aspect, aboutCues: want, style, editorWatched: watched || null, wishes: tidy(notes, 800) || null, speakerFace: faceTxt, closeUp: !!closeUp, behindSpeaker: !!behind, aiPictures, movingClips: !!movingClips && aiPictures > 0, editorMoves: !!moves && !newBg, wantMusic: !!wantMusic, newBackground: newBg || null, customerPhotos: photos.length ? photos.map((x) => ({ id: x.id, note: x.note || null, shape: x.shape })) : null, captions: capTxt || null, brandColours: identity || null, transcript: sents.map((x) => ({ s: x.s, e: x.e, text: tidy(x.text, 400) })) }),
+    user: JSON.stringify({ seconds: +seconds.toFixed(1), screen: aspect, aboutCues: want, style, editorWatched: watched || null, wishes: tidy(notes, 3000) || null, speakerFace: faceTxt, closeUp: !!closeUp, behindSpeaker: !!behind, aiPictures, movingClips: !!movingClips && aiPictures > 0, editorMoves: !!moves && !newBg, wantMusic: !!wantMusic, newBackground: newBg || null, customerPhotos: photos.length ? photos.map((x) => ({ id: x.id, note: x.note || null, shape: x.shape })) : null, captions: capTxt || null, brandColours: identity || null, transcript: sents.map((x) => ({ s: x.s, e: x.e, text: tidy(x.text, 400) })) }),
     maxTokens: 16000, model: process.env.GEM_DIRECTOR_MODEL || process.env.FREE_MODEL || "claude-sonnet-5-5", signal: AbortSignal.timeout(240_000),
   };
   const pj = (t) => JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
@@ -153,7 +153,7 @@ async function directFx({ movingClips = false, watched = null, sents, seconds, a
   // names the customer spelled himself: only a single word that really stands in his wishes and is a letter or two away from what the transcript wrote
   const bare = (t) => String(t ?? "").replace(/[^\p{L}\p{N}]/gu, "");
   const dist = (a, b) => { const m = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]); for (let k = 1; k <= b.length; k++) m[0][k] = k; for (let i = 1; i <= a.length; i++) for (let k = 1; k <= b.length; k++) m[i][k] = Math.min(m[i - 1][k] + 1, m[i][k - 1] + 1, m[i - 1][k - 1] + (a[i - 1] === b[k - 1] ? 0 : 1)); return m[a.length][b.length]; };
-  const wished = new Set(tidy(notes, 800).split(/\s+/).map(bare).filter(Boolean));
+  const wished = new Set(tidy(notes, 3000).split(/\s+/).map(bare).filter(Boolean));
   const spell = (Array.isArray(j.spell) ? j.spell : []).slice(0, 8).flatMap((x) => { const from = bare(x?.from), to = bare(x?.to); return from.length >= 3 && to.length >= 3 && to.length <= 30 && from !== to && wished.has(to) && dist([...from], [...to]) <= 2 ? [{ from, to }] : []; });
   const background = newBg ? tidy(j.background, 600) : "";
   const zooms = moves && !newBg ? cleanZooms(j.zooms, seconds).filter((z) => !cues.some((c) => (c.type === "full" || c.type === "cutaway") && c.s < z.e && c.e > z.s)) : [], beats = moves ? cleanBeats(j.beats, seconds) : [];
@@ -1146,6 +1146,30 @@ async function fxExport(job, d) {
     // SYNC GUARD 2: the delivered video has every frame of the prepared one. A shorter result is never delivered.
     const outFrames = await d.countFrames(final).catch(() => 0);
     if (Math.abs(outFrames - frames) > 6) throw new Error(`FX_SYNC|final|base=${frames}f|out=${outFrames}f|parts=${parts.length}`);
+    // «الشعار»: his own logo (a picture in his own folder) is laid on the finished video only, so the saved pieces stay clean and the logo can move or go on the next export.
+    // edit.logo: undefined = keep the last one, null = remove. A logo that fails is left out; the video is still delivered.
+    let logoKept = null;
+    {
+      const num = (v, d, lo, hi) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
+      const lg = edit.logo === null ? null : edit.logo && typeof edit.logo === "object" ? edit.logo : fr.logo && typeof fr.logo === "object" ? fr.logo : null;
+      if (lg && own(lg.path)) {
+        try {
+          const box = { x: num(lg.box?.x, 0.85, 0.03, 0.97), y: num(lg.box?.y, 0.09, 0.03, 0.97), w: num(lg.box?.w, 0.18, 0.06, 0.7) };
+          const got = await db.storage.from("uploads").download(lg.path);
+          const buf = got.error ? null : Buffer.from(await got.data.arrayBuffer());
+          if (buf && buf.length > 100 && buf.length < 8_000_000) {
+            const inF = join(dir, "logo.in"), png = join(dir, "logo.png"), withLogo = join(dir, "final-logo.mp4");
+            await writeFile(inF, buf);
+            const lw = Math.max(16, Math.round((W * box.w) / 2) * 2);
+            await d.ff(["-i", inF, "-frames:v", "1", "-vf", `scale=${lw}:-2:flags=lanczos,format=rgba`, png]);
+            await d.ff(["-i", final, "-i", png, "-filter_complex", `[0:v][1:v]overlay=x=${Math.round(W * box.x)}-w/2:y=${Math.round(H * box.y)}-h/2:format=auto,format=yuv420p[v]`, "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-c:a", "copy", "-r", String(FPS), "-movflags", "+faststart", withLogo]);
+            const lf = await d.countFrames(withLogo).catch(() => 0);
+            if (Math.abs(lf - frames) <= 6) { await writeFile(final, await readFile(withLogo)); logoKept = { path: lg.path, box }; console.log("fx logo laid"); }
+            else console.error(`fx logo skipped: frames ${lf}/${frames}`);
+          }
+        } catch (e) { console.error("fx logo skipped", e?.message ?? e); }
+      }
+    }
     if (mixed) await db.storage.from("results").upload(`${base}.sound.m4a`, await readFile(sound), { contentType: "audio/mp4", upsert: true });
     // the studio's preview keeps its picture and gets the new sound
     let pvPath = own(fr.pv) ? fr.pv : null;
@@ -1155,7 +1179,7 @@ async function fxExport(job, d) {
     if (up.error) throw new Error(`upload: ${up.error.message}`);
     await db.storage.from("results").upload(`${base}.words.json`, Buffer.from(JSON.stringify(words)), { contentType: "application/json", upsert: true });
     const keep = src.input;
-    await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(src.title ?? "مونتاج مبتكر").slice(0, 80), input: { kind: "fx", mode: "done", fromJob: inp.fromJob, video: keep.video, seconds: keep.seconds, notes: keep.notes, fx: keep.fx, ...(keep.styleDesc ? { styleDesc: keep.styleDesc } : {}), captions, model: keep.model, ...(keep.colors ? { colors: keep.colors } : {}), cseconds: +seconds.toFixed(2), aspect, fxr: { clear2: true, clips: Array.isArray(fr.clips) ? fr.clips : undefined, said: SAID, spec: fr.spec ? { ...fr.spec, captions: capSkin } : fr.spec, capFont: capFont || (typeof fr.capFont === "string" ? fr.capFont : ""), pages: saved, wordsPath: `${base}.words.json`, look: fr.look, cues: fr.cues, face: fr.face ?? null, photos: Array.isArray(fr.photos) ? fr.photos : [], matte: own(fr.matte) ? fr.matte : null, sound: mixed ? `${base}.sound.m4a` : (!voiceF && own(fr.sound) ? fr.sound : null), frames: known ? frames : null, bg: own(fr.bg) ? fr.bg : null, voice: own(fr.voice) ? fr.voice : null, music: own(fr.music) ? fr.music : null, pv: pvPath, sfx: sfxList, cuts: cutsKept, gains, redrawn: drawnAgain, zooms, beats, missing: 0 } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: d.now() }).eq("id", job.id).eq("status", "running");
+    await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(src.title ?? "مونتاج مبتكر").slice(0, 80), input: { kind: "fx", mode: "done", fromJob: inp.fromJob, video: keep.video, seconds: keep.seconds, notes: keep.notes, fx: keep.fx, ...(keep.styleDesc ? { styleDesc: keep.styleDesc } : {}), captions, model: keep.model, ...(keep.colors ? { colors: keep.colors } : {}), cseconds: +seconds.toFixed(2), aspect, fxr: { clear2: true, logo: logoKept, clips: Array.isArray(fr.clips) ? fr.clips : undefined, said: SAID, spec: fr.spec ? { ...fr.spec, captions: capSkin } : fr.spec, capFont: capFont || (typeof fr.capFont === "string" ? fr.capFont : ""), pages: saved, wordsPath: `${base}.words.json`, look: fr.look, cues: fr.cues, face: fr.face ?? null, photos: Array.isArray(fr.photos) ? fr.photos : [], matte: own(fr.matte) ? fr.matte : null, sound: mixed ? `${base}.sound.m4a` : (!voiceF && own(fr.sound) ? fr.sound : null), frames: known ? frames : null, bg: own(fr.bg) ? fr.bg : null, voice: own(fr.voice) ? fr.voice : null, music: own(fr.music) ? fr.music : null, pv: pvPath, sfx: sfxList, cuts: cutsKept, gains, redrawn: drawnAgain, zooms, beats, missing: 0 } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: d.now() }).eq("id", job.id).eq("status", "running");
   } catch (e) {
     console.error("fx export stopped", job.id, e?.message ?? e);
     const { data: nowRow } = await db.from("jobs").select("status").eq("id", job.id).maybeSingle().then((x) => x, () => ({ data: null }));

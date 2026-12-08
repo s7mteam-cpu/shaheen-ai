@@ -1,5 +1,6 @@
 "use client";
 import { useEffect } from "react";
+import { voiceButtons } from "@/components/app/voiceMic";
 
 // Under every long text box (a textarea, or a text input that allows 100+ characters) shows «typed / allowed».
 // One global component, so every tool gets it without touching each field. Short boxes (names, one word) are left alone.
@@ -18,13 +19,17 @@ function paint(el: HTMLTextAreaElement | HTMLInputElement) {
     box = document.createElement("div");
     box.dataset.cc = "1";
     box.setAttribute("aria-live", "off");
-    box.style.cssText = "font-size:12px;line-height:1.2;margin-top:4px;opacity:.75;text-align:start;";
+    box.style.cssText = "font-size:12px;line-height:1.2;margin-top:4px;text-align:start;display:flex;align-items:center;gap:10px;flex-wrap:wrap;";
+    const count = document.createElement("span"); count.dataset.n = "1"; count.style.opacity = ".75"; box.appendChild(count);
+    // «سجّل بصوتك»: the long boxes (descriptions) can be spoken instead of typed; a box can opt out with data-novoice
+    if (el instanceof HTMLTextAreaElement && el.dataset.novoice === undefined) box.append(...voiceButtons(el));
     el.insertAdjacentElement("afterend", box);
   }
+  const count = box.querySelector<HTMLElement>("[data-n]") ?? box;
   const txt = `${n.toLocaleString("en")} / ${max.toLocaleString("en")}`;
-  if (box.textContent !== txt) box.textContent = txt; // only when it changed, so our own write does not wake the observer again
-  box.style.color = n >= max ? "#c0392b" : n >= max * 0.9 ? "#b9770e" : "";
-  box.style.opacity = n >= max * 0.9 ? "1" : ".75";
+  if (count.textContent !== txt) count.textContent = txt; // only when it changed, so our own write does not wake the observer again
+  count.style.color = n >= max ? "#c0392b" : n >= max * 0.9 ? "#b9770e" : "";
+  count.style.opacity = n >= max * 0.9 ? "1" : ".75";
 }
 
 function scan(root: ParentNode) {
