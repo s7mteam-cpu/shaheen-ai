@@ -576,6 +576,7 @@ const onlyLayer = (page, which) => { const css = `<style>${which === "back" ? ".
 /** One piece of the video. Normally: the graphics page drawn straight over the video. With a cut-out speaker and graphics marked «behind»: background video → graphics behind → the speaker → graphics in front (and the captions). */
 async function drawPiece({ d, page, caps, capsBehind = false, W, H, seconds, start, norm, bgBase = "", matte, covers = [], out, dir, n, onProgress }) {
   page = injectLibs(page);
+  if (!matte && BEHIND.test(page)) page = onlyLayer(page, "front"); // no cut-out of him (the service failed): what was meant to stand behind him is left out, never drawn over his face
   const cb = !!(capsBehind && caps && matte); // «ترجمة خلف المتحدث»: the captions go on the back layer, he stands in front of them
   if (!matte || (!BEHIND.test(page) && !cb)) { const html = withCaps(page, caps); return recordOverlay({ html, width: W, height: H, seconds, fps: FPS, base: bgBase || norm, start, outFile: out, fontCss: d.htmlFontCss(html), onProgress }); }
   const back = join(dir, `back${n}.mov`), front = join(dir, `front${n}.mov`);
@@ -770,7 +771,9 @@ export async function fxJob(job, d) {
     // the new background is drawn while the designers work
     const bgP = newBg ? (async () => { const inF = join(dir, "bg.in"), f = join(dir, "bg.jpg"); await writeFile(inF, await drawImage(bgCfg, `${plan.background || `A real photo of this place: ${newBg}`}. Photorealistic, the empty place only, seen from a fixed camera at eye level, natural depth.`, tall ? "tall" : "wide")); await d.ff(["-i", inF, "-frames:v", "1", "-vf", `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H}`, "-q:v", "3", f]); return f; })().catch((e) => { console.error("fx background image", e?.message ?? e); return ""; }) : Promise.resolve("");
     if (needCut) await stage("يرسل الفيديو لقص المتحدث…", 22);
-    const cutting = needCut ? (await cutPerson({ db, d, norm, base, dir, seconds })).wait : Promise.resolve(""); // a refused request stops here, before the paid design work
+    // «ورا المتحدث» never loses the montage: if the cutting service fails, the video is still made without the graphics behind him and that option is refunded. Only «غيّر خلفيتي» (which IS the cut) stops.
+    let cutOff = false, cutting = Promise.resolve("");
+    if (needCut) { try { cutting = (await cutPerson({ db, d, norm, base, dir, seconds })).wait; } catch (e) { if (newBg) throw e; cutOff = true; console.error("fx cut failed, montage goes on without «behind»", String(e?.message ?? e).slice(0, 200)); } }
     // several pieces: one design system first, shared by all of them (a short video is one page and needs none)
     let kit = "";
     if (chunks.length > 1) { await stage("يبني نظام التصميم للفيديو…", 23); kit = await makeKit({ spec: plan.spec, look: plan.look, aspect, model: inp.model }).catch(() => ""); }
@@ -789,7 +792,11 @@ export async function fxJob(job, d) {
       let retry = redo, best = "";
       for (let attempt = 1; attempt <= (redo ? 1 : 2); attempt++) {
         let g;
-        try { g = await (inp.designer === "claude" ? claudeHtml : geminiHtml)({ system: FX_RULES, model: inp.designer === "claude" ? undefined : inp.model, user: fxPrompt({ c, n: i + 1, total: chunks.length, aspect, spec: plan.spec, kit, look: plan.look, faceTxt, overFace: plan.overFace, capTxt, identity, retry, photos }) + skillNote(skill) }); }
+        const ask = { system: FX_RULES, user: fxPrompt({ c, n: i + 1, total: chunks.length, aspect, spec: plan.spec, kit, look: plan.look, faceTxt, overFace: plan.overFace, capTxt, identity, retry, photos }) + skillNote(skill) };
+        try {
+          if (inp.designer === "claude") { try { g = await claudeHtml(ask); } catch (e) { console.error("fx draw", i + 1, "attempt", attempt, "claude failed, gemini takes this piece:", String(e?.message ?? e).slice(0, 200)); g = await geminiHtml({ ...ask, model: inp.model }); } } // a designer that fails never loses the montage (or the pictures and clips already paid for)
+          else g = await geminiHtml({ ...ask, model: inp.model });
+        }
         catch (e) { rec.attempts.push({ attempt, error: String(e?.message ?? e).slice(0, 160) }); console.error("fx draw", i + 1, "attempt", attempt, inp.designer === "claude" ? "claude:" : "gemini:", String(e?.message ?? e).slice(0, 300)); continue; }
         const a = { attempt, model: g.model, usage: g.usage, chars: g.html.length }; rec.attempts.push(a);
         // SECURITY: the raw answer is checked BEFORE anything reads or opens it
@@ -824,7 +831,7 @@ export async function fxJob(job, d) {
     lap("design");
 
     if (needCut) await stage("يقص المتحدث من الخلفية…", 55);
-    const matte = await cutting; // a failed cut stops the montage (refunded): the customer paid for this option
+    const matte = await cutting.catch((e) => { if (newBg) throw e; cutOff = true; console.error("fx cut failed, montage goes on without «behind»", String(e?.message ?? e).slice(0, 200)); return ""; });
     let bgPath = null;
     if (newBg) { // from here on the prepared video IS the speaker in his new place: every later step (drawing, sound, studio preview) uses it
       await stage("يغيّر الخلفية…", 55);
@@ -933,8 +940,8 @@ export async function fxJob(job, d) {
     lap("finish");
     { // what he paid for and did not get comes back: a picture that was not made, a clip that was not laid
       const madePics = photos.filter((x) => x.made).length, laidClips = clipsKept.length;
-      const back = Math.max(0, aiPictures - madePics) * (Number(inp.picUnit) || 0) + (inp.clips === true ? Math.max(0, (Number.isInteger(inp.clipN) && inp.clipN > 0 ? Math.min(inp.clipN, aiPictures) : aiPictures) - laidClips) * (Number(inp.clipUnit) || 0) : 0);
-      if (back > 0 && back <= 20000) { const r = await db.rpc("grant_credits", { p_user: job.user_id, p_amount: Math.round(back), p_reason: "refund", p_ref: `fx-unused:${job.id}` }).then((x) => x, (e) => ({ error: e })); console.log(`fx refund unused: ${Math.round(back)} (pictures ${madePics}/${aiPictures}, clips ${laidClips})${r?.error ? " failed" : ""}`); }
+      const back = (cutOff && Number(inp.behindUnit) > 0 ? Math.ceil((seconds * Number(inp.behindUnit)) / 60) : 0) + Math.max(0, aiPictures - madePics) * (Number(inp.picUnit) || 0) + (inp.clips === true ? Math.max(0, (Number.isInteger(inp.clipN) && inp.clipN > 0 ? Math.min(inp.clipN, aiPictures) : aiPictures) - laidClips) * (Number(inp.clipUnit) || 0) : 0);
+      if (back > 0 && back <= 20000) { const r = await db.rpc("grant_credits", { p_user: job.user_id, p_amount: Math.round(back), p_reason: "refund", p_ref: `fx-unused:${job.id}` }).then((x) => x, (e) => ({ error: e })); console.log(`fx refund unused: ${Math.round(back)} (pictures ${madePics}/${aiPictures}, clips ${laidClips}${cutOff ? ", behind off" : ""})${r?.error ? " failed" : ""}`); }
     }
     await db.from("jobs").update({ status: "done", progress: 100, error: null, title: (plan.title || "مونتاج مبتكر").slice(0, 80), input: { ...inp, mode: "done", cseconds: +seconds.toFixed(2), aspect, fxr: { said: SAID, pages: chunks.map((c, i) => ({ a: c.a, b: c.b, covers: c.cues.filter((x) => x.type === "cutaway" || x.type === "full").map((x) => [x.s, x.e]), path: pages[i] ? `${base}.c${i}.html` : null, piece: `${base}.p${i}.mp4` })), frames, bg: bgPath, voice: kept.voice || null, music: kept.music || null, pv: kept.pv || null, sfx: sfxList, cuts, gains: { sfx: 1, music: 1 }, wordsPath: `${base}.words.json`, look: plan.look, spec: plan.spec, clips: clipsKept, note: plan.note, kit: !!kit, photos: photos.map((x) => ({ id: x.id, path: x.path, note: x.note })), matte: matte ? `${base}.matte.webm` : null, sound: sound ? `${base}.sound.m4a` : null, zooms: plan.zooms, beats: plan.beats, review: watched ? { score: watched.score, summary: watched.summary, issues: watched.issues.length, redone: watched.redone ?? [] } : null, cues: plan.cues, face: fx == null ? null : { x: fx, y: fy }, missing: failed, report, timings } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: d.now() }).eq("id", job.id).eq("status", "running");
   } catch (e) {

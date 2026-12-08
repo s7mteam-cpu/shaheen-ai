@@ -5,14 +5,22 @@ import { modelFor } from "./models.mjs";
 export async function claudeHtml({ system, user, model: pick }) {
   const model = await modelFor(/^claude-[a-z0-9.-]{2,40}$/.test(String(pick ?? "")) ? pick : process.env.FX_DESIGN_MODEL || "claude-sonnet-5-5");
   let res;
-  try {
-    res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST", signal: AbortSignal.timeout(900_000),
-      headers: { "x-api-key": process.env.ANTHROPIC_API_KEY ?? "", "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model, max_tokens: 32000, stream: true, system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }], messages: [{ role: "user", content: user }] }),
-    });
-  } catch (e) { throw new Error(`claude اتصال فشل (النموذج: ${model}): ${String(e?.cause?.code ?? e?.message ?? e).slice(0, 160)}`); }
-  if (!res.ok) throw new Error(`claude ${res.status} (النموذج: ${model}): ${(await res.text()).slice(0, 220)}`);
+  // the biggest answer room the model allows (128k by default, or FX_DESIGN_MAXTOK); a model with a smaller limit is asked again at 64k, then 32k
+  const want = Math.max(16000, Math.min(128000, Number(process.env.FX_DESIGN_MAXTOK) || 128000));
+  for (const maxTok of [...new Set([want, 64000, 32000])].filter((n) => n <= want)) {
+    try {
+      res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST", signal: AbortSignal.timeout(1_200_000),
+        headers: { "x-api-key": process.env.ANTHROPIC_API_KEY ?? "", "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({ model, max_tokens: maxTok, stream: true, system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }], messages: [{ role: "user", content: user }] }),
+      });
+    } catch (e) { throw new Error(`claude اتصال فشل (النموذج: ${model}): ${String(e?.cause?.code ?? e?.message ?? e).slice(0, 160)}`); }
+    if (res.ok) break;
+    const t = (await res.text()).slice(0, 300);
+    if (res.status === 400 && /max_tokens/i.test(t) && maxTok > 32000) continue; // this model allows less room: ask again smaller
+    throw new Error(`claude ${res.status} (النموذج: ${model}): ${t.slice(0, 220)}`);
+  }
+  if (!res?.ok) throw new Error(`claude (النموذج: ${model}): no answer room accepted`);
   let txt = "", stop = "", inTok = 0, outTok = 0, buf = "";
   try {
     const dec = new TextDecoder();
