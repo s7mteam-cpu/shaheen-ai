@@ -141,6 +141,7 @@ async function directFx({ movingClips = false, watched = null, sents, seconds, a
     const type = TYPES.includes(c?.type) ? (c.type === "cutaway" && image.length < 12 ? "full" : c.type) : "keyword"; // a cutaway without its picture is an illustrated full-screen moment
     return [{ s: +s.toFixed(1), e: +e.toFixed(1), type, size: ["hero", "big", "mid", "small"].includes(c?.size) ? c.size : (type === "lowerthird" || type === "arrow" ? "small" : "mid"), layer: behind && c?.layer === "behind" && type !== "cutaway" ? "behind" : "front", text, visual, ...(image.length >= 12 ? { image, imageShape: ["tall", "wide"].includes(c?.imageShape) ? c.imageShape : "square" } : {}) }];
   }).sort((a, b) => a.s - b.s);
+  if (movingClips) for (const c of cues) if (c.image && c.type !== "cutaway" && c.type !== "outro") { c.type = "cutaway"; c.layer = "front"; } // he paid for moving pictures: every picture covers the screen and moves
   { let heroes = 0, prev = ""; for (const c of cues) { if (c.size === "hero" && (heroes >= 2 || prev === "hero")) c.size = "big"; if (c.size === "hero") heroes++; prev = c.size; } } // the size scale: the rare hero word stays rare
   if (cues.length < 2) throw new Error("FX_NO_PLAN");
   const sp = j.spec && typeof j.spec === "object" ? j.spec : {};
@@ -740,6 +741,7 @@ export async function fxJob(job, d) {
     for (const fx1 of plan.spell ?? []) for (const w of words) { const t = String(w.t ?? ""); if (t.replace(/[^\p{L}\p{N}]/gu, "") === fx1.from) w.t = t.replace(fx1.from, fx1.to); }
     // «صور مولّدة»: the pictures the director asked for are drawn now (three at a time). A picture that fails is simply left out and its cue stays a drawn graphic.
     const asked = plan.cues.filter((c) => c.image).slice(0, aiPictures);
+    if (aiPictures) console.log(`fx pictures planned ${asked.length}/${aiPictures} (${asked.filter((c) => c.type === "cutaway").length} cutaways)`);
     for (const c of plan.cues) if (c.image && !asked.includes(c)) { delete c.image; delete c.imageShape; }
     if (asked.length) {
       await stage(`يرسم الصور (${asked.length})…`, 22);
@@ -923,7 +925,7 @@ export async function fxJob(job, d) {
     lap("sound");
     const join2 = async () => {
       await writeFile(list, parts.map((p) => `file '${p}'`).join("\n"));
-      await d.ff(["-f", "concat", "-safe", "0", "-i", list, "-i", sound || norm, "-map", "0:v", "-map", "1:a?", "-c:v", "copy", "-c:a", "copy", "-shortest", "-movflags", "+faststart", final]);
+      await d.ff(["-f", "concat", "-safe", "0", "-i", list, "-i", sound || norm, "-map", "0:v", "-map", "1:a?", "-c:v", "copy", "-af", "apad", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", final]); // a sound a little shorter never cuts the picture
       // SYNC GUARD 2: the delivered video has every frame of the prepared one. A shorter result is never delivered.
       const outFrames = await d.countFrames(final).catch(() => 0);
       if (Math.abs(outFrames - frames) > 6) throw new Error(`FX_SYNC|final|base=${frames}f|out=${outFrames}f|parts=${parts.length}`);
