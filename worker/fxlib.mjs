@@ -41,6 +41,7 @@ export function fixedKit({ palette = [], fonts = {}, aspect = "9:16" } = {}) {
 .fx-lower{display:inline-flex;flex-direction:column;align-items:flex-start;width:fit-content;max-width:${v(70)};padding:.35em .9em .4em;border-radius:var(--fx-radius);background:${dark};color:${darkInk};box-shadow:var(--fx-shadow);border-inline-start:${v(1.4)} solid ${acc};text-align:start;font-family:var(--fx-head);font-weight:800;font-size:${v(5.4)};line-height:1.25}
 .fx-lower .fx-sub{font-size:.66em;color:${acc};opacity:1}
 .fx-cta{display:inline-flex;flex-direction:column;align-items:center;gap:${v(1.6)};width:fit-content;max-width:${v(78)};padding:.6em 1em;border-radius:var(--fx-radius);background:${dark};color:${darkInk};box-shadow:var(--fx-shadow);font-family:var(--fx-head);font-weight:800;font-size:${v(6.2)};line-height:1.3}
+.fx-link,.fx-cta .fx-big{direction:ltr;unicode-bidi:isolate;white-space:nowrap;font-variant-numeric:tabular-nums}.fx-link{display:inline-block;font-family:var(--fx-body);font-weight:700;font-size:.72em;letter-spacing:.01em}
 .fx-cta .fx-tag{font-size:${v(4.6)}}.fx-cta .fx-big{font-size:${v(9)};color:${acc};direction:ltr;font-variant-numeric:tabular-nums}
 .fx-sticker{display:inline-grid;place-items:center;width:${v(30)};aspect-ratio:1}.fx-sticker.fx-small{width:${v(20)}}.fx-sticker.fx-big{width:${v(40)}}
 .fx-sticker svg,.fx-sticker img{width:100%;height:100%;object-fit:contain}
@@ -87,6 +88,7 @@ export const FXLIB_GUIDE = `مكتبة القطع الثابتة (محقونة �
 8. قائمة نقاط تظهر واحدة بعد الثانية: <ul class="fx-list"><li style="--i:0">…</li><li style="--i:1">…</li></ul> (حتى 4 نقاط قصيرة).
 9. شريط اسم/عنوان (lower third): <div class="fx-lower fx-auto-side">الاسم<span class="fx-sub">الصفة</span></div>.
 10. بطاقة الختام: <div class="fx-cta fx-auto-up"><span class="fx-tag">للحجز والاستفسار</span><span>النص</span><span class="fx-big">الرقم</span></div>.
+10ب. رابط موقع أو حساب أو بريد أو رقم: دائماً داخل <span class="fx-link">www.example.com</span> حتى لا ينكسر على سطرين ولا تنقلب أجزاؤه.
 11. حاوية رسمة أو أيقونة: <div class="fx-sticker fx-mid fx-auto-pop"><svg …>…</svg></div>؛ ولرسم خطوط SVG تدريجياً ضع صنف fx-draw على الـsvg مع pathLength="1" على كل path (يُرسم بلون المميّز).
 12. سهم: <svg class="fx-arrow fx-draw" viewBox="0 0 100 60"><path pathLength="1" d="M5 30 H85 M65 10 L88 30 L65 50"/></svg>.
 13. دائرة مرسومة حول كلمة: <span class="fx-ring">الكلمة<svg class="fx-draw" viewBox="0 0 100 40" preserveAspectRatio="none"><path pathLength="1" d="M88 8 C70 -2 20 0 8 14 C-2 28 30 38 60 36 C88 34 100 20 90 8"/></svg></span>.

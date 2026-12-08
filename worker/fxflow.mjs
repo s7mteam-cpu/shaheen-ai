@@ -14,7 +14,7 @@ import { geminiHtml, geminiEdit, unsafeHtml } from "./gemflow.mjs";
 import { applyEdits, applyEls, cleanEls, applyAdds, cleanAdds } from "./htmlkit.mjs";
 import { fixedKit, FXLIB_GUIDE, cueVars } from "./fxlib.mjs";
 import { prepareHtml } from "./htmlprep.mjs";
-import { overlayStills, recordOverlay, recordAlpha } from "./htmlrec.mjs";
+import { overlayStills, recordOverlay, recordAlpha, injectLottie } from "./htmlrec.mjs";
 import { noteUsage } from "./usage.mjs";
 import { fxStyleInput } from "./fxstyles.mjs";
 import { TECH_IDS, techNote } from "./fxtech.mjs";
@@ -207,7 +207,7 @@ const FX_RULES = `أنت مصمم موشن جرافيك ومونتير محتر�
    - القواعد الثابتة فقط: كل نص مقروء من نظرة، ولا شيء يغطي وجه المتحدث إلا إذا طلب العميل، والحروف العربية متصلة (حرّك الكلمة كاملة)، والكلمة إذا استقرت تثبت تماماً حتى تخرج، والخروج أسرع من الدخول.
    - الحركات المسمّاة اللي يذكرها وصف أي عنصر مشروحة تحت قائمة العناصر: نفّذها بدقة.
    - نص يلف حول الرأس: <svg> فيه <path> قوس فوق رأس المتحدث حسب «مكان وجه المتحدث»، والنص داخل <textPath href="#id" startOffset="50%" text-anchor="middle"> بخط العناوين.
-17ب. أرقام الهاتف والواتساب والحسابات والروابط تظهر بالضبط كما هي في النص، بخط واضح ولون يتباين بقوة مع خلفيته (ممنوع نص أبيض على خانة بيضاء أو لون على نفس لونه)، وتبقى ظاهرة طول وقت عنصرها. خانة فاضية بدون الرقم خطأ كبير.
+17ب. أرقام الهاتف والواتساب والحسابات والروابط تظهر بالضبط كما هي في النص، على سطر واحد لا ينكسر (داخل <span class="fx-link">، أو direction:ltr و white-space:nowrap)، بخط واضح ولون يتباين بقوة مع خلفيته (ممنوع نص أبيض على خانة بيضاء أو لون على نفس لونه)، وتبقى ظاهرة طول وقت عنصرها. خانة فاضية بدون الرقم خطأ كبير.
 18. عنصر من نوع cutaway: صورة مولّدة تغطي الشاشة كلها (<img data-shot="g…"> بعرض 100vw وارتفاع 100vh و object-fit:cover) مع دفع كاميرا بطيء (scale من 1 إلى 1.08) أو انزلاق خفيف، وفوقها الكلمات المكتوبة بخط العناوين بدرجة العنصر من سلّم المقاسات. ممنوع أي لون أو تدرّج أو فلتر لوني (لا أزرق ولا بنفسجي ولا mix-blend-mode ولا filter) أو طبقة بملء الشاشة فوق الصورة أو تحتها (الصورة نفسها هي الخلفية، وقد تصير فيديو متحرك)، والكلمات على شريط أو بطاقة خاصة بها. يدخل بقطع سريع أو whip (0.15 إلى 0.3 ثانية) ويخرج بنفس الطريقة. هذا النوع مسموح له يغطي الشاشة كلها مثل full.
 19. الأولوية لطلب العميل: إذا وصف العنصر شيئاً طلبه العميل صراحةً (شكل، تخطيط، تأثير، لون، مقاس، لحظة بملء الشاشة، مشهد 3D، أي شيء)، نفّذه كما طلب بأفضل جودة حتى لو خالف قواعد الذوق أعلاه أو مكتبة القطع؛ لا ترفضه ولا تخففه. الذي لا يتغير أبداً: قواعد الأمان (صفحة مستقلة بلا شبكة)، الخلفية شفافة تقنياً حيث يظهر فيديوه، ولا يُكتب نص مقدس.`;
 
@@ -475,25 +475,8 @@ let THREE_SRC = null;
  * (its picture is the see-through one), the designer's own full-screen backdrop in that cue is made see-through too, so the clip is seen. */
 const SAFE = `<script data-shaheen="safe">(function(){try{var st0=document.createElement("style");st0.textContent=".cue *{text-wrap:balance}";(document.head||document.documentElement).appendChild(st0);}catch(e){}var M=0.05,CL=${JSON.stringify(CLEAR)};function clips(){var im=document.querySelectorAll("img[data-shot]");for(var i=0;i<im.length;i++){var ir=im[i].getBoundingClientRect();if(im[i].getAttribute("src")!==CL&&!(ir.width>=innerWidth*0.85&&ir.height>=innerHeight*0.85))continue;var cu=im[i].closest(".cue");if(!cu||cu.hasAttribute("data-fxclip"))continue;cu.setAttribute("data-fxclip","");if(!document.getElementById("fxclipcss")){var st=document.createElement("style");st.id="fxclipcss";st.textContent=".cue[data-fxclip],.cue[data-fxclip] *{filter:none!important;mix-blend-mode:normal!important}.cue[data-fxclip] *::before,.cue[data-fxclip] *::after{mix-blend-mode:normal!important;background:none!important;filter:none!important}.cue[data-fxclip]::before,.cue[data-fxclip]::after{display:none!important}";document.head.appendChild(st);}var W=innerWidth,H=innerHeight,all=cu.querySelectorAll("*");for(var j=0;j<all.length;j++){var e=all[j];if(e===im[i]||e.tagName==="IMG")continue;var holds=e.contains(im[i]);var r=e.getBoundingClientRect();if(!holds&&r.width>=W*0.9&&r.height>=H*0.9&&!/\S/.test(e.textContent||"")){e.style.setProperty("opacity","0","important");}else if(r.width>=W*0.9&&r.height>=H*0.9){e.style.setProperty("background","transparent","important");if(/^(rect|path|circle|ellipse)$/i.test(e.tagName))e.style.setProperty("fill","transparent","important");}}}}var LIST=null;function list(){if(LIST)return LIST;LIST=[];var cs=document.querySelectorAll(".cue");for(var i=0;i<cs.length;i++){var all=cs[i].querySelectorAll("*");for(var j=0;j<all.length;j++){var e=all[j];if(e.parentElement===cs[i]){LIST.push(e);continue;}var p=getComputedStyle(e).position;if((p==="absolute"||p==="fixed")&&/\S/.test(e.textContent||""))LIST.push(e);}}return LIST;}function fix(){var W=innerWidth,m=W*M,k=list();{for(var j=0;j<k.length;j++){var e=k[j],dx=e.__fxdx||0,r=e.getBoundingClientRect();if(!r.width||r.width>=W*0.95)continue;var L=r.left-dx,R=r.right-dx,n=0;if(R-L>W-2*m)n=(W-(L+R))/2;else if(L<m)n=m-L;else if(R>W-m)n=W-m-R;n=Math.round(n);if(n!==dx){e.__fxdx=n;e.style.translate=n?n+"px 0":"";}}}}var VEIL=null;function veils(){if(!VEIL){VEIL=[];var all=document.querySelectorAll(".cue *");for(var j=0;j<all.length;j++){var e=all[j];if(e.tagName==="IMG"||e.querySelector("img")||/\S/.test(e.textContent||""))continue;var p=getComputedStyle(e).position;if(p==="absolute"||p==="fixed"||e.tagName==="rect")VEIL.push(e);}}var W=innerWidth,H=innerHeight;for(var k=VEIL.length-1;k>=0;k--){var r=VEIL[k].getBoundingClientRect();if(r.width>=W*0.9&&r.height>=H*0.9){var c=getComputedStyle(VEIL[k]),bg=c.backgroundColor||"",bi=c.backgroundImage||"",see=parseFloat(c.opacity)<0.97||/rgba\([^)]*,\s*0?\.\d+\)|transparent|hsla/i.test(bg+bi)||(c.mixBlendMode&&c.mixBlendMode!=="normal")||(c.backdropFilter&&c.backdropFilter!=="none")||parseFloat(c.fillOpacity)<0.97;if(see){VEIL[k].style.setProperty("opacity","0","important");}VEIL.splice(k,1);}}}function hook(){var s=window.__step;if(typeof s!=="function"||s.__fx)return;var w=function(){var r=s.apply(this,arguments);try{clips();veils();fix();}catch(e){}return r;};w.__fx=1;window.__step=w;}hook();document.addEventListener("DOMContentLoaded",hook);})();</script>`;
 const withSafe = (html) => { const h = String(html), at = h.toLowerCase().lastIndexOf("</body>"); return at > 0 ? h.slice(0, at) + SAFE + h.slice(at) : h + SAFE; };
-/** «حركات Lottie»: a page marks an animated icon with <div class="fx-lottie" data-lottie="check"></div>; the player (lottie-web, MIT), the icons it uses
- * (useAnimations, MIT) and our small runtime that steps them by the page clock are put in here, after the page was checked. Read from the worker's own files only. */
-const LOT = { lib: null, run: null, icons: new Map() };
-const lotFile = (f) => { try { return readFileSync(fileURLToPath(new URL(`./vendor/lottie/${f}`, import.meta.url)), "utf8").replace(/<\/script/gi, "<\\/script"); } catch { return ""; } };
-export const LOTTIE_IDS = (() => { try { return readdirSync(fileURLToPath(new URL("./vendor/lottie/", import.meta.url))).filter((f) => /^[A-Za-z0-9]+\.js$/.test(f) && f !== "fxlot.js").map((f) => f.slice(0, -3)); } catch { return []; } })();
-function withLottie(html) {
-  const h = String(html);
-  const used = [...new Set([...h.matchAll(/data-lottie\s*=\s*["']?([A-Za-z0-9]{2,30})/g)].map((m) => m[1]).filter((n) => LOTTIE_IDS.includes(n)))].slice(0, 12);
-  if (!used.length) return h;
-  if (LOT.lib == null) LOT.lib = lotFile("lottie.min.js");
-  if (LOT.run == null) LOT.run = lotFile("fxlot.js");
-  if (!LOT.lib || !LOT.run) return h;
-  const icons = used.map((n) => { if (!LOT.icons.has(n)) LOT.icons.set(n, lotFile(`${n}.js`)); return LOT.icons.get(n); }).join("\n");
-  const tag = `<script data-shaheen="lottie">${LOT.lib}</script><script>${icons}</script><script>${LOT.run}</script>`;
-  const at = h.toLowerCase().lastIndexOf("</body>");
-  return at > 0 ? h.slice(0, at) + tag + h.slice(at) : h + tag;
-}
 export function injectLibs(html) {
-  html = withLottie(withSafe(html));
+  html = injectLottie(withSafe(html));
   if (!/data-lib\s*=\s*["']?three/i.test(String(html))) return html;
   if (THREE_SRC == null) { try { THREE_SRC = readFileSync(fileURLToPath(new URL("./vendor/three.min.js", import.meta.url)), "utf8").replace(/<\/script/gi, "<\\/script"); } catch (e) { console.error("three.js missing", e?.message ?? e); THREE_SRC = ""; } }
   return String(html).replace(/<script\b[^>]*\bdata-lib\s*=\s*["']?three["']?[^>]*>\s*<\/script>/gi, () => `<script>${THREE_SRC}</script>`);

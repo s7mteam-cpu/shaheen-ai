@@ -36,6 +36,9 @@ export function extractColors(html, max = 8) {
 }
 
 /** texts: {key: newValue} (keys from extractTexts of the ORIGINAL), hex: {"#aabbcc": "#112233"}. Only changed pieces are touched. */
+/** a web address, an e-mail or a phone number in a text the customer typed is kept on one line, left to right (never broken into "www.site-" / "kw.com") */
+const LINK_RE = /((?:https?:\/\/|www\.)[^\s<>"]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\+?\d[\d -]{5,}\d)/g;
+export const keepLinks = (t) => String(t).replace(LINK_RE, '<span style="direction:ltr;unicode-bidi:isolate;white-space:nowrap;display:inline-block">$1</span>');
 export function applyEdits(html, { texts = {}, hex = {} } = {}) {
   let out = html;
   const orig = extractTexts(html, 200), map = new Map();
@@ -47,7 +50,7 @@ export function applyEdits(html, { texts = {}, hex = {} } = {}) {
       const v = dec(m[1]).replace(/\s+/g, " ").trim();
       if (!map.has(v)) continue;
       const start = m.index + 1, end = start + m[1].length; // position of the text inside "> … <"
-      res += out.slice(last, start) + m[1].replace(m[1].trim(), enc(map.get(v))); last = end;
+      res += out.slice(last, start) + m[1].replace(m[1].trim(), keepLinks(enc(map.get(v)))); last = end;
     }
     out = res + out.slice(last);
   }
@@ -137,7 +140,7 @@ export function applyAdds(html, list, len = 600) {
   const esc = (t) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   const fs = { s: "4.6vw", m: "6.5vw", l: "9.5vw" };
   const css = `<style data-shaheen="adds">.fx-added{position:absolute;transform:translate(-50%,-50%);max-width:86vw;width:fit-content;text-wrap:balance;text-align:center;font-family:'Cairo',sans-serif;font-weight:800;line-height:1.25;padding:.3em .65em;border-radius:.45em;box-shadow:0 .25em .8em rgba(0,0,0,.25);opacity:0;z-index:50;pointer-events:none}@keyframes fxAddIn{from{opacity:0;translate:0 .6em;scale:.92}to{opacity:1;translate:0 0;scale:1}}@keyframes fxAddOut{from{opacity:1}to{opacity:0}}</style>`;
-  const divs = adds.map((a, i) => `<div class="fx-added-cue" data-start="${a.s}" data-end="${a.e}"><div class="fx-added" style="left:${a.x}%;top:${a.y}%;font-size:${fs[a.size]};background:${a.bg};color:${a.fg};animation:fxAddIn .4s cubic-bezier(.2,.9,.3,1.2) ${a.s}s forwards,fxAddOut .3s ease-in ${Math.max(a.s + 0.4, a.e - 0.3)}s forwards">${esc(a.text)}</div></div>`).join("");
+  const divs = adds.map((a, i) => `<div class="fx-added-cue" data-start="${a.s}" data-end="${a.e}"><div class="fx-added" style="left:${a.x}%;top:${a.y}%;font-size:${fs[a.size]};background:${a.bg};color:${a.fg};animation:fxAddIn .4s cubic-bezier(.2,.9,.3,1.2) ${a.s}s forwards,fxAddOut .3s ease-in ${Math.max(a.s + 0.4, a.e - 0.3)}s forwards">${keepLinks(esc(a.text))}</div></div>`).join("");
   const at = html.toLowerCase().lastIndexOf("</body>");
   return at > 0 ? html.slice(0, at) + css + divs + html.slice(at) : html + css + divs;
 }

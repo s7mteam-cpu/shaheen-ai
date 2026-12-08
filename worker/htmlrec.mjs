@@ -2,7 +2,7 @@
 // the page cannot reach any network, its timers / requestAnimationFrame / CSS animations advance exactly 1/30 s per frame,
 // so the picture is the same as the original and never stutters even if this server is slow.
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { openBrowser } from "@remotion/renderer";
 
@@ -43,8 +43,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * AFTER the page was checked, so the checks only ever see the page's own code. Nothing else is ever injected, and the page still has no network at all. */
 const LIB_SRC = {};
 const LIB_FILES = { three: "three.min.js", anime: "anime.min.js", gsap: "gsap.min.js", studio3d: "studio3d.min.js" };
+/** «حركات Lottie» for every HTML tool (montage, motion…): a page marks <div data-lottie="check"></div>; the player (lottie-web, MIT), the icons (useAnimations, MIT)
+ * and our runtime (steps them by the page clock) are put in from the worker's own files, after the page was checked. Never twice. */
+const LOT = { lib: null, run: null, icons: new Map(), ids: null };
+const lotFile = (f) => { try { return readFileSync(fileURLToPath(new URL(`./vendor/lottie/${f}`, import.meta.url)), "utf8").replace(/<\/script/gi, "<\\/script"); } catch { return ""; } };
+export function lottieIds() { if (!LOT.ids) { try { LOT.ids = readdirSync(fileURLToPath(new URL("./vendor/lottie/", import.meta.url))).filter((f) => /^[A-Za-z0-9]+\.js$/.test(f) && f !== "fxlot.js").map((f) => f.slice(0, -3)); } catch { LOT.ids = []; } } return LOT.ids; }
+export function injectLottie(html) {
+  const h = String(html);
+  if (/data-shaheen\s*=\s*["']?lottie/i.test(h)) return h;
+  const ids = lottieIds(), used = [...new Set([...h.matchAll(/data-lottie\s*=\s*["']?([A-Za-z0-9]{2,30})/g)].map((m) => m[1]).filter((n) => ids.includes(n)))].slice(0, 12);
+  if (!used.length) return h;
+  if (LOT.lib == null) LOT.lib = lotFile("lottie.min.js");
+  if (LOT.run == null) LOT.run = lotFile("fxlot.js");
+  if (!LOT.lib || !LOT.run) return h;
+  const icons = used.map((n) => { if (!LOT.icons.has(n)) LOT.icons.set(n, lotFile(`${n}.js`)); return LOT.icons.get(n); }).join("\n");
+  const tag = `<script data-shaheen="lottie">${LOT.lib}</script><script>${icons}</script><script>${LOT.run}</script>`;
+  const at = h.toLowerCase().lastIndexOf("</body>");
+  return at > 0 ? h.slice(0, at) + tag + h.slice(at) : h + tag;
+}
 export function injectThree(html) {
-  let h = String(html);
+  let h = injectLottie(String(html));
   for (const [name, file] of Object.entries(LIB_FILES)) {
     if (!new RegExp(`data-lib\\s*=\\s*["']?${name}`, "i").test(h)) continue;
     if (LIB_SRC[name] == null) { try { LIB_SRC[name] = readFileSync(fileURLToPath(new URL(`./vendor/${file}`, import.meta.url)), "utf8").replace(/<\/script/gi, "<\\/script"); } catch (e) { console.error(name, "missing", e?.message ?? e); LIB_SRC[name] = ""; } }
