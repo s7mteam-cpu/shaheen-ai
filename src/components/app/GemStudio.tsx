@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Card } from "@/components/app/Collapse";
 import { DEFAULT_LOGO_BOX, LogoDrag, LogoSize, type LogoBox } from "@/components/app/LogoDrag";
 import { LogoCropper } from "@/components/app/LogoCropper";
-import { FreeTimeline, type Trim } from "@/components/app/FreeTimeline";
+import type { Trim } from "@/components/app/FreeTimeline";
 import { EditorFrame } from "@/components/app/EditorFrame";
 import { MusicEditor } from "@/components/app/MusicEditor";
 import { uploadImage } from "@/components/app/DesignStart";
@@ -277,27 +277,35 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
 
   // «الخط الزمني للعناصر» (274): scenes, the elements he edited (the seconds each shows), his added texts, the sounds and his clips, each its own block
   const elName = (sel: string) => { const sc = scenes.find((c) => sel === c.sel || sel.startsWith(`${c.sel} > `)); return sc ? `${L("عنصر")} · ${sc.text.slice(0, 18)}` : L("عنصر"); };
+  const ownLen = own ? Math.max(0.5, Math.min((own.end ?? own.dur ?? seconds) - (own.start ?? 0), seconds - (own.at ?? 0))) : 0;
   const tlRows: TlRow[] = [
+    { key: "video", name: L("الفيديو"), color: "#2a4a8f", items: [{ id: "v", s: trim.start, e: trim.end, label: `${L("الفيديو")} · ${fmt(trim.end - trim.start)}`, size: true }] },
     { key: "scene", name: L("المشاهد"), color: "#3f4f7a", items: scenes.map((c, i) => ({ id: String(i), s: c.s, e: Math.min(seconds, c.e), label: `${i + 1} · ${c.text.slice(0, 24)}` })) },
     { key: "el", name: L("عناصرك"), color: "#8a5a1f", hint: L("حدّد عنصر بالفيديو وعدّله، وبيطلع هون"), items: elList.map((e) => ({ id: e.sel, s: e.a ?? 0, e: e.b ?? seconds, label: elName(e.sel), off: !!e.hide, move: !e.hide, size: !e.hide })) },
     { key: "add", name: L("نصوصك"), color: "#1f7a5a", hint: L("أضف نص من تبويب «أضف نص»"), items: adds.map((a, i) => ({ id: String(i), s: a.s, e: a.e, label: a.text || L("نص"), move: true, size: true })) },
-    { key: "sfx", name: L("الأصوات"), color: "#6a3f8a", items: sfxL.map((x, i) => ({ id: String(i), s: x.t, e: Math.min(seconds, x.t + 0.6), label: x.rel.split("/").pop()?.replace(/\.mp3$/, "") ?? "", move: true })) },
-    ...((data.mine ?? []).length ? [{ key: "mine", name: L("مقاطعك"), color: "#2b6fa8", items: (data.mine ?? []).map((m0) => { const m = { ...m0, ...(mineAt[m0.id] ?? {}) }; return { id: m0.id, s: m.s, e: m.e, label: m0.note || L("مقطعك"), off: mineOff.includes(m0.id), move: true, size: true }; }) }] : []),
+    { key: "sfx", name: L("الأصوات"), color: "#6a3f8a", items: sfxL.map((x, i) => ({ id: String(i), s: x.t, e: Math.min(seconds, x.t + 1.2), label: x.rel.split("/").pop()?.replace(/\.mp3$/, "") ?? "", move: true })) },
+    // one row for each of his clips, so clips shown together never sit on top of each other
+    ...(data.mine ?? []).map((m0, i) => { const m = { ...m0, ...(mineAt[m0.id] ?? {}) }; return { key: `mine:${m0.id}`, name: `${L("مقطعك")} ${i + 1}`, color: "#2b6fa8", items: [{ id: m0.id, s: m.s, e: m.e, label: m0.note || L("مقطعك"), off: mineOff.includes(m0.id), move: true, size: true }] }; }),
+    ...(data.hasVoice ? [{ key: "voice", name: L("التعليق"), color: "#0f7a72", items: [{ id: "voice", s: 0, e: seconds, label: L("🎙 التعليق") }] }] : []),
+    ...(own ? [{ key: "own", name: L("صوتك"), color: "#8a3a5a", items: [{ id: "own", s: own.at ?? 0, e: (own.at ?? 0) + ownLen, label: own.name || L("صوتك"), move: true }] }] : []),
   ];
   const tlMove = (row: string, id: string, s0: number, e0: number) => {
     if (row === "el") setEls((p) => ({ ...p, [id]: { ...(p[id] ?? { s: 1, x: 0, y: 0 }), a: s0, b: e0 } }));
     else if (row === "add") setAdds((p) => p.map((a, i) => (String(i) === id ? { ...a, s: s0, e: e0 } : a)));
     else if (row === "sfx") setSfxL((p) => p.map((x, i) => (String(i) === id ? { ...x, t: s0 } : x)));
-    else if (row === "mine") { const m0 = (data.mine ?? []).find((m) => m.id === id); if (m0) setMineAt((q) => ({ ...q, [id]: { ...(q[id] ?? {}), s: s0, e: e0 } })); }
+    else if (row === "video") setTrim({ start: Math.max(0, +s0.toFixed(2)), end: Math.min(seconds, Math.max(s0 + 1, +e0.toFixed(2))) });
+    else if (row === "own" && own) setOwn({ ...own, at: +Math.max(0, s0).toFixed(1) });
+    else if (row.startsWith("mine")) { const m0 = (data.mine ?? []).find((m) => m.id === id); if (m0) setMineAt((q) => ({ ...q, [id]: { ...(q[id] ?? {}), s: s0, e: e0 } })); }
   };
   const tlDelete = (row: string, id: string) => {
     if (row === "el") setEls((p) => ({ ...p, [id]: { ...(p[id] ?? { s: 1, x: 0, y: 0 }), hide: !p[id]?.hide } }));
     else if (row === "add") setAdds((p) => p.filter((_, i) => String(i) !== id));
     else if (row === "sfx") setSfxL((p) => p.filter((_, i) => String(i) !== id));
-    else if (row === "mine") setMineOff((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+    else if (row === "own") setOwn(null);
+    else if (row.startsWith("mine")) setMineOff((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
     setTlPicked(null);
   };
-  const tlPick = (pk: TlPick) => { setTlPicked(pk); if (pk?.row === "el") { setSelEl({ sel: pk.id, text: elName(pk.id) }); if (!pick) { if (playing) post("pause"); setPick(true); } } };
+  const tlPick = (pk: TlPick) => { setTlPicked(pk); if (pk?.row === "scene") { const c = scenes[Number(pk.id)]; if (c) { seek(c.s + 0.05); setSceneKeys({ i: Number(pk.id), keys: keysOf(c.texts ?? []) }); } return; } if (pk?.row === "el") { setSelEl({ sel: pk.id, text: elName(pk.id) }); if (!pick) { if (playing) post("pause"); setPick(true); } } };
   const newAdd = () => setAdds((p) => [...p, { text: L("نص جديد"), s: +Math.min(seconds - 1, t).toFixed(2), e: +Math.min(seconds, t + 3).toFixed(2), x: 50, y: 30, size: "m" as const, bg: "#ffffff", fg: "#111111" }].slice(0, 12));
   const setAdd = (i: number, patch: Partial<AddCard>) => setAdds((p) => p.map((a, j) => (j === i ? { ...a, ...patch } : a)));
   const curEl: El = selEl ? els[selEl.sel] ?? { s: 1, x: 0, y: 0 } : { s: 1, x: 0, y: 0 };
@@ -323,8 +331,8 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
     <>
       {cropFile && <LogoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadLogo(f); }} />}
       <EditorFrame fill dark bare title={L("استوديو الفيديو الجاهز — شاهين")} actions={<div className="flex items-center gap-2">
-        <button type="button" onClick={undo} disabled={!hist.current.past.length} title={L("تراجع (Ctrl+Z)")} className="rounded-lg border border-white/25 px-2.5 py-1.5 text-[14px] text-white disabled:opacity-40">↶</button>
-        <button type="button" onClick={redo} disabled={!hist.current.fut.length} title={L("إعادة (Ctrl+Y)")} className="rounded-lg border border-white/25 px-2.5 py-1.5 text-[14px] text-white disabled:opacity-40">↷</button>
+        <button type="button" onClick={undo} disabled={!hist.current.past.length} title={L("تراجع (Ctrl+Z)")} className="rounded-lg border border-white/25 px-2.5 py-1.5 text-[13px] text-white disabled:opacity-40">↶ {L("تراجع")}</button>
+        <button type="button" onClick={redo} disabled={!hist.current.fut.length} title={L("إعادة (Ctrl+Y)")} className="rounded-lg border border-white/25 px-2.5 py-1.5 text-[13px] text-white disabled:opacity-40">↷ {L("إعادة")}</button>
         <button type="button" disabled={busy || !changed || balance < cost} onClick={save} className="btn btn-gold px-5 py-2 text-[14px] shadow-lg disabled:opacity-60">
           {busy ? L("جاري الإرسال…") : LT(`🎞 احفظ كفيديو جديد (${cost} ريشة)`, `🎞 Save as a new video (${cost} credits)`)}
         </button></div>}>
@@ -518,6 +526,8 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
         </div>
         <aside className="order-4 flex min-w-0 flex-col gap-3 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 text-[var(--st-text)] lg:min-h-0 lg:overflow-y-auto lg:border-r">
           <h3 className="text-[14px] font-black text-[var(--st-gold)]">{L("خصائص العنصر المحدد")}</h3>
+          {sceneKeys && sceneKeys.keys.length > 0 && <div className="flex flex-col gap-1.5 rounded-2xl border border-[var(--st-line)] p-2"><span className="text-[11px] font-bold text-[var(--st-muted)]">✏️ {L("نصوص مشهد")} {sceneKeys.i + 1}:</span>{fields.filter((f) => sceneKeys.keys.includes(f.key)).map((f) => <input key={f.key} dir="auto" className="field !py-1 text-[13px]" value={vals[f.key] ?? f.value} maxLength={300} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} />)}<button type="button" onClick={() => setSceneKeys(null)} className="px-1 text-[12px]">✕</button></div>}
+          {!pick && !sceneKeys && <p className="text-[12px] leading-6 text-[var(--st-muted)]">{L("اضغط أي شي بالخط الزمني تحت (مشهد، عنصر، نص، صوت، مقطع) ليتحدد ويطلع تعديله هون، أو حدّد عنصر من الفيديو نفسه.")}</p>}
           <div className={`rounded-2xl border p-3 ${pick ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)]" : "border-[var(--st-line)] bg-[var(--st-card)]"}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <button type="button" aria-pressed={pick} onClick={() => { if (!pick && playing) post("pause"); if (pick) setSelEl(null); setPick(!pick); }} className={`btn px-3 py-2 text-[13px] ${pick ? "btn-gold" : "btn-outline"}`}>{pick ? L("✓ خلصت تحريك العناصر") : L("✋ حرّك أو امسح عنصر بالفيديو")}</button>
@@ -564,24 +574,16 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
               </div>
             )}
           </div>
-          <div className="mt-1 flex flex-col gap-2 border-t border-[var(--st-line)] pt-3">
+          <details className="mt-auto rounded-xl border border-[var(--st-line)] p-2"><summary className="cursor-pointer text-[12px] font-semibold text-[var(--st-muted)]">⬇ {L("تنزيل الفيديو والملف")}</summary><div className="mt-2 flex flex-col gap-2">
             <p className="text-[11px] text-[var(--st-muted)]">{balance < cost ? L("رصيدك ما يكفي للتعديل.") : L("الفيديو المعدّل يستغرق من 7 إلى 10 دقائق، ويضاف لأعمالك والأصلي يبقى.")}</p>
             <a href={data.downloadUrl} download className="btn btn-gold px-4 py-2 text-center text-[13px]">⬇ {L("نزّل الفيديو الجاهز")}</a>
             <Link href={newHref} className="btn btn-outline px-4 py-2 text-center text-[13px]">{L("تصميم جديد")}</Link>
             <RetentionNote />
             <details className="rounded-xl border border-[var(--st-line)] p-2 text-[12px]"><summary className="cursor-pointer font-semibold text-[var(--st-muted)]">{L("الفيديو المرسوم (آخر نسخة محفوظة)")}</summary><video src={data.videoUrl} controls playsInline className="mx-auto mt-2 max-h-[40vh] w-full rounded-xl bg-black" /></details>
-          </div>
+          </div></details>
         </aside>
       </div>
       <div className="flex shrink-0 flex-col gap-2">
-        {scenes.length > 0 && <div dir="rtl" className="flex flex-col gap-1.5 px-2">
-          <div className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:thin]">{scenes.map((c, i) => <button key={c.sel} type="button" onClick={() => { seek(c.s + 0.05); setSceneKeys({ i, keys: keysOf(c.texts ?? []) }); }} className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${t >= c.s && t < c.e ? "border-[var(--st-gold)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-[var(--st-line)] text-[var(--st-muted)]"}`} title={c.text}>🎬 {L("مشهد")} {i + 1} · {c.s.toFixed(0)}s</button>)}</div>
-          {sceneKeys && sceneKeys.keys.length > 0 && <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[var(--st-line)] p-2"><span className="text-[11px] font-bold text-[var(--st-muted)]">✏️ {L("نصوص مشهد")} {sceneKeys.i + 1}:</span>{fields.filter((f) => sceneKeys.keys.includes(f.key)).map((f) => <input key={f.key} dir="auto" className="field !w-auto min-w-[140px] flex-1 !py-1 text-[13px]" value={vals[f.key] ?? f.value} maxLength={300} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} />)}<button type="button" onClick={() => setSceneKeys(null)} className="px-1 text-[12px]">✕</button></div>}
-        </div>}
-        <FreeTimeline compact total={seconds} playhead={t} trim={trim} onTrim={setTrim} disabled={busy}
-          voice={data.hasVoice ? { at: 0, dur: seconds } : null} music={!musicOff && !!data.musicUrl}
-          own={own ? { at: own.at ?? 0, len: Math.max(0.5, Math.min((own.end ?? own.dur ?? seconds) - (own.start ?? 0), seconds - (own.at ?? 0))), name: own.name } : null}
-          onOwnMove={(at) => own && setOwn({ ...own, at: +at.toFixed(1) })} onSeek={seek} />
         <FxTimeline total={seconds} t={t} playing={playing} onToggle={toggle} onSeek={seek} rows={tlRows} picked={tlPicked} onPick={tlPick} onMove={tlMove} onDelete={tlDelete} onPlayItem={(row, id) => { if (row !== "sfx") return; const x = sfxL[Number(id)]; if (x) { try { void new Audio(`/sfx/${x.rel}`).play(); } catch {} } }} />
       </div>
       </div>
