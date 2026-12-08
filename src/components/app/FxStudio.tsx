@@ -5,17 +5,24 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { withClock } from "@/lib/gemClock";
 import { fontCssFor } from "@/lib/iframeFonts";
-import { applyEdits, applyEls, extractColors, extractTexts, type ElEdit } from "@/lib/htmlKit";
+import { applyEdits, applyEls, applyAdds, extractColors, extractTexts, type ElEdit, type AddCard } from "@/lib/htmlKit";
+import { FONT_LIBRARY } from "@/lib/fonts";
 import { EditorFrame } from "@/components/app/EditorFrame";
 import { FxTimeline } from "@/components/app/FxTimeline";
 import { captionLayer, withCaps, injectPhotos, injectLibs, onlyLayer, FX_BEHIND, FX_EMPTY, FX_FILLER, type FxWord } from "@/lib/fxCaps";
 
 type Page = { a: number; b: number; html: string; els: ElEdit[] };
-type Data = { title: string; aspect: string; seconds: number; srcUrl: string; pages: Page[]; words: FxWord[]; captions: boolean; accent: string; editCost: number; photos?: Record<string, string>; /** «ورا المتحدث»: the cut-out speaker (a see-through video), when this montage has one */ matteUrl?: string; /** the montage's sound can be mixed again: which parts it has and their volumes (1 = as made) */ sound?: { sfx: boolean; music: boolean; gSfx: number; gMusic: number } | null };
+type Data = { title: string; aspect: string; seconds: number; srcUrl: string; pages: Page[]; words: FxWord[]; captions: boolean; accent: string; editCost: number; photos?: Record<string, string>; /** «ورا المتحدث»: the cut-out speaker (a see-through video), when this montage has one */ matteUrl?: string; /** the montage's sound can be mixed again: which parts it has and their volumes (1 = as made) */ sound?: { sfx: boolean; music: boolean; gSfx: number; gMusic: number; list?: Sfx[] } | null; capSkin?: string; capFont?: string };
 type ElMap = Record<string, { s: number; x: number; y: number; hide?: boolean }>;
 const SIZES: Record<string, [number, number]> = { "9:16": [1080, 1920], "16:9": [1920, 1080], "1:1": [1080, 1080], "4:5": [1080, 1350] };
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-const TABS = [["els", "🖐️", "العناصر"], ["texts", "✏️", "النصوص"], ["colors", "🎨", "الألوان"], ["caps", "💬", "الترجمة"], ["sound", "🔊", "الصوت"], ["ask", "✨", "عدّل بالوصف"]] as const;
+type Sfx = { t: number; f?: string; k?: string; v: number };
+type Cat = { kit: { f: string; n: string; c: string }[]; ui: { packs: string[]; cues: { cue: string; n: string; c: string }[] } };
+const sfxUrl = (x: Sfx) => (x.f ? `/sfx/${x.f}` : x.k ? `/sfx/${x.k}.mp3` : "");
+const CAP_SKINS: [string, string][] = [["bold", "عريض"], ["punch", "ضربة"], ["clean", "نظيف"], ["highlight", "تظليل الكلمة"], ["pill", "كبسولة"], ["gradient", "تدرّج"], ["neon", "نيون"], ["editorial", "صحفي"], ["wipe", "مسح"], ["weight", "وزن متغيّر"], ["blend", "دمج"], ["glitch", "تشويش"], ["sparks", "شرارات"], ["squeeze", "عصر"], ["texture", "ملمس"], ["camera", "كاميرا"], ["depth", "عمق"], ["slam", "سقوط قوي"]];
+const ADD_COLORS: [string, string, string][] = [["#ffffff", "#111111", "أبيض"], ["#111111", "#ffffff", "أسود"], ["#C9A45C", "#111111", "ذهبي"], ["#e53935", "#ffffff", "أحمر"], ["#1e88e5", "#ffffff", "أزرق"], ["#43a047", "#ffffff", "أخضر"]];
+type Snap = { texts: Record<number, Record<string, string>>; hex: Record<string, string>; els: Record<number, ElMap>; wordEdits: Record<number, string>; captions: boolean; sfx: Sfx[] | null; adds: Record<number, AddCard[]>; capSkin: string; capFont: string; gSfx: number; gMusic: number };
+const TABS = [["els", "🖐️", "العناصر"], ["add", "➕", "أضف نص"], ["texts", "✏️", "النصوص"], ["colors", "🎨", "الألوان"], ["caps", "💬", "الترجمة"], ["sound", "🔊", "الصوت"], ["ask", "✨", "عدّل بالوصف"]] as const;
 
 /** «استوديو المونتاج المبتكر»: the customer's own video plays under the saved graphics pages; he moves, resizes or removes any element, rewrites texts, changes colours, corrects the caption words, or asks for a change in words. Exporting makes a new video (a new job); the original montage stays. */
 export function FxStudio({ jobId, balance }: { jobId: string; balance: number }) {
@@ -29,7 +36,14 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const [gSfx, setGSfx] = useState(1);
   const [gMusic, setGMusic] = useState(1);
   const [captions, setCaptions] = useState(true);
+  const [sfx, setSfx] = useState<Sfx[] | null>(null); // «أصوات الاستوديو»: every effect of the montage, to remove or add
+  const [cat, setCat] = useState<Cat | null>(null), [q, setQ] = useState(""), [pack, setPack] = useState("soft"), [pickF, setPickF] = useState("");
+  const names = useMemo(() => { const m = new Map<string, string>(); for (const x of cat?.kit ?? []) m.set(x.f, x.n); for (const p of cat?.ui.packs ?? []) for (const c of cat?.ui.cues ?? []) m.set(`ui/${p}/${c.cue}.mp3`, `${c.n} (${p})`); return m; }, [cat]);
+  const play1 = (url: string) => { if (!url) return; try { const a = new Audio(url); a.volume = 0.8; void a.play(); } catch {} };
   const [ask, setAsk] = useState("");
+  const [adds, setAdds] = useState<Record<number, AddCard[]>>({}); // «أضف نص»: his own new text cards, per piece
+  const [capSkin, setCapSkin] = useState(""), [capFont, setCapFont] = useState("");
+  const [nText, setNText] = useState(""), [nSize, setNSize] = useState<"s" | "m" | "l">("m"), [nCol, setNCol] = useState(0), [nY, setNY] = useState(20), [nLen, setNLen] = useState(2.5);
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("els");
   const [idx, setIdx] = useState(0);
   const [t, setT] = useState(0);
@@ -58,7 +72,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
       const d = await r.json().catch(() => null);
       if (dead) return;
       if (!r.ok || d?.status !== "studio") { setLoadErr(L(d?.error ?? "تعذّر فتح الاستوديو.")); return; }
-      setData(d as Data); setCaptions(d.captions !== false); if (d.sound) { setGSfx(Number(d.sound.gSfx) >= 0 ? Number(d.sound.gSfx) : 1); setGMusic(Number(d.sound.gMusic) >= 0 ? Number(d.sound.gMusic) : 1); }
+      setData(d as Data); setCaptions(d.captions !== false); setCapSkin(typeof d.capSkin === "string" ? d.capSkin : ""); setCapFont(typeof d.capFont === "string" ? d.capFont : ""); if (d.sound) setSfx(Array.isArray(d.sound.list) ? d.sound.list : []); if (d.sound) { setGSfx(Number(d.sound.gSfx) >= 0 ? Number(d.sound.gSfx) : 1); setGMusic(Number(d.sound.gMusic) >= 0 ? Number(d.sound.gMusic) : 1); }
       setEls(Object.fromEntries((d.pages as Page[]).map((p, i) => [i, Object.fromEntries((p.els ?? []).map((e) => [e.sel, { s: e.s ?? 1, x: e.x ?? 0, y: e.y ?? 0, hide: !!e.hide }]))])));
     }).catch(() => { if (!dead) setLoadErr(L("تعذّر فتح الاستوديو.")); });
     fontCssFor("Cairo").then((css) => { if (!dead && css) setFontCss(css); });
@@ -81,7 +95,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
     if (!page) return;
     const id = setTimeout(() => {
       let p = page.html || FX_EMPTY;
-      try { p = applyEdits(p, { texts: texts[idx] ?? {}, hex }); p = applyEls(p, elList(idx)); } catch { /* keep the page as it is */ }
+      try { p = applyEdits(p, { texts: texts[idx] ?? {}, hex }); p = applyEls(p, elList(idx)); p = applyAdds(p, adds[idx] ?? [], page.b - page.a); } catch { /* keep the page as it is */ }
       p = injectLibs(injectPhotos(p, data?.photos), window.location.origin);
       const caps = captions ? captionLayer(words, page.a, page.b, { tall, accent: data?.accent }) : "";
       // with a cut-out speaker: two pages (behind him / in front of him) with his cut-out between them, as in the exported video
@@ -97,7 +111,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
       setDoc(withExtra(p)); setRev((x) => x + 1);
     }, 350);
     return () => clearTimeout(id);
-  }, [page, idx, texts, hex, elList, captions, words, tall, fontCss, data?.accent, data?.photos, data?.matteUrl, canAlpha, seconds]);
+  }, [page, idx, texts, hex, elList, adds, captions, words, tall, fontCss, data?.accent, data?.photos, data?.matteUrl, canAlpha, seconds]);
   const srcDoc = useMemo(() => (doc && page ? withClock(doc, startAt, false, Math.max(1, page.b - page.a)) : null), [doc, startAt, page]);
   const srcBack = useMemo(() => (docBack && page ? withClock(docBack, startAt, false, Math.max(1, page.b - page.a)) : null), [docBack, startAt, page]);
   const both = useCallback((msg: unknown) => { iframe.current?.contentWindow?.postMessage(msg, "*"); iframeBack.current?.contentWindow?.postMessage(msg, "*"); }, []);
@@ -154,11 +168,46 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const capWords = useMemo(() => (data?.words ?? []).map((w, i) => ({ w, i })).filter(({ w }) => page && w.s >= page.a - 0.01 && w.s < page.b), [data, page]);
   const hidden = Object.entries(els[idx] ?? {}).filter(([, e]) => e.hide);
 
+  // «تراجع / إعادة»: every change is kept as a step (a moment after the last change), so any edit can be taken back
+  const hist = useRef<{ list: Snap[]; at: number; quiet: boolean }>({ list: [], at: -1, quiet: false });
+  const [, setHv] = useState(0);
+  const snap: Snap = useMemo(() => ({ texts, hex, els, wordEdits, captions, sfx, adds, capSkin, capFont, gSfx, gMusic }), [texts, hex, els, wordEdits, captions, sfx, adds, capSkin, capFont, gSfx, gMusic]);
+  useEffect(() => {
+    if (!data) return;
+    const h = hist.current;
+    if (h.quiet) { h.quiet = false; return; }
+    const id = setTimeout(() => { const last = h.list[h.at]; if (last && JSON.stringify(last) === JSON.stringify(snap)) return; h.list = [...h.list.slice(0, h.at + 1), snap].slice(-80); h.at = h.list.length - 1; setHv((x) => x + 1); }, 400);
+    return () => clearTimeout(id);
+  }, [snap, data]);
+  const restore = (to: number) => {
+    const h = hist.current, x = h.list[to]; if (!x) return;
+    h.at = to; h.quiet = true;
+    setTexts(x.texts); setHex(x.hex); setEls(x.els); setWordEdits(x.wordEdits); setCaptions(x.captions); setSfx(x.sfx); setAdds(x.adds); setCapSkin(x.capSkin); setCapFont(x.capFont); setGSfx(x.gSfx); setGMusic(x.gMusic);
+    setSelEl(null); setDirty(to > 0); setHv((v) => v + 1);
+  };
+  const canUndo = hist.current.at > 0, canRedo = hist.current.at < hist.current.list.length - 1;
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName; if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); const h = hist.current; if (e.shiftKey) { if (h.at < h.list.length - 1) restore(h.at + 1); } else if (h.at > 0) restore(h.at - 1); }
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  });
+  const addCard = () => {
+    const txt = nText.trim(); if (!txt || !page) return;
+    const [bg, fg] = ADD_COLORS[nCol] ?? ADD_COLORS[0];
+    const s0 = Math.max(0, Math.min(page.b - page.a - 0.5, t - page.a)), e0 = Math.min(page.b - page.a, s0 + nLen);
+    setAdds((p) => ({ ...p, [idx]: [...(p[idx] ?? []), { text: txt, s: Math.round(s0 * 100) / 100, e: Math.round(e0 * 100) / 100, x: 50, y: nY, size: nSize, bg, fg }].slice(0, 12) }));
+    setNText(""); setDirty(true);
+  };
+  const setAdd = (j: number, fn: (a: AddCard) => AddCard | null) => { setAdds((p) => { const list = [...(p[idx] ?? [])], n = fn(list[j]); if (n) list[j] = n; else list.splice(j, 1); return { ...p, [idx]: list }; }); setDirty(true); };
+
   async function exportNow() {
     if (!data || busy) return;
     setBusy(true); setErr(""); video.current?.pause();
-    const chunks = Object.fromEntries(pages.map((_, i) => [i, { texts: texts[i] ?? {}, hex, els: elList(i) }]));
-    const body = { job: jobId, edit: { chunks, words: wordEdits, captions, ...(data.sound ? { sound: { sfx: gSfx, music: gMusic } } : {}) }, ...(ask.trim().length >= 4 ? { ask: { chunk: idx, text: ask.trim() } } : {}) };
+    const chunks = Object.fromEntries(pages.map((_, i) => [i, { texts: texts[i] ?? {}, hex, els: elList(i), adds: adds[i] ?? [] }]));
+    const body = { job: jobId, edit: { chunks, words: wordEdits, captions, ...(capSkin && capSkin !== (data.capSkin ?? "") ? { capSkin } : {}), ...(capFont && capFont !== (data.capFont ?? "") ? { capFont } : {}), ...(data.sound ? { sound: { sfx: gSfx, music: gMusic } } : {}), ...(sfx && data.sound ? { sfxList: sfx } : {}) }, ...(ask.trim().length >= 4 ? { ask: { chunk: idx, text: ask.trim() } } : {}) };
     const r = await fetch("/api/free-montage", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
     setBusy(false);
@@ -178,6 +227,8 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
     <EditorFrame fill dark bare title={L("استوديو المونتاج المبتكر — شاهين")} actions={
       <div className="flex items-center gap-2">
         <Link href={`/app/tools/free-montage?job=${jobId}`} className="btn btn-outline px-3 py-2 text-[13px]">{L("رجوع")}</Link>
+        <button type="button" disabled={!canUndo} onClick={() => restore(hist.current.at - 1)} title={L("تراجع (Ctrl+Z)")} className="btn btn-outline px-3 py-2 text-[13px] disabled:opacity-40">↶ {L("تراجع")}</button>
+        <button type="button" disabled={!canRedo} onClick={() => restore(hist.current.at + 1)} title={L("إعادة (Ctrl+Shift+Z)")} className="btn btn-outline px-3 py-2 text-[13px] disabled:opacity-40">↷ {L("إعادة")}</button>
         <button type="button" disabled={!canExport} title={canExport ? undefined : L("غيّر شي أول (نص، لون، عنصر…) وبعدها يتفعل")} onClick={exportNow} className="btn btn-gold px-5 py-2 text-[14px] shadow-lg">{busy ? L("لحظات…") : `🎬 ${L("صدّر الفيديو")}${hasAsk ? ` (${data.editCost} ${L("ريشة")})` : ` (${L("مجاناً")})`}`}</button>
       </div>}>
     <div className="flex min-h-0 flex-1 flex-col">
@@ -214,6 +265,32 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
           {hidden.length > 0 && <div className="flex flex-col gap-1.5"><span className="text-[13px] font-semibold">{L("عناصر محذوفة بهذا المقطع")}</span>{hidden.map(([sel], n) => <button key={sel} type="button" className="rounded-lg border border-line bg-white px-3 py-1.5 text-start text-[13px]" onClick={() => { setEls((p) => { const c = { ...(p[idx] ?? {}) }; delete c[sel]; return { ...p, [idx]: c }; }); setDirty(true); }}>↩️ {L("رجّع العنصر")} {n + 1}</button>)}</div>}
         </div>}
 
+        {tab === "add" && page && <div className="flex flex-col gap-3">
+          <p className="text-[12px] text-subtle">{L("وقّف الفيديو عند اللحظة اللي بدك، اكتب النص واضغط أضف. يطلع على المقطع الظاهر الآن.")}</p>
+          <textarea value={nText} onChange={(e) => setNText(e.target.value)} maxLength={120} rows={2} className="field" placeholder={L("مثال: سجّل الآن 👇")} />
+          <div className="flex flex-wrap items-center gap-1.5 text-[12px]">{L("الحجم:")}{([["s", "صغير"], ["m", "وسط"], ["l", "كبير"]] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={nSize === k} onClick={() => setNSize(k)} className={`rounded-lg border px-2.5 py-1 ${nSize === k ? "border-gold-500 bg-gold-500/10 font-bold" : "border-line"}`}>{L(n)}</button>)}</div>
+          <div className="flex flex-wrap items-center gap-1.5 text-[12px]">{L("اللون:")}{ADD_COLORS.map(([bg, fg, n], j) => <button key={bg} type="button" aria-pressed={nCol === j} onClick={() => setNCol(j)} title={L(n)} className={`h-7 w-7 rounded-full border-2 text-[10px] font-black ${nCol === j ? "border-[var(--st-gold)]" : "border-line"}`} style={{ background: bg, color: fg }}>أ</button>)}</div>
+          <div className="flex flex-wrap items-center gap-1.5 text-[12px]">{L("المكان:")}{([[15, "فوق"], [50, "وسط"], [72, "تحت"]] as const).map(([y, n]) => <button key={y} type="button" aria-pressed={nY === y} onClick={() => setNY(y)} className={`rounded-lg border px-2.5 py-1 ${nY === y ? "border-gold-500 bg-gold-500/10 font-bold" : "border-line"}`}>{L(n)}</button>)}</div>
+          <label className="flex items-center gap-2 text-[12px]">{L("المدة:")} <input type="range" min={1} max={8} step={0.5} value={nLen} onChange={(e) => setNLen(Number(e.target.value))} className="flex-1 accent-[#C9A45C]" /> <span dir="ltr">{nLen}s</span></label>
+          <button type="button" disabled={!nText.trim()} onClick={addCard} className="btn btn-gold self-start px-4 py-2 text-[14px] disabled:opacity-50">➕ {L("أضف عند")} {mmss(t)}</button>
+          {(adds[idx] ?? []).length > 0 && <div className="flex flex-col gap-2 border-t border-line pt-3">
+            <span className="text-[13px] font-semibold">{L("نصوصك بهذا المقطع")}</span>
+            {(adds[idx] ?? []).map((a, j) => <div key={j} className="flex flex-col gap-1.5 rounded-lg border border-line bg-white p-2 text-[12px] text-[#111]">
+              <input value={a.text} maxLength={120} onChange={(e) => { const v = e.target.value; setAdd(j, (x) => ({ ...x, text: v })); }} className="rounded border border-line px-2 py-1 text-[13px]" />
+              <div className="flex flex-wrap items-center gap-1.5" dir="ltr">
+                <button type="button" onClick={() => seek(page.a + a.s)} className="font-mono">{mmss(page.a + a.s)}–{mmss(page.a + a.e)}</button>
+                <button type="button" title={L("أبكر")} onClick={() => setAdd(j, (x) => { const d = Math.min(0.5, x.s); return { ...x, s: +(x.s - d).toFixed(2), e: +(x.e - d).toFixed(2) }; })} className="rounded border border-line px-1.5">⏪</button>
+                <button type="button" title={L("أتأخر")} onClick={() => setAdd(j, (x) => { const d = Math.min(0.5, page.b - page.a - x.e); return { ...x, s: +(x.s + d).toFixed(2), e: +(x.e + d).toFixed(2) }; })} className="rounded border border-line px-1.5">⏩</button>
+                <button type="button" title={L("أقصر")} onClick={() => setAdd(j, (x) => ({ ...x, e: +Math.max(x.s + 0.5, x.e - 0.5).toFixed(2) }))} className="rounded border border-line px-1.5">➖</button>
+                <button type="button" title={L("أطول")} onClick={() => setAdd(j, (x) => ({ ...x, e: +Math.min(page.b - page.a, x.e + 0.5).toFixed(2) }))} className="rounded border border-line px-1.5">➕</button>
+                <button type="button" title={L("لفوق")} onClick={() => setAdd(j, (x) => ({ ...x, y: Math.max(5, x.y - 5) }))} className="rounded border border-line px-1.5">⬆</button>
+                <button type="button" title={L("لتحت")} onClick={() => setAdd(j, (x) => ({ ...x, y: Math.min(90, x.y + 5) }))} className="rounded border border-line px-1.5">⬇</button>
+                <button type="button" title={L("امسح")} onClick={() => setAdd(j, () => null)} className="rounded px-1.5 text-red-700">🗑</button>
+              </div>
+            </div>)}
+          </div>}
+        </div>}
+
         {tab === "texts" && <div className="flex flex-col gap-2.5">
           {fields.length === 0 && <p className="text-[14px] text-subtle">{L("ما في نصوص بهذا المقطع.")}</p>}
           {fields.map((f) => <label key={f.key} className="flex flex-col gap-1"><input className="field" value={texts[idx]?.[f.key] ?? f.value} maxLength={300} onChange={(e) => { const v = e.target.value; setTexts((p) => ({ ...p, [idx]: { ...(p[idx] ?? {}), [f.key]: v } })); setDirty(true); }} /></label>)}
@@ -229,17 +306,47 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
         {tab === "caps" && <div className="flex flex-col gap-3">
           <label className="flex items-center gap-3"><input type="checkbox" checked={captions} onChange={(e) => { setCaptions(e.target.checked); setDirty(true); }} className="h-5 w-5" /><span className="text-[15px]">{L("ترجمة كلمة كلمة")}</span></label>
           {captions && <>
+            <label className="flex flex-col gap-1 text-[13px]"><span className="font-semibold">{L("شكل الترجمة")}</span><select value={capSkin} onChange={(e) => { setCapSkin(e.target.value); setDirty(true); }} className="rounded-lg border border-line bg-white px-2 py-1.5 text-[#111]">{!capSkin && <option value="">{L("مثل ما طلع")}</option>}{CAP_SKINS.map(([k, n]) => <option key={k} value={k}>{L(n)}</option>)}</select></label>
+            <label className="flex flex-col gap-1 text-[13px]"><span className="font-semibold">{L("خط الترجمة")}</span><select value={capFont} onChange={(e) => { setCapFont(e.target.value); setDirty(true); }} className="rounded-lg border border-line bg-white px-2 py-1.5 text-[#111]"><option value="">{L("خط المونتاج نفسه")}</option>{FONT_LIBRARY.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select></label>
+            <p className="text-[12px] text-subtle">{L("الشكل والخط الجديد يطلعوا بالفيديو بعد التصدير (المعاينة هنا بالشكل البسيط).")}</p>
             <p className="text-[13px] text-subtle">{L("صحّح أي كلمة غلط فيها التفريغ (اسم، آية، مصطلح). امسح الكلمة عشان ما تطلع. التوقيت ما يتغير.")}</p>
             <div className="flex flex-wrap gap-1.5" dir="rtl">{capWords.map(({ w: x, i }) => { const v = wordEdits[i] ?? x.t; return <input key={i} value={v} maxLength={40} onFocus={() => seek(Math.max(0, x.s - 0.2))} onChange={(e) => { const nv = e.target.value; setWordEdits((p) => ({ ...p, [i]: nv })); setDirty(true); }} className={`rounded-lg border px-2 py-1 text-center text-[14px] ${FX_FILLER.test(v.trim()) || !v.trim() ? "border-dashed border-line text-subtle line-through" : "border-line bg-white"}`} style={{ width: `${Math.max(3, v.length + 2)}ch` }} />; })}</div>
           </>}
         </div>}
 
         {tab === "sound" && <div className="flex flex-col gap-4">
-          {!data.sound || (!data.sound.sfx && !data.sound.music) ? <p className="text-[13px] text-subtle">{L("هذا المونتاج ما فيه مؤثرات صوتية ولا موسيقى تتعدّل.")}</p> : <>
+          {!data.sound ? <p className="text-[13px] text-subtle">{L("هذا المونتاج ما فيه مؤثرات صوتية ولا موسيقى تتعدّل.")}</p> : <>
             {data.sound.sfx && <label className="flex flex-col gap-1.5"><span className="text-[14px] font-semibold">{L("المؤثرات الصوتية")}: {gSfx === 0 ? L("مطفية") : `${Math.round(gSfx * 100)}%`}</span><input type="range" min={0} max={2} step={0.1} value={gSfx} onChange={(e) => { setGSfx(Number(e.target.value)); setDirty(true); }} /></label>}
             {data.sound.music && <label className="flex flex-col gap-1.5"><span className="text-[14px] font-semibold">{L("الموسيقى")}: {gMusic === 0 ? L("مطفية") : `${Math.round(gMusic * 100)}%`}</span><input type="range" min={0} max={2} step={0.1} value={gMusic} onChange={(e) => { setGMusic(Number(e.target.value)); setDirty(true); }} /></label>}
             <p className="text-[12px] text-subtle">{L("100% هو المستوى اللي طلع به المونتاج. صوتك ما يتغير. التغيير تسمعه بعد التصدير (المعاينة هنا بالمستوى القديم).")}</p>
           </>}
+          {data.sound && sfx && <div className="flex flex-col gap-2 border-t border-line pt-3">
+            <span className="text-[14px] font-semibold">{L("كل المؤثرات الصوتية")} ({sfx.length})</span>
+            <p className="text-[12px] text-subtle">{L("اسمع أي صوت ▶، امسحه 🗑، أو انقل الفيديو للحظة اللي بدك وأضف صوت من المكتبة. التغيير يطلع بالتصدير.")}</p>
+            <div className="flex max-h-[260px] flex-col gap-1 overflow-y-auto">
+              {[...sfx].map((x, i) => ({ x, i })).sort((p, q2) => p.x.t - q2.x.t).map(({ x, i }) => <div key={`${i}-${x.t}`} className="flex items-center gap-2 rounded-lg border border-line bg-white px-2 py-1.5 text-[13px]">
+                <button type="button" onClick={() => seek(Math.max(0, x.t - 0.5))} className="font-mono text-[12px] text-subtle" title={L("روح لهاللحظة")}>{mmss(x.t)}</button>
+                <span className="min-w-0 flex-1 truncate">{(x.f && names.get(x.f)) || x.f?.replace(/^.*\//, "").replace(/\.mp3$/, "") || x.k}</span>
+                <button type="button" onClick={() => play1(sfxUrl(x))} className="rounded px-1.5 hover:bg-surface" title={L("اسمع")}>▶</button>
+                <button type="button" onClick={() => { setSfx((p) => (p ?? []).filter((_, j) => j !== i)); setDirty(true); }} className="rounded px-1.5 text-red-700 hover:bg-red-50" title={L("امسح")}>🗑</button>
+              </div>)}
+              {!sfx.length && <p className="text-[12px] text-subtle">{L("ما في مؤثرات. أضف من تحت.")}</p>}
+            </div>
+            <div className="flex flex-col gap-2 rounded-xl border border-line p-2.5">
+              <span className="text-[13px] font-semibold">{L("➕ أضف صوت عند")} {mmss(t)}</span>
+              {!cat ? <button type="button" className="btn btn-outline self-start px-3 py-1.5 text-[13px]" onClick={() => fetch("/sfx/catalog.json").then((r) => r.json()).then((j) => setCat(j as Cat)).catch(() => {})}>{L("افتح مكتبة الأصوات (1300+)")}</button> : <>
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("ابحث بالإنجليزي: whoosh، pop، click، impact، paper، rise…")} className="rounded-lg border border-line px-2 py-1.5 text-[13px]" dir="ltr" />
+                <label className="flex items-center gap-2 text-[12px]">{L("نمط أصوات الواجهة:")}<select value={pack} onChange={(e) => setPack(e.target.value)} className="rounded border border-line bg-white px-1.5 py-1">{cat.ui.packs.map((p) => <option key={p} value={p}>{p}</option>)}</select></label>
+                <div className="flex max-h-[200px] flex-col gap-1 overflow-y-auto">
+                  {[...cat.kit.map((x) => ({ f: x.f, n: x.n, c: x.c })), ...cat.ui.cues.map((c) => ({ f: `ui/${pack}/${c.cue}.mp3`, n: `${c.n} (${pack})`, c: c.c }))].filter((x) => !q.trim() || `${x.n} ${x.c} ${x.f}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 80).map((x) => <div key={x.f} className={`flex items-center gap-2 rounded-lg px-2 py-1 text-[13px] ${pickF === x.f ? "bg-navy-50 ring-1 ring-navy-300" : "hover:bg-surface"}`}>
+                    <button type="button" onClick={() => { setPickF(x.f); play1(`/sfx/${x.f}`); }} className="min-w-0 flex-1 truncate text-start" dir="ltr">{x.n}</button>
+                    <button type="button" onClick={() => play1(`/sfx/${x.f}`)} className="px-1">▶</button>
+                  </div>)}
+                </div>
+                <button type="button" disabled={!pickF} className="btn btn-primary self-start px-4 py-1.5 text-[13px] disabled:opacity-50" onClick={() => { if (!pickF) return; setSfx((p) => [...(p ?? []), { t: Math.round(t * 100) / 100, f: pickF, v: 0.3 }].slice(0, 60)); setDirty(true); }}>{L("أضف عند")} {mmss(t)}</button>
+              </>}
+            </div>
+          </div>}
         </div>}
 
         {tab === "ask" && <div className="flex flex-col gap-2">

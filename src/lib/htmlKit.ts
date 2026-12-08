@@ -119,3 +119,28 @@ export function injectShots(html: string, shots: Record<string, string | undefin
     return tag.replace(/\ssrc\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "").replace(/<img\b/i, `<img src="${src}"`);
   });
 }
+
+/** «بطاقة جديدة من الاستوديو»: the customer's own text cards on a piece (times from the piece's start). Same code as worker/htmlkit.mjs applyAdds. */
+export type AddCard = { text: string; s: number; e: number; x: number; y: number; size: "s" | "m" | "l"; bg: string; fg: string };
+export function cleanAdds(list: unknown, len = 600): AddCard[] {
+  const n = (v: unknown, d: number, lo: number, hi: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
+  const hex = (v: unknown, d: string) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v) : d);
+  return (Array.isArray(list) ? list : []).slice(0, 12).flatMap((raw) => {
+    const o = (raw ?? {}) as Record<string, unknown>;
+    const text = String(o.text ?? "").replace(/[<>]/g, "").trim().slice(0, 120);
+    if (!text) return [];
+    const s = n(o.s, 0, 0, len), e = n(o.e, s + 2.5, s + 0.5, len);
+    const size = o.size === "s" || o.size === "l" ? o.size : "m";
+    return [{ text, s: +s.toFixed(2), e: +e.toFixed(2), x: Math.round(n(o.x, 50, 5, 95)), y: Math.round(n(o.y, 20, 5, 90)), size, bg: hex(o.bg, "#ffffff"), fg: hex(o.fg, "#111111") }];
+  });
+}
+export function applyAdds(html: string, list: unknown, len = 600) {
+  const adds = cleanAdds(list, len);
+  if (!adds.length) return html;
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  const fs = { s: "4.6vw", m: "6.5vw", l: "9.5vw" };
+  const css = `<style data-shaheen="adds">.fx-added{position:absolute;transform:translate(-50%,-50%);max-width:86vw;width:fit-content;text-wrap:balance;text-align:center;font-family:'Cairo',sans-serif;font-weight:800;line-height:1.25;padding:.3em .65em;border-radius:.45em;box-shadow:0 .25em .8em rgba(0,0,0,.25);opacity:0;z-index:50;pointer-events:none}@keyframes fxAddIn{from{opacity:0;translate:0 .6em;scale:.92}to{opacity:1;translate:0 0;scale:1}}@keyframes fxAddOut{from{opacity:1}to{opacity:0}}</style>`;
+  const divs = adds.map((a, i) => `<div class="fx-added-cue" data-start="${a.s}" data-end="${a.e}"><div class="fx-added" style="left:${a.x}%;top:${a.y}%;font-size:${fs[a.size]};background:${a.bg};color:${a.fg};animation:fxAddIn .4s cubic-bezier(.2,.9,.3,1.2) ${a.s}s forwards,fxAddOut .3s ease-in ${Math.max(a.s + 0.4, a.e - 0.3)}s forwards">${esc(a.text)}</div></div>`).join("");
+  const at = html.toLowerCase().lastIndexOf("</body>");
+  return at > 0 ? html.slice(0, at) + css + divs + html.slice(at) : html + css + divs;
+}

@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { claude } from "./freegen.mjs";
 import { geminiHtml, geminiEdit, unsafeHtml } from "./gemflow.mjs";
-import { applyEdits, applyEls, cleanEls } from "./htmlkit.mjs";
+import { applyEdits, applyEls, cleanEls, applyAdds, cleanAdds } from "./htmlkit.mjs";
 import { prepareHtml } from "./htmlprep.mjs";
 import { overlayStills, recordOverlay, recordAlpha } from "./htmlrec.mjs";
 import { noteUsage } from "./usage.mjs";
@@ -1070,7 +1070,9 @@ async function fxExport(job, d) {
     const edit = inp.edit && typeof inp.edit === "object" ? inp.edit : {};
     const touched = []; // the start times of the caption words the customer really changed
     for (const [k, v] of Object.entries(edit.words && typeof edit.words === "object" ? edit.words : {}).slice(0, 3000)) { const i = Number(k); if (Number.isInteger(i) && words[i] && typeof v === "string") { const nv = tidy(v, 40); if (nv !== words[i].t) { touched.push(Number(words[i].s) || 0); words[i].t = nv; } } }
-    const captions = edit.captions !== false, captionsSame = captions === (src.input.captions !== false);
+    // «ستايل الترجمة من الاستوديو»: the customer may pick another caption skin or font for the whole video
+    const capSkin = CAP_SKIN_IDS.includes(edit.capSkin) ? edit.capSkin : fr.spec?.captions, capFont = FONT_IDS.includes(edit.capFont) ? edit.capFont : FONT_IDS.includes(fr.capFont) ? fr.capFont : "";
+    const captions = edit.captions !== false, captionsSame = captions === (src.input.captions !== false) && capSkin === fr.spec?.captions && capFont === (FONT_IDS.includes(fr.capFont) ? fr.capFont : "");
     const accent = (Array.isArray(src.input.colors) && src.input.colors[1]) || "#ffd400";
     // the pieces as saved; the last one ends with the video
     const chunks = fr.pages.map((p) => ({ a: Number(p.a) || 0, b: Number(p.b) || 0, path: p.path, els: p.els, piece: p.piece, covers: Array.isArray(p.covers) ? p.covers.slice(0, 20) : [] })).filter((c) => c.a < seconds - 0.2);
@@ -1084,11 +1086,12 @@ async function fxExport(job, d) {
     for (const [i, c] of chunks.entries()) {
       const ed = edit.chunks && typeof edit.chunks === "object" && edit.chunks[i] && typeof edit.chunks[i] === "object" ? edit.chunks[i] : {};
       let els = cleanEls(ed.els ?? c.els ?? []);
+      const adds = cleanAdds(ed.adds, c.b - c.a); // his own new text cards on this piece
       const texts = {}; for (const [k, v] of Object.entries(ed.texts && typeof ed.texts === "object" ? ed.texts : {})) if (/^t\d{1,3}$/.test(k) && typeof v === "string") texts[k] = tidy(v, 300);
       const hex = {}; for (const [k, v] of Object.entries(ed.hex && typeof ed.hex === "object" ? ed.hex : {})) if (/^#[0-9a-f]{6}$/i.test(k) && /^#[0-9a-f]{6}$/i.test(String(v)) && String(v).toLowerCase() !== k.toLowerCase()) hex[k] = String(v);
       const out = join(dir, `p${i}.mp4`);
       // FAST EXPORT: a piece nothing touched (no text, colour, position, caption word or request) is taken as it was drawn the first time
-      const untouched = known && own(c.piece) && captionsSame && !Object.keys(texts).length && !Object.keys(hex).length && !(ask && ask.chunk === i) && JSON.stringify(els) === JSON.stringify(cleanEls(c.els ?? [])) && !touched.some((s) => s >= c.a - 0.01 && s < c.b);
+      const untouched = known && own(c.piece) && captionsSame && !Object.keys(texts).length && !Object.keys(hex).length && !adds.length && !(ask && ask.chunk === i) && JSON.stringify(els) === JSON.stringify(cleanEls(c.els ?? [])) && !touched.some((s) => s >= c.a - 0.01 && s < c.b);
       if (untouched) {
         const got = await db.storage.from("results").download(c.piece);
         if (!got.error) { await writeFile(out, Buffer.from(await got.data.arrayBuffer())); parts.push(out); saved.push({ a: c.a, b: c.b, covers: c.covers, path: own(c.path) ? c.path : null, els, piece: c.piece }); await stage(`يجهّز المقاطع (${i + 1} من ${chunks.length})…`, 15 + ((i + 1) / chunks.length) * 77); continue; }
@@ -1118,8 +1121,9 @@ async function fxExport(job, d) {
         if (!done) throw new Error("FX_EDIT_FAILED"); // the edit price goes back
         page = done; els = []; // the page was rewritten: the old element positions no longer point at the same elements
       }
+      if (adds.length) page = applyAdds(page || EMPTY, adds, c.b - c.a); // baked into the page, so the next studio visit sees them as its own elements
       const base2 = await prepare();
-      await drawPiece({ d, dir, n: i, W, H, norm: base2, bgBase: preparedBg, matte: await getMatte(), covers: Array.isArray(c.covers) ? c.covers : [], capsBehind: !!fr.spec?.capsBehind, out, seconds: c.b - c.a, start: c.a, page: injectPhotos(applyEls(page || EMPTY, els), photoData), caps: (captions ? captionLayer(words, c.a, c.b, { said: SAID, tall, accent, font: fr.spec?.fonts?.body || fr.spec?.fonts?.head || "", headFont: fr.spec?.fonts?.head || "", skin: fr.spec?.captions, behind: !!fr.spec?.capsBehind }) : "") + beatLayer(beats, c.a, c.b), onProgress: (p) => { if (cancelled) throw STOP; if (Date.now() - last > 8000) { last = Date.now(); stage(`يركّب الغرافيكس فوق الفيديو (${i + 1} من ${chunks.length})…`, 15 + ((i + p) / chunks.length) * 77).catch(() => {}); } } });
+      await drawPiece({ d, dir, n: i, W, H, norm: base2, bgBase: preparedBg, matte: await getMatte(), covers: Array.isArray(c.covers) ? c.covers : [], capsBehind: !!fr.spec?.capsBehind, out, seconds: c.b - c.a, start: c.a, page: injectPhotos(applyEls(page || EMPTY, els), photoData), caps: (captions ? captionLayer(words, c.a, c.b, { said: SAID, tall, accent, font: capFont || fr.spec?.fonts?.body || fr.spec?.fonts?.head || "", headFont: capFont || fr.spec?.fonts?.head || "", skin: capSkin, behind: !!fr.spec?.capsBehind }) : "") + beatLayer(beats, c.a, c.b), onProgress: (p) => { if (cancelled) throw STOP; if (Date.now() - last > 8000) { last = Date.now(); stage(`يركّب الغرافيكس فوق الفيديو (${i + 1} من ${chunks.length})…`, 15 + ((i + p) / chunks.length) * 77).catch(() => {}); } } });
       parts.push(out); drawnAgain++;
       const path = page ? `${base}.c${i}.html` : null;
       if (path) await db.storage.from("results").upload(path, Buffer.from(page), { contentType: "text/html", upsert: true });
@@ -1131,7 +1135,7 @@ async function fxExport(job, d) {
     const clampG = (v, dflt) => { const n = Number(v); return Number.isFinite(n) ? Math.min(2, Math.max(0, n)) : dflt; };
     const gains = { sfx: clampG(edit.sound?.sfx, clampG(fr.gains?.sfx, 1)), music: clampG(edit.sound?.music, clampG(fr.gains?.music, 1)) };
     const pull = async (p, name) => { if (!own(p)) return ""; const r = await db.storage.from("results").download(p); if (r.error) return ""; const f = join(dir, name); await writeFile(f, Buffer.from(await r.data.arrayBuffer())); return f; };
-    const sfxList = (Array.isArray(fr.sfx) ? fr.sfx : []).filter((e) => e && (typeof e.k === "string" || typeof e.f === "string") && Number.isFinite(Number(e.t))).slice(0, 60);
+    const sfxList = (Array.isArray(edit.sfx) ? edit.sfx : Array.isArray(fr.sfx) ? fr.sfx : []).filter((e) => e && (typeof e.k === "string" || typeof e.f === "string") && Number.isFinite(Number(e.t))).slice(0, 60);
     const voiceF = await pull(fr.voice, "voice.m4a"), musicF = await pull(fr.music, "music.mp3");
     let sound = "", mixed = false;
     if (voiceF) { sound = await mixSound({ d, voice: voiceF, out: join(dir, "sound.m4a"), sfx: sfxList, music: musicF, seconds, gSfx: gains.sfx, gMusic: gains.music }); mixed = !!sound; if (!sound) sound = voiceF; }
@@ -1151,7 +1155,7 @@ async function fxExport(job, d) {
     if (up.error) throw new Error(`upload: ${up.error.message}`);
     await db.storage.from("results").upload(`${base}.words.json`, Buffer.from(JSON.stringify(words)), { contentType: "application/json", upsert: true });
     const keep = src.input;
-    await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(src.title ?? "مونتاج مبتكر").slice(0, 80), input: { kind: "fx", mode: "done", fromJob: inp.fromJob, video: keep.video, seconds: keep.seconds, notes: keep.notes, fx: keep.fx, ...(keep.styleDesc ? { styleDesc: keep.styleDesc } : {}), captions, model: keep.model, ...(keep.colors ? { colors: keep.colors } : {}), cseconds: +seconds.toFixed(2), aspect, fxr: { said: SAID, pages: saved, wordsPath: `${base}.words.json`, look: fr.look, cues: fr.cues, face: fr.face ?? null, photos: Array.isArray(fr.photos) ? fr.photos : [], matte: own(fr.matte) ? fr.matte : null, sound: mixed ? `${base}.sound.m4a` : (!voiceF && own(fr.sound) ? fr.sound : null), frames: known ? frames : null, bg: own(fr.bg) ? fr.bg : null, voice: own(fr.voice) ? fr.voice : null, music: own(fr.music) ? fr.music : null, pv: pvPath, sfx: sfxList, cuts: cutsKept, gains, redrawn: drawnAgain, zooms, beats, missing: 0 } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: d.now() }).eq("id", job.id).eq("status", "running");
+    await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(src.title ?? "مونتاج مبتكر").slice(0, 80), input: { kind: "fx", mode: "done", fromJob: inp.fromJob, video: keep.video, seconds: keep.seconds, notes: keep.notes, fx: keep.fx, ...(keep.styleDesc ? { styleDesc: keep.styleDesc } : {}), captions, model: keep.model, ...(keep.colors ? { colors: keep.colors } : {}), cseconds: +seconds.toFixed(2), aspect, fxr: { said: SAID, spec: fr.spec ? { ...fr.spec, captions: capSkin } : fr.spec, capFont: capFont || (typeof fr.capFont === "string" ? fr.capFont : ""), pages: saved, wordsPath: `${base}.words.json`, look: fr.look, cues: fr.cues, face: fr.face ?? null, photos: Array.isArray(fr.photos) ? fr.photos : [], matte: own(fr.matte) ? fr.matte : null, sound: mixed ? `${base}.sound.m4a` : (!voiceF && own(fr.sound) ? fr.sound : null), frames: known ? frames : null, bg: own(fr.bg) ? fr.bg : null, voice: own(fr.voice) ? fr.voice : null, music: own(fr.music) ? fr.music : null, pv: pvPath, sfx: sfxList, cuts: cutsKept, gains, redrawn: drawnAgain, zooms, beats, missing: 0 } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: d.now() }).eq("id", job.id).eq("status", "running");
   } catch (e) {
     console.error("fx export stopped", job.id, e?.message ?? e);
     const { data: nowRow } = await db.from("jobs").select("status").eq("id", job.id).maybeSingle().then((x) => x, () => ({ data: null }));

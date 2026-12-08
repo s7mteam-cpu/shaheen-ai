@@ -7,8 +7,11 @@ import { requireUser, adminAccess } from "@/lib/server/auth";
 import { guardContent } from "@/lib/server/moderation";
 import { getFreeEngine } from "@/lib/server/freeEngine";
 import { FX_IDS } from "@/lib/fxStyles";
-import { cleanEls } from "@/lib/htmlKit";
+import { cleanEls, cleanAdds } from "@/lib/htmlKit";
+import { LIB_FONT_IDS } from "@/lib/fonts";
+const CAP_SKINS = ["bold", "punch", "clean", "highlight", "pill", "gradient", "neon", "editorial", "wipe", "weight", "blend", "glitch", "sparks", "squeeze", "texture", "camera", "depth", "slam"];
 import { config } from "@/lib/tools/run";
+const SFX_FILE = /^(kit\/[a-z0-9-]+|ui\/[a-z0-9-]+\/[a-z0-9-]+)\.mp3$/; // a sound of our own library, never a path of the customer's choosing
 
 export const maxDuration = 30;
 const TOOL = "free-montage";
@@ -131,7 +134,7 @@ export async function GET(req: Request) {
   // SECURITY: only a result inside his own folder is ever signed
   if (!path.startsWith(`${user.id}/`) || path.includes("..")) return NextResponse.json({ status: "failed", error: "ما لقينا الفيديو." });
   const [play, dl] = await Promise.all([admin.storage.from("results").createSignedUrl(path, 60 * 60 * 6), admin.storage.from("results").createSignedUrl(path, 60 * 60 * 6, { download: "shaheen-montage.mp4" })]);
-  const inp = (job.input ?? {}) as { aspect?: string; cseconds?: number; video?: string; captions?: boolean; colors?: string[]; fxr?: { missing?: number; note?: string; review?: { score?: number | null; summary?: string; issues?: number; redone?: number[] } | null; timings?: Record<string, number>; cues?: unknown[]; photos?: { id?: string; path?: string }[]; matte?: string | null; wordsPath?: string; pages?: { a?: number; b?: number; path?: string | null; els?: unknown }[]; pv?: string | null; voice?: string | null; music?: string | null; sfx?: unknown[]; gains?: { sfx?: number; music?: number } } };
+  const inp = (job.input ?? {}) as { aspect?: string; cseconds?: number; video?: string; captions?: boolean; colors?: string[]; fxr?: { spec?: { captions?: string }; capFont?: string; missing?: number; note?: string; review?: { score?: number | null; summary?: string; issues?: number; redone?: number[] } | null; timings?: Record<string, number>; cues?: unknown[]; photos?: { id?: string; path?: string }[]; matte?: string | null; wordsPath?: string; pages?: { a?: number; b?: number; path?: string | null; els?: unknown }[]; pv?: string | null; voice?: string | null; music?: string | null; sfx?: unknown[]; gains?: { sfx?: number; music?: number } } };
   if (new URL(req.url).searchParams.get("studio") === "1") {
     // «استوديو المونتاج»: the saved pieces, the word times and the customer's own video. Every path is checked to sit inside his folder before it is read or signed.
     const mine = (p: unknown): p is string => typeof p === "string" && p.startsWith(`${user.id}/`) && !p.includes("..");
@@ -153,7 +156,7 @@ export async function GET(req: Request) {
     }
     const matteUrl = mine(fr.matte) ? ((await admin.storage.from("results").createSignedUrl(fr.matte, 60 * 60 * 3)).data?.signedUrl ?? "") : "";
     let words: unknown = []; try { words = JSON.parse(wordsTxt || "[]"); } catch { words = []; }
-    return NextResponse.json({ status: "studio", title: job.title, aspect: inp.aspect ?? "9:16", seconds: inp.cseconds ?? 0, srcUrl: srcUrl.data?.signedUrl ?? "", pages, words, photos, matteUrl, sound: mine(fr.voice) ? { sfx: Array.isArray(fr.sfx) && fr.sfx.length > 0, music: mine(fr.music), gSfx: Number(fr.gains?.sfx ?? 1), gMusic: Number(fr.gains?.music ?? 1) } : null, captions: inp.captions !== false, accent: (Array.isArray(inp.colors) && inp.colors[1]) || "#ffd400", editCost: tl.data?.edit_cost ?? 8 });
+    return NextResponse.json({ status: "studio", title: job.title, aspect: inp.aspect ?? "9:16", seconds: inp.cseconds ?? 0, srcUrl: srcUrl.data?.signedUrl ?? "", pages, words, photos, matteUrl, sound: mine(fr.voice) ? { sfx: Array.isArray(fr.sfx) && fr.sfx.length > 0, list: (Array.isArray(fr.sfx) ? fr.sfx : []).slice(0, 60).flatMap((raw: unknown) => { const x = (raw ?? {}) as { t?: unknown; f?: unknown; k?: unknown; v?: unknown }; const t = Number(x?.t); const f = typeof x?.f === "string" && SFX_FILE.test(x.f) ? x.f : ""; const k = typeof x?.k === "string" && /^(whoosh|pop|ding)$/.test(x.k) ? x.k : ""; return Number.isFinite(t) && (f || k) ? [{ t: Math.round(t * 100) / 100, ...(f ? { f } : { k }), v: Number.isFinite(Number(x?.v)) ? Number(x.v) : 0.3 }] : []; }), music: mine(fr.music), gSfx: Number(fr.gains?.sfx ?? 1), gMusic: Number(fr.gains?.music ?? 1) } : null, captions: inp.captions !== false, capSkin: typeof fr.spec?.captions === "string" ? fr.spec.captions : "", capFont: typeof fr.capFont === "string" ? fr.capFont : "", accent: (Array.isArray(inp.colors) && inp.colors[1]) || "#ffd400", editCost: tl.data?.edit_cost ?? 8 });
   }
   // for the admin only: how long each step took, and what the final screening said
   const adminView = (inp.fxr?.timings || inp.fxr?.review) && (await adminAccess()) ? { timings: inp.fxr?.timings ?? null, review: inp.fxr?.review ?? null } : null;
@@ -177,13 +180,13 @@ export async function PUT(req: Request) {
   if (!src || !n) return NextResponse.json({ error: "ما لقينا المونتاج." }, { status: 404 });
   // only clean, bounded values travel to the worker (which cleans them again)
   const e = (b.edit && typeof b.edit === "object" ? b.edit : {}) as Record<string, unknown>;
-  const chunks: Record<string, { texts: Record<string, string>; hex: Record<string, string>; els: ReturnType<typeof cleanEls> }> = {};
+  const chunks: Record<string, { texts: Record<string, string>; hex: Record<string, string>; els: ReturnType<typeof cleanEls>; adds: ReturnType<typeof cleanAdds> }> = {};
   for (const [k, v] of Object.entries(e.chunks && typeof e.chunks === "object" ? (e.chunks as Record<string, unknown>) : {})) {
     const i = Number(k); if (!Number.isInteger(i) || i < 0 || i >= n || !v || typeof v !== "object") continue;
     const o = v as Record<string, unknown>, texts: Record<string, string> = {}, hex: Record<string, string> = {};
     for (const [tk, tv] of Object.entries(o.texts && typeof o.texts === "object" ? (o.texts as Record<string, unknown>) : {}).slice(0, 200)) if (/^t\d{1,3}$/.test(tk) && typeof tv === "string") texts[tk] = clean(tv.replace(/[<>`]/g, ""), 300);
     for (const [hk, hv] of Object.entries(o.hex && typeof o.hex === "object" ? (o.hex as Record<string, unknown>) : {}).slice(0, 12)) if (/^#[0-9a-f]{6}$/i.test(hk) && /^#[0-9a-f]{6}$/i.test(String(hv))) hex[hk] = String(hv);
-    chunks[String(i)] = { texts, hex, els: cleanEls(o.els) };
+    chunks[String(i)] = { texts, hex, els: cleanEls(o.els), adds: cleanAdds(o.adds) };
   }
   const words: Record<string, string> = {};
   for (const [k, v] of Object.entries(e.words && typeof e.words === "object" ? (e.words as Record<string, unknown>) : {}).slice(0, 3000)) if (/^\d{1,5}$/.test(k) && typeof v === "string") words[k] = clean(v.replace(/[<>`]/g, ""), 40);
@@ -191,7 +194,7 @@ export async function PUT(req: Request) {
   const askText = askRaw ? clean(askRaw.text, 600) : "";
   const askChunk = askRaw ? Number(askRaw.chunk) : -1;
   const ask = askText.length >= 4 && Number.isInteger(askChunk) && askChunk >= 0 && askChunk < n ? { chunk: askChunk, text: askText } : null;
-  const blocked = await guardContent(user.id, `${askText} ${Object.values(chunks).flatMap((c) => Object.values(c.texts)).join(" ")} ${Object.values(words).join(" ")}`.slice(0, 6000), TOOL);
+  const blocked = await guardContent(user.id, `${askText} ${Object.values(chunks).flatMap((c) => [...Object.values(c.texts), ...c.adds.map((x) => x.text)]).join(" ")} ${Object.values(words).join(" ")}`.slice(0, 6000), TOOL);
   if (blocked) return blocked;
   const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
   const { count: today } = await admin.from("jobs").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("tool_id", TOOL).not("input->>fromJob", "is", null).gte("created_at", since);
@@ -199,8 +202,11 @@ export async function PUT(req: Request) {
   const { count: busy } = await admin.from("jobs").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("tool_id", TOOL).in("status", ["queued", "running"]);
   if ((busy ?? 0) >= 1) return NextResponse.json({ error: "عندك مونتاج قيد التنفيذ. انتظر يخلص." }, { status: 429 });
   const sRaw = (e.sound && typeof e.sound === "object" ? e.sound : null) as Record<string, unknown> | null;
+  // «أصوات الاستوديو»: the customer's own list of effects (any removed, any added from the library), checked here and again by the worker
+  const srcSecs = Number((src.input as { cseconds?: unknown } | null)?.cseconds) || 1800;
+  const sfxEdit = Array.isArray(e.sfxList) ? (e.sfxList as unknown[]).slice(0, 60).flatMap((x) => { const o = (x ?? {}) as Record<string, unknown>; const t = Number(o.t); const f = typeof o.f === "string" && SFX_FILE.test(o.f) ? o.f : ""; const k = typeof o.k === "string" && /^(whoosh|pop|ding)$/.test(o.k) ? o.k : ""; const v = Number(o.v); return Number.isFinite(t) && t >= 0 && t <= srcSecs && (f || k) ? [{ t: Math.round(t * 100) / 100, ...(f ? { f } : { k }), v: Number.isFinite(v) ? Math.min(1, Math.max(0.05, v)) : 0.3 }] : []; }) : null;
   const vol = (v: unknown) => { const x = Number(v); return Number.isFinite(x) ? Math.min(2, Math.max(0, Math.round(x * 100) / 100)) : 1; };
-  const input = { kind: "fx", mode: "export", fromJob: from, edit: { chunks, words, captions: e.captions !== false, ...(sRaw ? { sound: { sfx: vol(sRaw.sfx), music: vol(sRaw.music) } } : {}) }, ...(ask ? { ask } : {}) };
+  const input = { kind: "fx", mode: "export", fromJob: from, edit: { chunks, words, captions: e.captions !== false, ...(CAP_SKINS.includes(String(e.capSkin)) ? { capSkin: String(e.capSkin) } : {}), ...(LIB_FONT_IDS.includes(String(e.capFont)) ? { capFont: String(e.capFont) } : {}), ...(sRaw ? { sound: { sfx: vol(sRaw.sfx), music: vol(sRaw.music) } } : {}), ...(sfxEdit ? { sfx: sfxEdit } : {}) }, ...(ask ? { ask } : {}) };
   const { data: job, error } = await admin.from("jobs").insert({ user_id: user.id, tool_id: TOOL, title: String(src.title ?? "مونتاج مبتكر").slice(0, 60), status: "queued", progress: 0, input }).select("id").single();
   if (error || !job) return NextResponse.json({ error: "تعذّر بدء التصدير." }, { status: 500 });
   if (ask) {

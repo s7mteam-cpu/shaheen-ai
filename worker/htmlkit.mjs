@@ -118,3 +118,26 @@ export function injectShots(html, shots) {
     return tag.replace(/\ssrc\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "").replace(/<img\b/i, `<img src="${src}"`);
   });
 }
+
+/** «بطاقة جديدة من الاستوديو»: the customer's own text cards, added on top of a piece at his chosen seconds (times from the piece's start).
+ * Plain text only (escaped), our own small style and animation, drawn by the same page clock as everything else. Same code as src/lib/htmlKit.ts applyAdds. */
+export function cleanAdds(list, len = 600) {
+  const n = (v, d, lo, hi) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
+  return (Array.isArray(list) ? list : []).slice(0, 12).flatMap((o) => {
+    const text = String(o?.text ?? "").replace(/[<>]/g, "").trim().slice(0, 120);
+    const s = n(o?.s, 0, 0, len), e = n(o?.e, s + 2.5, s + 0.5, len);
+    if (!text) return [];
+    const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v) : d);
+    return [{ text, s: +s.toFixed(2), e: +e.toFixed(2), x: Math.round(n(o?.x, 50, 5, 95)), y: Math.round(n(o?.y, 20, 5, 90)), size: ["s", "m", "l"].includes(o?.size) ? o.size : "m", bg: hex(o?.bg, "#ffffff"), fg: hex(o?.fg, "#111111") }];
+  });
+}
+export function applyAdds(html, list, len = 600) {
+  const adds = cleanAdds(list, len);
+  if (!adds.length) return html;
+  const esc = (t) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  const fs = { s: "4.6vw", m: "6.5vw", l: "9.5vw" };
+  const css = `<style data-shaheen="adds">.fx-added{position:absolute;transform:translate(-50%,-50%);max-width:86vw;width:fit-content;text-wrap:balance;text-align:center;font-family:'Cairo',sans-serif;font-weight:800;line-height:1.25;padding:.3em .65em;border-radius:.45em;box-shadow:0 .25em .8em rgba(0,0,0,.25);opacity:0;z-index:50;pointer-events:none}@keyframes fxAddIn{from{opacity:0;translate:0 .6em;scale:.92}to{opacity:1;translate:0 0;scale:1}}@keyframes fxAddOut{from{opacity:1}to{opacity:0}}</style>`;
+  const divs = adds.map((a, i) => `<div class="fx-added-cue" data-start="${a.s}" data-end="${a.e}"><div class="fx-added" style="left:${a.x}%;top:${a.y}%;font-size:${fs[a.size]};background:${a.bg};color:${a.fg};animation:fxAddIn .4s cubic-bezier(.2,.9,.3,1.2) ${a.s}s forwards,fxAddOut .3s ease-in ${Math.max(a.s + 0.4, a.e - 0.3)}s forwards">${esc(a.text)}</div></div>`).join("");
+  const at = html.toLowerCase().lastIndexOf("</body>");
+  return at > 0 ? html.slice(0, at) + css + divs + html.slice(at) : html + css + divs;
+}
