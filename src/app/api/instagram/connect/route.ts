@@ -8,8 +8,8 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const user = await requireUser();
   if (!user) return NextResponse.redirect(new URL("/login", url.origin));
-  if (!igReady()) return NextResponse.redirect(new URL("/app/account?ig=off", url.origin));
-  const back = (url.searchParams.get("next") ?? "").startsWith("/app/") ? url.searchParams.get("next")! : "/app/account";
+  if (!igReady()) return NextResponse.redirect(new URL("/app/brand&ig=off", url.origin));
+  const back = (url.searchParams.get("next") ?? "").startsWith("/app/") ? url.searchParams.get("next")! : "/app/brand";
   const state = randomBytes(18).toString("base64url");
   const go = new URL("https://www.instagram.com/oauth/authorize");
   go.search = new URLSearchParams({ client_id: process.env.IG_APP_ID!, redirect_uri: `${url.origin}/api/instagram/callback`, response_type: "code", scope: IG_SCOPES.join(","), state }).toString();

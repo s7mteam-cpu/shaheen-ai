@@ -358,6 +358,7 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
           {flash && !dirty && !working && (flash.startsWith("!")
             ? <p role="alert" className="rounded-xl border border-red-600/30 bg-red-50 px-4 py-2.5 text-center text-[14px] font-semibold text-red-800">{L(flash.slice(1))}</p>
             : <p role="status" className="rounded-xl border border-emerald-600/30 bg-emerald-50 px-4 py-2.5 text-center text-[14px] font-semibold text-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-300">✓ {L(flash)}</p>)}
+          {!working && !dirty && <div className="flex justify-center"><IgPublish key={flash} jobId={jobId} story={data.aspect === "9:16"} /></div>}
           <p className="text-center text-[12.5px] leading-6 text-subtle">{L("المعاينة فورية. الحفظ يرسم الصور النهائية من جديد بدقة كاملة، وياخذ أقل من دقيقة.")}</p>
         </div>
 
@@ -492,7 +493,6 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
             </figure>
           ))}
         </div>
-        <IgPublish jobId={jobId} story={data.aspect === "9:16"} />
         <RetentionNote />
       </section>
     </div>

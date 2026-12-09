@@ -7,8 +7,8 @@ import { linkAccount } from "@/lib/server/instagram";
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const jar = await cookies();
-  const [state, back = "/app/account"] = String(jar.get("ig_state")?.value ?? "").split("|");
-  const to = (q: string) => { const r = NextResponse.redirect(new URL(`${back.startsWith("/app/") ? back : "/app/account"}${back.includes("?") ? "&" : "?"}ig=${q}`, url.origin)); r.cookies.delete({ name: "ig_state", path: "/api/instagram" }); return r; };
+  const [state, back = "/app/brand"] = String(jar.get("ig_state")?.value ?? "").split("|");
+  const to = (q: string) => { const r = NextResponse.redirect(new URL(`${back.startsWith("/app/") ? back : "/app/brand"}${back.includes("?") ? "&" : "?"}ig=${q}`, url.origin)); r.cookies.delete({ name: "ig_state", path: "/api/instagram" }); return r; };
   const user = await requireUser();
   if (!user) return NextResponse.redirect(new URL("/login", url.origin));
   if (url.searchParams.get("error")) return to("cancel");

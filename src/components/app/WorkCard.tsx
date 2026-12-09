@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Progress } from "@/components/app/Progress";
 import { Icon } from "@/components/Icon";
+import { IgCardButton } from "@/components/app/Instagram";
 
 export type WorkFile = { url: string; type: string; caption?: string };
 export type Work = { id: string; title: string | null; tool_id: string; toolName: string; status: string; created_at: string; files: WorkFile[]; error?: string | null; progress?: number; plan?: { day: string; date: string; format: string }; expired?: boolean; daysLeft?: number };
@@ -63,6 +64,7 @@ export function WorkCard({ w: initial, onDelete }: { w: Work; onDelete?: (id: st
               : <Link href={`/app/tools/${w.tool_id}`} className="btn btn-primary min-h-[42px] flex-1 py-2 text-[13px]">{L("جرّب من جديد")}</Link>)
             : <Link href={`/app/tools/${w.tool_id}?job=${w.id}`} className="btn btn-primary min-h-[42px] flex-1 py-2 text-[13px]">{L("فتح وتعديل")}</Link>}
           {first && <a href={first.url} download className="btn min-h-[42px] flex-1 border border-gold-500/60 bg-gold-100 py-2 text-[13px] text-navy-900"><Icon name="download" size={14} />{L("تحميل")}</a>}
+          {w.status === "done" && !w.expired && first && (first.type.startsWith("image") || first.type.startsWith("video")) && <IgCardButton jobId={w.id} />}
           {onDelete && <button type="button" aria-label={L("حذف")} onClick={() => onDelete(w.id)} className="btn min-h-[42px] border border-red-200 bg-red-50 px-3.5 py-2 text-red-700"><Icon name="trash" size={15} /></button>}
         </div>
       </div>
