@@ -87,7 +87,7 @@ export async function POST(req: Request) {
     if (!src) return NextResponse.json({ error: "التصميم غير موجود." }, { status: 404 });
   }
   // ---- studio save (free): the same design drawn again with the customer's own edits. No AI, nothing charged. ----
-  if (src && b.apply !== undefined) {
+  if (src && b.apply !== undefined && b.newPhoto === undefined) { // «🔄 غيّر الصورة» also sends his edits (apply): that request goes to its own branch below
     const inp = (src.input ?? {}) as Record<string, unknown> & { post?: { htmlPath?: string }; saves?: number; edits?: unknown };
     const hp = String(inp.post?.htmlPath ?? "");
     if (!hp.startsWith(`${user.id}/`) || hp.includes("..")) return NextResponse.json({ error: "التصميم غير موجود." }, { status: 404 });
