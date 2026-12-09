@@ -1,4 +1,5 @@
 import "server-only";
+import { audioKind, wavSeconds } from "@/lib/server/gvoice";
 import { setUsageCtx } from "@/lib/server/usageCtx";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { falImages, falQueue, falRun } from "@/lib/providers/fal";
@@ -203,7 +204,8 @@ export async function runJob(job: Job): Promise<OutFile[] | null> {
       // 1) voice with ElevenLabs  2) talking video from image + audio on fal
       const vv = await voiceById(String(v.voice));
       const audio = await tts(String(v.script), vv.eleven, vv.model, vv.settings);
-      const audioPath = await saveResult(job.user_id, job.id, audio, "audio/mpeg", "mp3");
+      const ak = audioKind(audio);
+      const audioPath = await saveResult(job.user_id, job.id, audio, ak.mime, ak.ext);
       const admin = createAdminClient();
       const { data: audioUrl } = await admin.storage.from("results").createSignedUrl(audioPath, 3600);
       const [img] = await signedUploadUrls(files(v, "images"));
@@ -211,7 +213,7 @@ export async function runJob(job: Job): Promise<OutFile[] | null> {
         image_url: img,
         audio_url: audioUrl?.signedUrl,
         prompt: "Natural, friendly presenter talking to camera.",
-      }, `${site()}/api/webhooks/fal?job=${job.id}&key=${process.env.WORKER_SECRET}`, Math.round(audio.byteLength / 16000)); // fal bills the avatar per second of talking: the mp3 is 128 kbps, so bytes / 16000 ≈ seconds
+      }, `${site()}/api/webhooks/fal?job=${job.id}&key=${process.env.WORKER_SECRET}`, Math.round(ak.ext === "wav" ? wavSeconds(Buffer.from(audio)) : audio.byteLength / 16000)); // (306: a Gemini voice is WAV) fal bills the avatar per second of talking: the mp3 is 128 kbps, so bytes / 16000 ≈ seconds
       await admin.from("jobs").update({ provider_request_id: reqId, status: "running" }).eq("id", job.id);
       return null;
     }
@@ -274,7 +276,8 @@ export async function runJob(job: Job): Promise<OutFile[] | null> {
         const say = v.polish === false && !dName ? String(v.text) : await speechReady(String(v.text), dName);
         const tone = String(v.tone ?? "plain");
         const audio = await tts(say, voiceId, vv.model || (provider === "elevenlabs" && vm && vm !== "music" ? vm : undefined), tone === "plain" ? vv.settings : withTone(vv.settings, tone));
-        return [{ path: await saveResult(job.user_id, job.id, audio, "audio/mpeg", "mp3"), type: "audio/mpeg", caption: say !== String(v.text) ? `النص اللي انقرأ: ${say}` : undefined }];
+        const ak = audioKind(audio);
+        return [{ path: await saveResult(job.user_id, job.id, audio, ak.mime, ak.ext), type: ak.mime, caption: say !== String(v.text) ? `النص اللي انقرأ: ${say}` : undefined }];
       } finally {
         if (cloned) await deleteVoice(cloned); // we don't keep customers' voices
       }

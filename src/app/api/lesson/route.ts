@@ -1,4 +1,5 @@
 import { toolOffMessage } from "@/lib/toolPause";
+import { audioKind } from "@/lib/server/gvoice";
 import { LIB_FONT_IDS } from "@/lib/fonts";
 import { CHAR_GENDER } from "@/remotion/characters";
 import { resolveTerrain } from "@/lib/server/maptiler";
@@ -184,7 +185,7 @@ export async function POST(req: Request) {
       const text = spoken.map((l) => (/[.!؟?]$/.test(l.say) ? l.say : `${l.say}.`)).join(" ");
       const v = await ttsTimed(text, voiceId, vInfo?.model || undefined, withTone(vInfo?.settings, tone));
       if (!v.words.length) throw new Error("no words");
-      const voPath = await saveResult(user.id, job.id, v.audio, "audio/mpeg", "mp3");
+      const voPath = await saveResult(user.id, job.id, v.audio, audioKind(v.audio).mime, audioKind(v.audio).ext);
       vo = { path: voPath, url: "", on: true, words: v.words, text, voice: voiceId };
       // 3) each sentence's time = its words in the voice timeline
       let wi = 0;

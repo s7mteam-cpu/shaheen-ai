@@ -10,6 +10,7 @@ import { skillFor, skillNote, joinTeam } from "./skills.mjs";
 import { sceneSfx } from "./sfxgen.mjs";
 import { layMine } from "./fxclips.mjs";
 import { igPublishJob } from "./igpublish.mjs";
+import { geminiSay, spreadWords } from "./gvoice.mjs";
 import { initUsage, setUsageJob, noteUsage } from "./usage.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { PDFDocument } from "pdf-lib";
@@ -161,6 +162,20 @@ async function speechReady(text) {
 }
 
 async function voiceOver(text, voiceId, model = "eleven_v4", s = null) {
+  // (306) «محرك الصوت» = Gemini: it reads first (turned into MP3 like the rest); any failure → ElevenLabs below, the backup
+  try {
+    const say = speakable(text);
+    const g = await geminiSay(db, say, voiceId, s);
+    if (g) {
+      const tmp = join(tmpdir(), `gv-${crypto.randomUUID()}`);
+      try {
+        await writeFile(`${tmp}.wav`, g.wav);
+        await ff(["-i", `${tmp}.wav`, "-ar", "44100", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "128k", `${tmp}.mp3`]);
+        const audio = await readFile(`${tmp}.mp3`);
+        if (audio.length > 1000) return { audio, words: spreadWords(say, g.duration), duration: +g.duration.toFixed(2) };
+      } finally { await rm(`${tmp}.wav`, { force: true }); await rm(`${tmp}.mp3`, { force: true }); }
+    }
+  } catch (e) { console.error("gemini voice → ElevenLabs backup", e?.message ?? e); }
   const n = (v, d) => (typeof v === "number" && v >= 0 && v <= 2 ? v : d);
   const vs = s ? { stability: n(s.stability, 0.5), similarity_boost: n(s.similarity, 0.75), style: n(s.style, 0), speed: n(s.speed, 1), use_speaker_boost: s.speaker_boost ?? true } : null;
   const call = async (written) => { const model = await modelFor(written); return fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(String(voiceId))}/with-timestamps?output_format=mp3_44100_128`, {

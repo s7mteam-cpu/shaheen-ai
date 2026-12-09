@@ -70,6 +70,28 @@ export async function geminiSpeech(model: string, text: string, voiceName: strin
   return pcmToWav(Buffer.from(audio.data, "base64"), 24000);
 }
 
+/** (306) Gemini TTS for narration: the delivery (dialect, tone) goes in «style», the text is read word for word. Returns WAV.
+ *  3.8 models: speech_metadata.style + voice_config.voice, WAV by default. Older models: the direction as a short preamble + prebuilt voice, PCM. One retry (the model sometimes answers text instead of audio). */
+export async function geminiTts(model: string, text: string, voice: string, style: string) {
+  model = await modelFor(model);
+  noteUsage({ provider: "google", model, source: "صوت Gemini", units: text.length });
+  const v38 = /^gemini-3\.8/.test(model);
+  const body = v38
+    ? { contents: [{ role: "user", parts: [{ text, speechMetadata: { style } }] }], generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { voice } } } }
+    : { contents: [{ role: "user", parts: [{ text: `${style}\n\nTRANSCRIPT (read exactly this, nothing else):\n${text}` }] }], generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } };
+  let last: unknown;
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await post<GenResp>(`models/${model}:generateContent`, body);
+      const audio = r.candidates?.[0]?.content?.parts?.find((p) => p.inlineData)?.inlineData;
+      if (!audio) throw new Error("google: no audio returned");
+      const buf = Buffer.from(audio.data, "base64");
+      return buf.length > 4 && buf.toString("ascii", 0, 4) === "RIFF" ? buf : pcmToWav(buf, 24000);
+    } catch (e) { last = e; }
+  }
+  throw last;
+}
+
 function pcmToWav(pcm: Buffer, rate: number) {
   const h = Buffer.alloc(44);
   h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVE", 8); h.write("fmt ", 12);

@@ -1,4 +1,5 @@
 import { toolOffMessage } from "@/lib/toolPause";
+import { audioKind } from "@/lib/server/gvoice";
 import { NextResponse } from "next/server";
 import { setUsageCtx } from "@/lib/server/usageCtx";
 import { guardContent } from "@/lib/server/moderation";
@@ -123,7 +124,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
       if (!text) return NextResponse.json({ error: "اكتب نص التعليق." }, { status: 400 });
       const vv = await voiceById(String(body.voice ?? ""));
       const audio: ArrayBuffer = await tts(await speechReady(text), vv.eleven, vv.model, vv.settings);
-      const path = await saveResult(user.id, job.id, audio, "audio/mpeg", "mp3");
+      const path = await saveResult(user.id, job.id, audio, audioKind(audio).mime, audioKind(audio).ext);
       const [url] = await signedResultUrls([path], 60 * 60 * 24 * 7);
       return NextResponse.json({ url });
     } catch (e) {

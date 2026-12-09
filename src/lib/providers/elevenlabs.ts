@@ -1,6 +1,7 @@
 import "server-only";
 import { noteUsage } from "@/lib/server/usageCtx";
 import { modelFor } from "@/lib/server/models";
+import { geminiSay, spreadWords } from "@/lib/server/gvoice";
 
 const API = "https://api.elevenlabs.io/v1";
 const key = () => process.env.ELEVENLABS_API_KEY ?? "";
@@ -35,6 +36,9 @@ export function voiceSettings(s?: VoiceSettings) {
 }
 
 export async function tts(text: string, voiceId: string, model = DEFAULT_TTS, settings?: VoiceSettings) {
+  // (306) «محرك الصوت» = Gemini: it reads first; if it fails, ElevenLabs below (the backup) reads it
+  try { const g = await geminiSay(speakable(text), voiceId, settings); if (g) return g.audio.buffer.slice(g.audio.byteOffset, g.audio.byteOffset + g.audio.byteLength) as ArrayBuffer; }
+  catch (e) { console.error("gemini voice → ElevenLabs backup", e); }
   noteUsage({ provider: "elevenlabs", model, source: "صوت ElevenLabs", units: text.length });
   const call = async (m0: string) => { const m = await modelFor(m0); return fetch(`${API}/text-to-speech/${voiceId}?output_format=mp3_44100_128`, {
     method: "POST",
@@ -48,6 +52,8 @@ export async function tts(text: string, voiceId: string, model = DEFAULT_TTS, se
 
 /** Speech + word timings (seconds), for captions that follow the voice. */
 export async function ttsTimed(text: string, voiceId: string, model = DEFAULT_TTS, settings?: VoiceSettings) {
+  try { const say = speakable(text); const g = await geminiSay(say, voiceId, settings); if (g) return { audio: g.audio, words: spreadWords(say, g.duration), duration: +g.duration.toFixed(2) }; }
+  catch (e) { console.error("gemini voice → ElevenLabs backup", e); }
   noteUsage({ provider: "elevenlabs", model, source: "صوت ElevenLabs", units: text.length });
   const call = async (m0: string) => { const m = await modelFor(m0); return fetch(`${API}/text-to-speech/${voiceId}/with-timestamps?output_format=mp3_44100_128`, {
     method: "POST", headers: { "xi-api-key": key(), "content-type": "application/json" },

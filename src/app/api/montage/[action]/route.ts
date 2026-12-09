@@ -1,4 +1,5 @@
 import { DIALECT_NAME, pickVoice, typeToGA, withTone, type VoiceItem } from "@/lib/voiceMatch";
+import { audioKind } from "@/lib/server/gvoice";
 import { NextResponse } from "next/server";
 import { extraPricing } from "@/lib/server/pricing";
 import { resolveTerrain } from "@/lib/server/maptiler";
@@ -259,7 +260,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
       const vInfo = voices.find((x) => x.id === voiceId);
       const v = await ttsTimed(say, voiceId, vInfo?.model || undefined, body.tone && body.tone !== "plain" ? withTone(vInfo?.settings, body.tone) : vInfo?.settings);
       if (!v.words.length) throw new Error("no words");
-      const path = await saveResult(user.id, job.id, v.audio, "audio/mpeg", "mp3");
+      const path = await saveResult(user.id, job.id, v.audio, audioKind(v.audio).mime, audioKind(v.audio).ext);
       const [url] = await signedResultUrls([path], 60 * 60 * 24);
       // 3) footage length follows the new voice: trim, or repeat shots when it got longer
       const current = sanitize(base, body.spec, user.id);
