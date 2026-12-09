@@ -1162,7 +1162,7 @@ async function stockPhotos(job, plan, base, workDir, aspect) {
   const key = process.env.PIXABAY_API_KEY;
   if (!key) { console.log("stock photos: no PIXABAY_API_KEY on the worker"); return null; }
   const want = (plan.scenes ?? []).filter((x) => x.photo).slice(0, 6);
-  const out = {}, paths = {}, labels = [], thumbs = [], used = new Set();
+  const out = {}, paths = {}, labels = [], thumbs = [], used = new Set(), stockQ = {};
   for (const [i, sc] of want.entries()) {
     const k = `p${i + 1}`;
     try {
@@ -1183,10 +1183,11 @@ async function stockPhotos(job, plan, base, workDir, aspect) {
       if ((await db.storage.from("results").upload(dest, buf, { contentType: "image/jpeg", upsert: true })).error) continue;
       out[k] = `data:image/jpeg;base64,${buf.toString("base64")}`; paths[k] = dest; thumbs.push(buf.toString("base64"));
       labels.push([k, `مشهد ${sc.n}: ${sc.photo}`.slice(0, 60)]);
+      stockQ[k] = { q: sc.photo.slice(0, 90), ids: [hit.id] }; // (309) «🔄 غيّر الصورة» in the studio searches the same words again
     } catch (e) { console.error("stock photo skipped", k, e?.message ?? e); }
   }
   console.log(`stock photos: asked ${want.length}, got ${labels.length}`);
-  return labels.length ? { data: out, paths, labels, thumbs, stock: true } : null;
+  return labels.length ? { data: out, paths, labels, thumbs, stock: true, stockQ } : null;
 }
 /** what the model is told about the free real photos */
 function stockNote(labels) {
@@ -1348,7 +1349,7 @@ async function gemFlowJob(job) {
     // «فيديو مبتكر من موقعك»: the real pictures of the customer's website (optional: the video is still made if they cannot be read)
     const siteRes = cust && inp.site?.shots ? await siteShots(job, inp.site, base, workDir).catch(() => null) : null;
     const photoRes = (cust && Array.isArray(inp.photos) && inp.photos.length ? await custPhotos(job, inp.photos, base, workDir).catch(() => null) : null) ?? (cust && !siteRes && inp.stock !== false && plan.scenes?.some((x) => x.photo) ? await stockPhotos(job, plan, base, workDir, inp.aspect).catch((e) => { console.error("stock photos", e?.message ?? e); return null; }) : null);
-    const shots = siteRes || photoRes ? { data: { ...(siteRes?.data ?? {}), ...(photoRes?.data ?? {}) }, paths: { ...(siteRes?.paths ?? {}), ...(photoRes?.paths ?? {}) } } : null;
+    const shots = siteRes || photoRes ? { data: { ...(siteRes?.data ?? {}), ...(photoRes?.data ?? {}) }, paths: { ...(siteRes?.paths ?? {}), ...(photoRes?.paths ?? {}) }, ...(photoRes?.stockQ ? { stockQ: photoRes.stockQ } : {}) } : null;
     // the customer's own logo (brand kit) goes on the video as an overlay he can move or remove later in the studio; the saved page itself stays without it
     let logoLay = null;
     if (cust && inp.logoPath && String(inp.logoPath).startsWith(`${job.user_id}/`) && !String(inp.logoPath).includes("..") && !inp.site) {
@@ -1453,7 +1454,7 @@ async function gemFlowJob(job) {
     if (up.error) throw new Error(`upload: ${up.error.message}`);
     await db.storage.from("results").upload(`${base}.html`, Buffer.from(page), { contentType: "text/html", upsert: true });
     if (cust) {
-      await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(meta.plan?.title || inp.brand?.name || "تصميم مبتكر").slice(0, 80), input: { ...inp, mode: "done", cseconds: seconds, gem: { htmlPath: `${base}.html`, mine: mineKept, sfx: sfxKeep, voicePath: vo?.path ?? null, musicPath: musicBuf ? `${base}.music.mp3` : null, scenes: vo ? (meta.plan?.scenes ?? []).map((x, i) => ({ start: x.start, end: x.end, text: String(sentsOrig[i] ?? x.narration ?? "").slice(0, 300) })) : null, model: meta.attempts.at(-1)?.model ?? null, usage: meta.attempts.map((a) => a.usage ?? null), timings: meta.timings, ...(shots ? { shots: shots.paths } : {}), ...(logoLay ? { logo: { path: inp.logoPath, box: { x: logoLay.x, y: logoLay.y, w: logoLay.w } } } : {}) } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: now() }).eq("id", job.id);
+      await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(meta.plan?.title || inp.brand?.name || "تصميم مبتكر").slice(0, 80), input: { ...inp, mode: "done", cseconds: seconds, gem: { htmlPath: `${base}.html`, mine: mineKept, sfx: sfxKeep, voicePath: vo?.path ?? null, musicPath: musicBuf ? `${base}.music.mp3` : null, scenes: vo ? (meta.plan?.scenes ?? []).map((x, i) => ({ start: x.start, end: x.end, text: String(sentsOrig[i] ?? x.narration ?? "").slice(0, 300) })) : null, model: meta.attempts.at(-1)?.model ?? null, usage: meta.attempts.map((a) => a.usage ?? null), timings: meta.timings, ...(shots ? { shots: shots.paths, ...(shots.stockQ ? { stockQ: shots.stockQ } : {}) } : {}), ...(logoLay ? { logo: { path: inp.logoPath, box: { x: logoLay.x, y: logoLay.y, w: logoLay.w } } } : {}) } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: now() }).eq("id", job.id);
     }
   } catch (e) { console.error("gemini flow failed", e?.message ?? e); meta.error = String(e?.message ?? e).slice(0, 400); if (cust) { await fail(job, e); } }
   finally {

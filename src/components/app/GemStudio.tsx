@@ -40,7 +40,7 @@ import { ClipOverlay, type LiveClip } from "@/components/app/ClipOverlay";
 
 type SavedMix = { voiceVol?: number; musicVol?: number; trim?: Trim; own?: (Music & { url: string }) | null };
 export type GemData = {
-  status: "gemini"; title: string; aspect: string; seconds: number; videoUrl: string; downloadUrl: string; htmlUrl: string; shotUrls?: Record<string, string>; voiceUrl: string; musicUrl: string;
+  status: "gemini"; title: string; aspect: string; seconds: number; videoUrl: string; downloadUrl: string; htmlUrl: string; shotUrls?: Record<string, string>; stockShots?: { k: string; q: string }[]; voiceUrl: string; musicUrl: string;
   hasVoice: boolean; scenes: string[] | null; dialect: string; musicOff: boolean; editCost: number; mix: SavedMix | null; logo: { path: string; url: string; box: LogoBox } | null;
   sfxList?: { t: number; rel: string; vol: number }[]; mine?: { id: string; s: number; e: number; note: string; pos?: string; size?: string; mode?: string; motion?: string; url?: string; phase?: number; from?: number; bg?: boolean; box?: { x: number; y: number; w: number; h: number } | null; enter?: string }[];
 };
@@ -170,6 +170,21 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
   }, []);
   // «فيديو مبتكر من موقعك»: the website pictures are put into the preview only (the saved page keeps empty marks)
   const [shotData, setShotData] = useState<Record<string, string> | null>(null);
+  // (309) «🔄 غيّر الصورة»: another free photo for the same words; the preview changes at once, the video after «احفظ»
+  const [swapBusy, setSwapBusy] = useState("");
+  const [swapErr, setSwapErr] = useState("");
+  const [swapped, setSwapped] = useState(false);
+  async function swapShot(k: string) {
+    setSwapBusy(k); setSwapErr("");
+    try {
+      const r = await fetch("/api/free-motion/shot", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ job: jobId, k }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.url) throw new Error(d.error || L("تعذّر تغيير الصورة."));
+      const bl = await fetch(d.url).then((x) => (x.ok ? x.blob() : Promise.reject(new Error(L("تعذّر تحميل الصورة.")))));
+      const dataUrl = await new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = rej; fr.readAsDataURL(bl); });
+      setShotData((o) => ({ ...(o ?? {}), [k]: dataUrl })); setSwapped(true);
+    } catch (e) { setSwapErr((e as Error).message); } finally { setSwapBusy(""); }
+  }
   const shotRef = useRef(data.shotUrls);
   useEffect(() => {
     const u = shotRef.current; if (!u || !Object.keys(u).length) return;
@@ -258,7 +273,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
   const textsChanged = fields.some((f) => (vals[f.key] ?? f.value) !== f.value);
   const sfxChanged = JSON.stringify(sfxL) !== JSON.stringify(data.sfxList ?? []);
   const regen = vOpen && !!data.scenes;
-  const changed = textsChanged || colors.some((c) => (hex[c] ?? c) !== c) || font !== baseFont || (logo?.path ?? "") !== (data.logo?.path ?? "") || JSON.stringify(logo?.box ?? null) !== JSON.stringify(data.logo?.box ?? null) || musicOff !== data.musicOff || instruction.trim().length > 2 || regen || mixChanged || elList.length > 0 || sfxChanged || mineOff.length > 0 || Object.keys(mineAt).length > 0 || adds.length > 0;
+  const changed = swapped || textsChanged || colors.some((c) => (hex[c] ?? c) !== c) || font !== baseFont || (logo?.path ?? "") !== (data.logo?.path ?? "") || JSON.stringify(logo?.box ?? null) !== JSON.stringify(data.logo?.box ?? null) || musicOff !== data.musicOff || instruction.trim().length > 2 || regen || mixChanged || elList.length > 0 || sfxChanged || mineOff.length > 0 || Object.keys(mineAt).length > 0 || adds.length > 0;
   const changedLogo = (logo?.path ?? "") !== (data.logo?.path ?? "") || JSON.stringify(logo?.box ?? null) !== JSON.stringify(data.logo?.box ?? null);
   const cost = data.editCost * (1 + (instruction.trim().length > 2 ? 1 : 0) + (regen ? 1 : 0));
 
@@ -402,6 +417,23 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
               </div>
             </>)}
           </Card>
+
+          {(data.stockShots?.length ?? 0) > 0 && (
+          <Card more open title={L("الصور")} icon="🖼️">
+            <p className="text-[13px] text-subtle">{L("ما عجبتك صورة؟ اضغط «غيّر» وتجيك صورة ثانية عن نفس الموضوع (مجاناً). الصورة الجديدة تثبت بالفيديو بعد «احفظ التعديل كفيديو جديد».")}</p>
+            <div className="grid grid-cols-2 gap-2.5">
+              {data.stockShots!.map(({ k, q }) => (
+                <div key={k} className="flex flex-col gap-1.5 rounded-xl border border-line bg-white p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {shotData?.[k] ? <img src={shotData[k]} alt="" className="aspect-[4/3] w-full rounded-lg object-cover" /> : <div className="aspect-[4/3] w-full rounded-lg bg-tint" />}
+                  <span className="line-clamp-1 text-[11.5px] text-subtle" dir="auto" title={q}>{q}</span>
+                  <button type="button" disabled={!!swapBusy} onClick={() => swapShot(k)} className="btn btn-outline px-2 py-1.5 text-[13px] disabled:opacity-50">{swapBusy === k ? L("لحظة...") : `🔄 ${L("غيّر الصورة")}`}</button>
+                </div>
+              ))}
+            </div>
+            {swapErr && <p role="alert" className="text-[13px] font-semibold text-red-700">{swapErr}</p>}
+          </Card>
+          )}
 
           <Card more open title={L("تغيير الخط")} icon="🔤">
             <FontPicker value={font} onChange={setFont} />

@@ -53,13 +53,13 @@ export function brandVariants(colors: string[] | undefined | null): { name: stri
   return out.filter((v, i) => out.findIndex((w) => ratio(w.colors.bg, v.colors.bg) < 1.06 && w.colors.accent.toLowerCase() === v.colors.accent.toLowerCase()) === i);
 }
 
-/** (288) the four cards the customer sees: his identity first, then three clear changes of it (white, his accent as the background, then a soft or deep one) */
+/** (288, 308: three) the cards the customer sees: his identity first, then two clear changes of it (white, his accent as the background, then a soft or deep one) */
 export function brandLooks(colors: string[] | undefined | null) {
   const all = brandVariants(colors);
   if (!all.length) return [];
   const order = ["خلفية بيضاء", "خلفية بلونك المميز", "ناعم فاتح", "درجة غامقة", "معكوس", "خلفية باللون المساعد", "أغمق بدرجة", "أفتح بدرجة", "لون البطاقات", "دافئ من هويتك"];
   const rest = order.map((n) => all.find((v) => v.name === n)).filter((v): v is (typeof all)[number] => !!v);
-  return [all[0], ...rest.slice(0, 3)];
+  return [all[0], ...rest.slice(0, 2)]; // (308) three cards: his identity + two changes of it
 }
 
 /** (289, rewritten 302) put one look onto the colours a page uses, when the page does not name its colours. Every colour keeps its ROLE:
