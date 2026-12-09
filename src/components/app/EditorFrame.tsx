@@ -32,8 +32,8 @@ export function EditorFrame({ title, children, fill = false, dark = false, bare 
       {inHeader && slot && createPortal(
         <>
           <Link href="/app/works" className={closeCls}>✕ {L("إغلاق")}</Link>
-          <h1 className="truncate text-[14px] font-bold text-[#E5C787] sm:text-[15px]">{title}</h1>
-          {actions && <div className="ms-auto shrink-0">{actions}</div>}
+          <h1 className="truncate text-[14px] font-bold text-[#E5C787] max-md:hidden sm:text-[15px]">{title}</h1>
+          {actions && <div className="ms-auto min-w-0 max-md:overflow-x-auto max-md:[scrollbar-width:none] md:shrink-0">{actions}</div>}
         </>, slot)}
       {!inHeader && (
         <div className={`flex shrink-0 items-center justify-between gap-3 border-b ${dark ? "h-14 border-[var(--st-line)] bg-[var(--st-head)] px-[18px]" : "border-line bg-white px-4 py-2"}`}>

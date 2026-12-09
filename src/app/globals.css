@@ -136,3 +136,5 @@ html.dark .studio { --st-bg: #070E18; --st-head: #0A1E36; --st-rail: #0A1E36; --
 .studio.studio-compact section.card label span { font-size: 12px; }
 /* the floating «كلّم شاهين» button would sit on top of the editor's timeline */
 body:has(.studio) .shc-launch { display: none; }
+/* 279: on a phone the studio has its own tool strip at the bottom, so the site's quick navigation bar steps aside while it is open */
+@media (max-width: 1023px) { body:has(.studio) [data-mobile-nav] { display: none; } }
