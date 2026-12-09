@@ -2,6 +2,7 @@
 import { L, LT } from "@/lib/i18n/ui";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Progress } from "@/components/app/Progress";
 import { Icon } from "@/components/Icon";
 import { IgCardButton } from "@/components/app/Instagram";
@@ -29,8 +30,20 @@ const status: Record<string, [string, string]> = {
   failed: ["فشل — رجعت الريش", "bg-red-50 text-red-800"],
 };
 
+/** (302) the 🗑️ on the card's corner deletes the work (asks first), on the home page and in «أعمالي». onDelete = told after it is gone. */
 export function WorkCard({ w: initial, onDelete }: { w: Work; onDelete?: (id: string) => void }) {
   const [w, setW] = useState(initial);
+  const [ask, setAsk] = useState(false);
+  const [gone, setGone] = useState(false);
+  const [busyDel, setBusyDel] = useState(false);
+  const router = useRouter();
+  async function remove() {
+    setBusyDel(true);
+    const r = await fetch(`/api/jobs/${w.id}`, { method: "DELETE" }).then((x) => x.json()).catch(() => null);
+    setBusyDel(false); setAsk(false);
+    if (!r?.ok) return;
+    setGone(true); onDelete?.(w.id); router.refresh();
+  }
   const pending = w.status === "queued" || w.status === "running";
   // Live progress while it is being made.
   useEffect(() => {
@@ -45,11 +58,22 @@ export function WorkCard({ w: initial, onDelete }: { w: Work; onDelete?: (id: st
   }, [pending, w.id]);
   const first = w.files[0];
   const [label, cls] = status[w.status] ?? status.queued;
+  if (gone) return null;
   return (
     <article className="card flex flex-col overflow-hidden">
       <div className="relative aspect-[16/10] bg-tint sm:aspect-square">
         {w.expired ? <div className="flex h-full flex-col items-center justify-center gap-2 p-5 text-center text-sm text-subtle"><span className="text-[34px]" aria-hidden>🕒</span>{L("انتهت مدة حفظ هذا الملف وتم حذفه")}</div> : first ? <Media f={first} className="h-full" /> : pending ? <div className="flex h-full items-center p-5"><Progress value={w.progress ?? 0} label={w.status === "queued" && !w.progress ? L("في الطابور…") : L("جاري المعالجة…")} /></div> : <div className="flex h-full items-center justify-center text-sm text-subtle">{L(label)}…</div>}
         <span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-xs font-bold ${cls}`}>{L(label)}</span>
+        {!pending && !ask && <button type="button" aria-label={L("حذف")} title={L("حذف")} onClick={() => setAsk(true)} className="absolute left-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-red-700 shadow ring-1 ring-black/10 hover:bg-red-50"><Icon name="trash" size={16} /></button>}
+        {ask && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-navy-900/80 p-4 text-center text-white">
+            <b className="text-[15px]">{L("حذف هذا العمل نهائياً؟")}</b>
+            <div className="flex gap-2">
+              <button type="button" onClick={remove} disabled={busyDel} className="rounded-full bg-red-600 px-4 py-2 text-[13px] font-bold disabled:opacity-60">{busyDel ? L("جاري الحذف...") : L("إي، احذف")}</button>
+              <button type="button" onClick={() => setAsk(false)} className="rounded-full bg-white px-4 py-2 text-[13px] font-bold text-navy-900">{L("لا")}</button>
+            </div>
+          </div>
+        )}
       </div>
       <div className="flex flex-col gap-1.5 p-3.5">
         {w.plan && <span className="w-fit rounded-full bg-gold-100 px-2.5 py-0.5 text-[12px] font-bold text-navy-900">📅 {w.plan.day} {w.plan.date}</span>}
@@ -65,7 +89,6 @@ export function WorkCard({ w: initial, onDelete }: { w: Work; onDelete?: (id: st
             : <Link href={`/app/tools/${w.tool_id}?job=${w.id}`} className="btn btn-primary min-h-[42px] flex-1 py-2 text-[13px]">{L("فتح وتعديل")}</Link>}
           {first && <a href={first.url} download className="btn min-h-[42px] flex-1 border border-gold-500/60 bg-gold-100 py-2 text-[13px] text-navy-900"><Icon name="download" size={14} />{L("تحميل")}</a>}
           {w.status === "done" && !w.expired && first && (first.type.startsWith("image") || first.type.startsWith("video")) && <IgCardButton jobId={w.id} />}
-          {onDelete && <button type="button" aria-label={L("حذف")} onClick={() => onDelete(w.id)} className="btn min-h-[42px] border border-red-200 bg-red-50 px-3.5 py-2 text-red-700"><Icon name="trash" size={15} /></button>}
         </div>
       </div>
     </article>

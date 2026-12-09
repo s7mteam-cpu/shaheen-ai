@@ -3,7 +3,7 @@ import { useActionState, useState } from "react";
 import { resetPlatform } from "./actions";
 import { L, LT } from "@/lib/i18n/ui";
 
-export type Counts = { customers: number; jobs: number; moves: number; leads: number; notes: number; holders: number; balance: number };
+export type Counts = { customers: number; jobs: number; moves: number; leads: number; notes: number; holders: number; balance: number; money?: number };
 type Opt = { key: string; title: string; desc: string };
 type Group = { id: string; title: string; hint: string; tone: "navy" | "red"; opts: Opt[] };
 
@@ -36,7 +36,14 @@ export function ResetForm({ phrase, counts }: { phrase: string; counts: Counts }
       ],
     },
     {
-      id: "data", tone: "red", title: L("3. البيانات والحسابات"),
+      id: "finance", tone: "red", title: L("3. المالية"),
+      hint: L("للإطلاق: الحسابات المالية تبدأ من صفر، والعملاء وأعمالهم وأرصدتهم واشتراكاتهم وربط إنستغرام كلها بتظل."),
+      opts: [
+        { key: "finance", title: L("المالية كلها"), desc: LT(`يمسح ${n(counts.money ?? 0)} قيد: الإيرادات، المصروفات، الدورات المحاسبية وتقاريرها، حركات الشركاء، المدفوعات ومحاولات الدفع، التحويلات البنكية. ويرجّع عدّاد «الإيراد الشهري» صفر. الشركاء والموظفين والمصاريف الثابتة وطرق التحويل بيظلوا.`, `Deletes ${n(counts.money ?? 0)} entries: income, expenses, accounting cycles and their reports, partner moves, payments and payment attempts, bank transfers. The «monthly revenue» card goes back to zero. Partners, employees, recurring expenses and transfer methods stay.`) },
+      ],
+    },
+    {
+      id: "data", tone: "red", title: L("4. البيانات والحسابات"),
       hint: L("حذف نهائي. الباقات والأسعار والأدوات ومحتوى الموقع وحسابات المدراء بتظل دائماً."),
       opts: [
         { key: "jobs", title: L("الأعمال والملفات"), desc: LT(`يمسح ${n(counts.jobs)} عمل مع الصور والفيديوهات المرفوعة والنتائج.`, `Deletes ${n(counts.jobs)} works with their uploaded images, videos and results.`) },
@@ -46,7 +53,7 @@ export function ResetForm({ phrase, counts }: { phrase: string; counts: Counts }
       ],
     },
     {
-      id: "admin", tone: "navy", title: L("4. لوحة الإدارة"),
+      id: "admin", tone: "navy", title: L("5. لوحة الإدارة"),
       hint: "",
       opts: [{ key: "changelog", title: L("قائمة آخر التعديلات"), desc: L("يفضّي صفحة «آخر التعديلات». التحديثات الجاية بتطلع فيها من جديد.") }],
     },

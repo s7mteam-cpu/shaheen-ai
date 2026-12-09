@@ -8,6 +8,8 @@ import { RESET_PHRASE, isResetPhrase } from "./phrase";
 import { CHANGELOG } from "@/lib/changelog";
 import { getL, serverT } from "@/lib/server/lang";
 import { audit } from "@/lib/server/audit";
+import { after } from "next/server";
+import { syncSheets } from "@/lib/server/sheetsSync";
 
 type Res = { ok?: string; error?: string } | undefined;
 
@@ -19,7 +21,7 @@ export async function resetPlatform(_prev: Res, form: FormData): Promise<Res> {
   if (!me) return { error: L("غير مصرّح") };
   const on = (k: string) => form.get(k) === "on";
   const counters = (Object.keys(COUNTERS) as Counter[]).filter((k) => on(`c_${k}`));
-  const want = { history: on("history"), balances: on("balances"), jobs: on("jobs"), customers: on("customers"), leads: on("leads"), notes: on("notes"), changelog: on("changelog") };
+  const want = { history: on("history"), balances: on("balances"), jobs: on("jobs"), customers: on("customers"), leads: on("leads"), notes: on("notes"), changelog: on("changelog"), finance: on("finance") };
   if (!counters.length && !Object.values(want).some(Boolean)) return { error: L("اختر شي واحد على الأقل تصفّره.") };
   if (!isResetPhrase(String(form.get("confirm") ?? "")) || form.get("sure") !== "on") return { error: T(`علّم مربع «أفهم» واكتب «${RESET_PHRASE}» بالضبط.`, `Tick «I understand» and type «RESET PLATFORM» exactly.`) };
 
@@ -67,6 +69,26 @@ export async function resetPlatform(_prev: Res, form: FormData): Promise<Res> {
   if (want.history) {
     await admin.from("credit_ledger").delete().not("id", "is", null);
     done.push(L("انمسح سجل حركات الريش (الأرصدة مثل ما هي)"));
+  }
+
+  // (302) «المالية كلها»: the money records start again from zero. Customers, their works, balances, subscriptions and Instagram stay.
+  // Kept as settings: partners, employees, recurring expenses, transfer methods.
+  if (want.finance) {
+    const bad: string[] = [];
+    const wipe = async (table: string) => {
+      const { error } = await admin.from(table).delete().not("id", "is", null);
+      if (error && !/does not exist|schema cache|Could not find/i.test(error.message)) bad.push(table);
+    };
+    // a closed accounting cycle blocks deleting the entries inside it, so the cycles (and their saved reports) go first
+    const { data: periods } = await admin.from("finance_periods").select("report_path,reopen_log");
+    const reports = (periods ?? []).flatMap((p) => [p.report_path as string | null, ...(((p.reopen_log as { report_path?: string }[] | null) ?? []).map((x) => x.report_path ?? null))]).filter((x): x is string => !!x);
+    if (reports.length) await admin.storage.from("results").remove(reports).then(() => null, () => null);
+    for (const t of ["finance_periods", "partner_moves", "income", "expenses", "tap_charges", "transfers"]) await wipe(t);
+    const now = new Date().toISOString();
+    await admin.from("site_content").upsert({ key: "overview_reset", value: { ...(await counterResets()), revenue: now }, updated_at: now });
+    if (bad.length) failed++;
+    done.push(bad.length ? T(`المالية: ما انمسح ${bad.join("، ")}`, `Finance: could not clear ${bad.join(", ")}`) : L("انمسحت المالية كلها: الإيرادات والمصروفات والدورات وحركات الشركاء والمدفوعات والتحويلات"));
+    after(() => syncSheets("manual").catch(() => null)); // Google Sheets follows
   }
 
   if (want.leads) {

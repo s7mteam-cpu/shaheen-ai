@@ -1,6 +1,5 @@
 "use client";
 import { L } from "@/lib/i18n/ui";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { WorkCard, type Work } from "@/components/app/WorkCard";
 import { Icon } from "@/components/Icon";
@@ -8,12 +7,8 @@ import { Icon } from "@/components/Icon";
 export function WorksGrid({ works }: { works: Work[] }) {
   const [list, setList] = useState(works);
   const [q, setQ] = useState("");
-  const router = useRouter();
-  async function del(id: string) {
-    if (!confirm(L("حذف هذا العمل نهائياً؟"))) return;
-    await fetch(`/api/jobs/${id}`, { method: "DELETE" });
-    setList((l) => l.filter((w) => w.id !== id)); router.refresh();
-  }
+  // the card itself asks and deletes (302); here it just leaves the list
+  const del = (id: string) => setList((l) => l.filter((w) => w.id !== id));
   const shown = list.filter((w) => !q || (w.title ?? "").includes(q) || w.toolName.includes(q));
   return (
     <>

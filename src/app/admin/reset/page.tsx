@@ -25,6 +25,7 @@ export default async function Reset() {
     admin.from("leads").select("id", head),
   ]);
   const { count: notes } = await admin.from("notifications").select("id", head);
+  const money = (await Promise.all(["income", "expenses", "finance_periods", "partner_moves", "tap_charges", "transfers"].map((t) => admin.from(t).select("id", head).then((r) => r.count ?? 0, () => 0)))).reduce((a, b) => a + b, 0);
   const { data: holders } = await admin.from("profiles").select("credits").gt("credits", 0);
   const [customers, jobs, moves, leads] = [c, j, m, l].map((r) => r.count ?? 0);
   const full = !!(await requireFullAdmin());
@@ -33,7 +34,7 @@ export default async function Reset() {
       <div><h1 className="text-[26px] font-bold text-red-800">{L("تصفير المنصة")}</h1><p className="mt-1 text-sm text-subtle">{L("علّم بس اللي تبي تصفّره، وكل خيار لحاله. عدّادات اللوحة بترجع صفر بدون ما تنمسح البيانات، وخيارات الريش والبيانات بتمسح نهائياً. مفيد قبل الإطلاق الرسمي بعد التجارب، ولا تستخدمه بعد ما يصير في عملاء دفعوا.")}</p></div>
       <BackupButtons codeUrl={CODE_ZIP} />
       {full && <FullReset phrase={(await getLang()) === "en" ? FULL_PHRASE_EN : FULL_PHRASE} />}
-      <ResetForm phrase={(await getLang()) === "en" ? RESET_PHRASE_EN : RESET_PHRASE} counts={{ customers, jobs, moves, leads, notes: notes ?? 0, holders: holders?.length ?? 0, balance: (holders ?? []).reduce((a, h) => a + (h.credits ?? 0), 0) }} />
+      <ResetForm phrase={(await getLang()) === "en" ? RESET_PHRASE_EN : RESET_PHRASE} counts={{ customers, jobs, moves, leads, notes: notes ?? 0, money, holders: holders?.length ?? 0, balance: (holders ?? []).reduce((a, h) => a + (h.credits ?? 0), 0) }} />
     </div>
   );
 }
