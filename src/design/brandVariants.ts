@@ -22,17 +22,17 @@ export function brandVariants(colors: string[] | undefined | null): { name: stri
   const cs = valid(colors);
   const own = kitColors(colors);
   if (!cs.length || !own) return [];
-  const a2 = cs[4], hl = cs[5];
+  const a2: string | undefined = undefined, hl: string | undefined = undefined; // (302) the two extra helper colours are gone from «هويتي»; old saved ones are ignored
   const light = (c: string) => lum(c) > 0.55;
   // text: his own colours first (big titles read well from 3.4), else plain white / near-black; accent: his own colours that still show (1.4)
-  const inkOn = (bg: string) => [own.ink, own.bg, ...cs.slice(3)].find((c) => ratio(c, bg) >= 3.4) ?? (ratio("#FFFFFF", bg) >= ratio("#14161A", bg) ? "#FFFFFF" : "#14161A");
+  const inkOn = (bg: string) => [own.ink, own.bg, ...cs.slice(3, 4)].find((c) => ratio(c, bg) >= 3.4) ?? (ratio("#FFFFFF", bg) >= ratio("#14161A", bg) ? "#FFFFFF" : "#14161A");
   const accOn = (bg: string, pref: (string | undefined)[]) => (pref.find((c) => !!c && ratio(c, bg) >= 1.4) as string | undefined) ?? mix(pref[0] ?? own.accent, light(bg) ? "#000000" : "#FFFFFF", 0.45);
   const look = (name: string, bg: string, pref: (string | undefined)[], soft?: string, primary?: string) => {
     const ink = inkOn(bg), accent = accOn(bg, pref);
     return { name, colors: { bg, ink, accent, soft: soft ?? mix(bg, ink, 0.1) }, primary: primary ?? accent };
   };
   // his colour = his background colour; only when that one is white/black/grey do we take the most colourful one
-  const main = sat(cs[0]) >= 0.12 ? cs[0] : ([...cs].sort((a, b) => sat(b) - sat(a))[0]);
+  const main = sat(cs[0]) >= 0.12 ? cs[0] : ([...cs.slice(0, 4)].sort((a, b) => sat(b) - sat(a))[0]);
   const strong = lum(main) > 0.8 ? mix(main, "#000000", 0.4) : main; // a very light colour still has to show on white
   const deep = mix(main, "#000000", 0.55);
   const out = [

@@ -28,8 +28,8 @@ export default async function PlanPage() {
     <div className="flex flex-col gap-5">
       <div>
         <Link href="/app/brand" className="text-sm font-semibold text-navy-700">{L("→ هويتي التجارية")}</Link>
-        <h1 className="mt-2 text-[28px] font-bold text-navy-900">{L("خطة المحتوى الشهرية")}</h1>
-        <p className="mt-1 max-w-2xl text-muted">{L("تحليل لنشاطك وخطة نشر لشهر: سبت واثنين وأربعاء كل أسبوع، بوست وريلز وكاروسيل. لكل منشور برومبت احترافي جاهز تعدّله وتشغّله بأداة شاهين.")}</p>
+        <h1 className="mt-2 text-[28px] font-bold text-navy-900">{L("خطة المحتوى")}</h1>
+        <p className="mt-1 max-w-2xl text-muted">{L("تحليل لنشاطك وخطة نشر لأسبوع أو لشهر: سبت واثنين وأربعاء كل أسبوع. لكل منشور برومبت احترافي جاهز تعدّله وتشغّله بأداة شاهين.")}</p>
       </div>
       {tool && !tool.is_enabled ? <p className="card max-w-2xl p-5 text-[15px] text-muted" role="status">⏳ {L(pickToolMsg((siteContent as unknown as Record<string, unknown>).tool_msgs, "brand-plan"))}</p> : (
       <PlanIntro seen={!!(kit?.plan_prefs as { introSeen?: boolean } | null)?.introSeen} content={intro}>

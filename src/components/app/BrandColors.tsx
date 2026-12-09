@@ -1,25 +1,26 @@
 "use client";
 import { L } from "@/lib/i18n/ui";
 import { onColor, mix } from "@/design/spec";
-import { BRAND_PALETTES, BRAND_FIRST, type BrandPal } from "@/design/brandPalettes";
+import { BRAND_PALETTES, type BrandPal } from "@/design/brandPalettes";
 import { useState } from "react";
 
-/** Brand colours in one place: ready palettes (each with its helper colours), one colour per part, and three sample posts (any field) that change live. No AI, no cost. */
+/** Brand colours in one place: ready palettes (background, accent, text, cards), one colour per part, and three sample posts (any field) that change live. No AI, no cost.
+ *  (302) back to the four colours of each palette; the list shows three rows and the rest opens with «المزيد». */
 const ALL = BRAND_PALETTES;
 
 /** colours array of the brand kit: [background, accent, text, cards, …] (the first three are what the design tools read). */
 const part = (c: string[], i: number, d: string) => (/^#[0-9a-f]{6}$/i.test(c[i] ?? "") ? c[i] : d);
-const PARTS: [string, number][] = [["الخلفية", 0], ["اللون المميز", 1], ["النصوص", 2], ["البطاقات", 3], ["لون مساعد", 4], ["لون مساعد فاتح", 5]];
+const PARTS: [string, number][] = [["الخلفية", 0], ["اللون المميز", 1], ["النصوص", 2], ["البطاقات", 3]];
 
 export function BrandColors({ colors, setColors }: { colors: string[]; setColors: (c: string[]) => void }) {
   const bg = part(colors, 0, "#0B2A4A"), accent = part(colors, 1, "#C9A45C"), ink = part(colors, 2, "#FFFFFF");
   const soft = part(colors, 3, mix(bg, ink, 0.1));
-  const a2 = part(colors, 4, mix(accent, ink, 0.35)), hl = part(colors, 5, mix(bg, accent, 0.25));
-  const set = (i: number, v: string) => { const a = [bg, accent, ink, soft, a2, hl, ...colors.slice(6)]; a[i] = v; setColors(a); };
-  const pick = (p: BrandPal) => setColors([p.bg, p.accent, p.ink, p.soft, p.a2, p.hl, ...colors.slice(6)]);
+  const set = (i: number, v: string) => { const a = [bg, accent, ink, soft]; a[i] = v; setColors(a); };
+  const pick = (p: BrandPal) => setColors([p.bg, p.accent, p.ink, p.soft]);
   const isOn = (p: BrandPal) => p.bg.toLowerCase() === bg.toLowerCase() && p.accent.toLowerCase() === accent.toLowerCase() && p.ink.toLowerCase() === ink.toLowerCase();
-  const [more, setMore] = useState(() => ALL.findIndex(isOn) >= BRAND_FIRST);
-  const shown = more ? ALL : ALL.slice(0, BRAND_FIRST);
+  const [more, setMore] = useState(false); // always folded when he opens the page
+  const [first] = useState(() => ALL.find(isOn)?.name); // his own palette stays first, so it shows even when the list is folded
+  const shown = first ? [ALL.find((p) => p.name === first)!, ...ALL.filter((p) => p.name !== first)] : ALL;
   const onAcc = onColor(accent);
   const muted = mix(ink, bg, 0.35);
   const line = mix(bg, ink, 0.18);
@@ -31,24 +32,24 @@ export function BrandColors({ colors, setColors }: { colors: string[]; setColors
       <span className="label">{L("ألوان الهوية")}</span>
 
       <span className="text-[13px] font-semibold text-muted">{L("لوحات جاهزة")}</span>
-      <div className="flex flex-wrap gap-2">
+      <div className={`flex flex-wrap gap-2 p-0.5 ${more ? "" : "max-h-[122px] overflow-hidden"}`}>
         {shown.map((p) => {
           const on = isOn(p);
           return (
             <button key={p.name} type="button" onClick={() => pick(p)} aria-pressed={on} title={L(p.name)} className={`flex items-center gap-1.5 rounded-full border bg-white py-1 pe-3 ps-1 text-[13px] ${on ? "border-navy-700 ring-2 ring-navy-700/20" : "border-line"}`}>
-              <span className="flex overflow-hidden rounded-full">{[p.bg, p.accent, p.ink, p.a2, p.hl].map((c, i) => <span key={i} className="h-6 w-3.5" style={{ background: c }} />)}</span>{L(p.name)}
+              <span className="flex overflow-hidden rounded-full">{[p.bg, p.accent, p.ink].map((c, i) => <span key={i} className="h-6 w-4" style={{ background: c }} />)}</span>{L(p.name)}
             </button>
           );
         })}
-        <button type="button" onClick={() => setMore(!more)} className="rounded-full border border-dashed border-navy-700/40 px-4 py-1.5 text-[13px] font-semibold text-navy-700">{more ? L("أقل ▲") : `${L("المزيد")} (+${ALL.length - BRAND_FIRST}) ▼`}</button>
       </div>
+      <button type="button" onClick={() => setMore(!more)} className="w-fit rounded-full border border-dashed border-navy-700/40 px-4 py-1.5 text-[13px] font-semibold text-navy-700">{more ? L("أقل ▲") : `${L("المزيد من الألوان")} (${ALL.length}) ▼`}</button>
 
       <span className="text-[13px] font-semibold text-muted">{L("لون كل جزء")}</span>
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         {PARTS.map(([name, i]) => (
           <label key={i} className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-line bg-white px-3 py-2.5 text-[14px]">
             {L(name)}
-            <input type="color" value={[bg, accent, ink, soft, a2, hl][i]} onChange={(e) => set(i, e.target.value)} aria-label={L(name)} className="h-7 w-9 cursor-pointer rounded border-0 bg-transparent p-0" />
+            <input type="color" value={[bg, accent, ink, soft][i]} onChange={(e) => set(i, e.target.value)} aria-label={L(name)} className="h-7 w-9 cursor-pointer rounded border-0 bg-transparent p-0" />
           </label>
         ))}
       </div>

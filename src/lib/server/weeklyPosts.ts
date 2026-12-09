@@ -1,7 +1,8 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runAsUser } from "@/lib/server/auth";
-import { FORMAT_LABEL, FORMAT_TOOL_ID, SITE_FORMATS, itemRequest, planWeekOf, type Plan, type PlanItem, type PlanPrefs } from "@/lib/plan";
+import { makePlan } from "@/lib/server/makePlan";
+import { FORMAT_LABEL, FORMAT_TOOL_ID, SITE_FORMATS, itemRequest, planStartISO, planWeekOf, type Plan, type PlanItem, type PlanPrefs } from "@/lib/plan";
 import { POST as designPOST } from "@/app/api/design/[action]/route";
 import { POST as lessonPOST } from "@/app/api/lesson/route";
 import { POST as jobsPOST } from "@/app/api/jobs/route";
@@ -9,7 +10,7 @@ import { POST as freePOST } from "@/app/api/free-motion/route";
 import { POST as freeDesignPOST } from "@/app/api/free-post/route";
 
 const CAROUSEL_SLIDES = 6;
-type State = { lock?: number; lowWeek?: number; doneWeek?: number; ended?: boolean };
+type State = { lock?: number; lowWeek?: number; doneWeek?: number; ended?: boolean; planWeek?: string };
 
 /** first Saturday of a plan made before the start date was stored: from the first item's "d/m" (nearest year to now) */
 function startOf(plan: Plan): string | null {
@@ -20,6 +21,16 @@ function startOf(plan: Plan): string | null {
   const cand = [now.getUTCFullYear() - 1, now.getUTCFullYear(), now.getUTCFullYear() + 1].map((y) => Date.UTC(y, Number(m[2]) - 1, Number(m[1])));
   const best = cand.sort((a, b) => Math.abs(a - now.getTime()) - Math.abs(b - now.getTime()))[0];
   return new Date(best).toISOString().slice(0, 10);
+}
+
+/** a slot whose day is already behind us (a week plan written mid-week): not prepared, it can't be posted on its day any more */
+function passed(dm: string): boolean {
+  const m = dm?.match(/^(\d+)\/(\d+)$/);
+  if (!m) return false;
+  const now = new Date(), today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const cand = [now.getUTCFullYear() - 1, now.getUTCFullYear(), now.getUTCFullYear() + 1].map((y) => Date.UTC(y, Number(m[2]) - 1, Number(m[1])));
+  const day = cand.sort((a, b) => Math.abs(a - today) - Math.abs(b - today))[0];
+  return day < today;
 }
 
 async function notify(userId: string, title: string, body: string, link = "/app/brand/plan") {
@@ -59,15 +70,30 @@ export async function runWeekly(budgetMs = 240_000) {
 
   for (const k of kits ?? []) {
     if (Date.now() - t0 > budgetMs) break;
-    const plan = k.content_plan as Plan | null;
+    let plan = k.content_plan as Plan | null;
     const state = ((k.auto_state ?? {}) as State);
     const setState = (p: Partial<State>) => admin.from("brand_kits").update({ auto_state: { ...state, ...p } }).eq("user_id", k.user_id).then(() => null, () => null);
-    const start = plan?.items?.length ? startOf(plan) : null;
-    if (!plan || !start || plan.scope === "week") { out.skipped++; continue; }
-    const w = planWeekOf(start);
+    let start = plan?.items?.length ? startOf(plan) : null;
+    // (302) week by week: no plan, last week's week-plan, or a month plan that finished → Shaheen writes this week's plan by itself (the week-plan price), then prepares it
+    const thisWeek = planStartISO(new Date());
+    const ended = !!start && plan?.scope !== "week" && planWeekOf(start) > 3;
+    if (!plan || !start || (plan.scope === "week" && start < thisWeek) || ended) {
+      if (state.lock && Date.now() - state.lock < 12 * 60_000) { out.skipped++; continue; }
+      if (state.planWeek === thisWeek) { out.skipped++; continue; } // tried already this Saturday
+      state.lock = Date.now(); state.planWeek = thisWeek; await setState({ lock: state.lock });
+      const r = await makePlan(k.user_id, "week");
+      state.lock = undefined; await setState({});
+      if (!r.ok) {
+        await notify(k.user_id, r.status === 402 ? "⚠️ رصيدك ما يكفي لخطة الأسبوع" : "⚠️ ما قدرنا نكتب خطة الأسبوع", r.status === 402 ? "اشحن رصيدك واكتب خطة الأسبوع من صفحة خطة المحتوى." : "جرّب تكتبها بنفسك من صفحة خطة المحتوى، وما انخصم منك شي.", r.status === 402 ? "/app/account?tab=spend" : "/app/brand/plan");
+        out.skipped++; continue;
+      }
+      await notify(k.user_id, "🗓️ خطة الأسبوع جاهزة", ended ? "خطتك الشهرية خلصت، فكتبنا لك خطة هذا الأسبوع تلقائياً، وراح نجهّز منشوراتها الحين." : "كتبنا لك خطة هذا الأسبوع تلقائياً، وراح نجهّز منشوراتها الحين.");
+      plan = r.plan; start = r.plan.start ?? thisWeek;
+      if (Date.now() - t0 > budgetMs) break; // its posts are prepared by the next run (:15 / :30)
+    }
+    const w = plan.scope === "week" ? 0 : planWeekOf(start);
     if (w < 0) { out.skipped++; continue; }
-    if (w > 3) { if (!state.ended) { await notify(k.user_id, "📅 خطتك الشهرية خلصت", "اكتب خطة الشهر الجاي عشان نكمل نجهز لك منشورات كل أسبوع.", "/app/brand/plan"); await setState({ ended: true }); } out.skipped++; continue; }
-    const todo = plan.items.map((x, i) => [x, i] as const).filter(([x]) => x.week === w + 1 && !x.job && !SITE_FORMATS.includes(x.format)); // the website videos wait for his own button (the site is read first)
+    const todo = plan.items.map((x, i) => [x, i] as const).filter(([x]) => x.week === w + 1 && !x.job && !SITE_FORMATS.includes(x.format) && !passed(x.date)); // the website videos wait for his own button (the site is read first)
     if (!todo.length) { out.skipped++; continue; }
     if (state.lock && Date.now() - state.lock < 12 * 60_000) { out.skipped++; continue; }
 

@@ -103,7 +103,8 @@ export async function savePlan(items: { week: number; day: string; date: string;
   const { data: old } = await supabase.from("brand_kits").select("content_plan").eq("user_id", user.id).maybeSingle();
   const start = (old?.content_plan as { start?: string } | null)?.start;
   const scope = (old?.content_plan as { scope?: string } | null)?.scope === "week" ? "week" : undefined;
-  const { error } = await supabase.from("brand_kits").update({ content_plan: { month: String(month).slice(0, 30), ...(start ? { start } : {}), ...(scope ? { scope } : {}), items: clean } }).eq("user_id", user.id);
+  const made = (old?.content_plan as { made?: string } | null)?.made;
+  const { error } = await supabase.from("brand_kits").update({ content_plan: { month: String(month).slice(0, 30), ...(start ? { start } : {}), ...(scope ? { scope } : {}), ...(made && /^\d{4}-\d\d-\d\d$/.test(made) ? { made } : {}), items: clean } }).eq("user_id", user.id);
   revalidatePath("/app/brand/plan");
   return { ok: !error };
 }
@@ -142,7 +143,25 @@ export async function savePlanPrefs(p: Partial<PlanPrefs>) {
   if (p.vage === "young" || p.vage === "adult" || p.vage === "senior" || p.vage === "") patch.vage = p.vage;
   if (Array.isArray(p.formats)) patch.formats = cleanFormats(p.formats);
   if (typeof p.tone === "string" && /^[a-z]{0,12}$/.test(p.tone)) patch.tone = p.tone;
+  if (typeof p.focus === "string") {
+    const f = p.focus.trim().slice(0, 1000);
+    if (f) {
+      const { data: { user } } = await (await createClient()).auth.getUser();
+      if (!user || (await guardContent(user.id, { idea: f }, "plan-focus"))) return { ok: false };
+    }
+    patch.focus = f;
+  }
   return mergePrefs(patch);
+}
+
+/** (302) «🗑️ احذف كل الخطط»: the plan goes (his made posts stay in «أعمالي»), and he is back to choosing a week or a month plan. */
+export async function clearPlan() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false };
+  const { error } = await supabase.from("brand_kits").update({ content_plan: null, auto_state: null }).eq("user_id", user.id);
+  revalidatePath("/app/brand/plan");
+  return { ok: !error };
 }
 export async function markPlanIntro() { return mergePrefs({ introSeen: true }); }
 

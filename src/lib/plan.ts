@@ -1,7 +1,7 @@
 import { ANIM_IDS } from "@/lib/animStyles";
 export type PlanItem = { week: number; day: "السبت" | "الاثنين" | "الأربعاء"; date: string; time?: string; format: PlanFormat; job?: string; pillar: string; topic: string; hook: string; goal: string; prompt: string; caption: string };
 export type Analysis = { positioning: string; audience: string; voice: string; strengths: string[]; gaps: string[]; opportunities: string[]; differentiators: string[]; competitors: string };
-export type Plan = { month: string; start?: string; scope?: "week" | "month"; items: PlanItem[] };
+export type Plan = { month: string; start?: string; scope?: "week" | "month"; made?: string; items: PlanItem[] }; // made = the day it was written (yyyy-mm-dd)
 export type Slot = { day: PlanItem["day"]; date: string; format: PlanItem["format"] };
 export type PlanColors = { bg: string; ink: string; accent: string; soft: string };
 /** The customer's choices for everything the plan prepares (the same for the manual buttons and the weekly automatic run). */
@@ -17,6 +17,7 @@ export type PlanPrefs = {
   vgender?: "m" | "f" | "";
   vage?: "young" | "adult" | "senior" | "";
   tone?: string;
+  focus?: string;                   // (302) what he wants this week/month to be about: offers, dates, events, a service to push (his own words)
   formats?: PlanFormat[];           // which kinds of posts the plan is made of (empty/undefined = post, carousel and reel as before)
 };
 export type PlanFormat = "post" | "carousel" | "ad" | "reel" | "anim" | "site" | "fpost" | "fcarousel" | "fad" | "creative" | "fsite" | "scenes" | "image";

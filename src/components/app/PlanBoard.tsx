@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { L, LT } from "@/lib/i18n/ui";
-import { savePlan, savePlanPrefs, setAutoWeekly, tagPlanJob } from "@/app/app/brand/actions";
+import { clearPlan, savePlan, savePlanPrefs, setAutoWeekly, tagPlanJob } from "@/app/app/brand/actions";
 import { FORMAT_LABEL, FORMAT_TOOL, cleanFormats, PLAN_FORMATS, SITE_FORMATS, itemRequest, type PlanFormat, type Analysis, type Plan, type PlanColors, type PlanItem, type PlanPrefs } from "@/lib/plan";
 import { PALETTES, lum, onColor } from "@/design/spec";
 import { ARAB_DIALECTS } from "@/lib/countries";
@@ -20,6 +20,9 @@ export function PlanBoard({ identityName, plan: p0, analysis: a0, cost, weekCost
   const [dirty, setDirty] = useState(false);
   const [state, setState] = useState<Record<number, string>>({});
   const [auto, setAuto] = useState(auto0);
+  const [focus, setFocus] = useState(prefs0.focus ?? "");
+  const [focusSaved, setFocusSaved] = useState(prefs0.focus ?? "");
+  const [sure, setSure] = useState(false);
   const CAROUSEL_SLIDES = 6;
   const [prefs, setPrefs] = useState<PlanPrefs>(prefs0);
   const bg = prefs.carouselBg ?? "shapes";
@@ -88,7 +91,7 @@ export function PlanBoard({ identityName, plan: p0, analysis: a0, cost, weekCost
   async function toggleAuto(on: boolean) {
     setAuto(on);
     const r = await setAutoWeekly(on);
-    if (!r.ok) { setAuto(!on); setMsg("تعذّر حفظ الخيار."); } else setMsg(on ? "تم التفعيل. كل سبت الساعة 9 الصبح بتوقيت الكويت تلقى منشورات الأسبوع جاهزة، ويوصلك إشعار." : "تم إيقاف التجهيز التلقائي.");
+    if (!r.ok) { setAuto(!on); setMsg("تعذّر حفظ الخيار."); } else setMsg(on ? "تم التفعيل. كل سبت الساعة 9 الصبح بتوقيت الكويت: إذا خطتك أسبوعية أو خلصت خطتك الشهرية، شاهين يكتب خطة الأسبوع الجديد لحاله، ويجهّز منشوراتها ويوصلك إشعار." : "تم إيقاف التجهيز التلقائي.");
   }
   async function prepareWeek() {
     if (!plan) return;
@@ -96,13 +99,26 @@ export function PlanBoard({ identityName, plan: p0, analysis: a0, cost, weekCost
     for (const [, i] of weekTodo) cur = await prepare(i, cur);
   }
 
+  async function saveFocus(): Promise<boolean> {
+    if (focus.trim() === focusSaved.trim()) return true;
+    const r = await savePlanPrefs({ focus });
+    if (!r.ok) { setMsg("ما قدرنا نحفظ اللي كتبته عن هالفترة. عدّل الكلام وجرّب مرة ثانية."); return false; }
+    setFocusSaved(focus); setPrefs((p) => ({ ...p, focus })); return true;
+  }
+  async function removeAll() {
+    const r = await clearPlan();
+    setSure(false);
+    if (!r.ok) { setMsg("تعذّر الحذف."); return; }
+    setPlan(null); setWeek(1); setDirty(false); setState({}); setMsg("انحذفت الخطة. منشوراتك اللي جهّزتها باقية بأعمالي. اختر خطة أسبوع أو شهر جديدة.");
+  }
   async function generate(scope: "week" | "month") {
-    setBusy(true); setMsg("");
+    setBusy(true); setMsg(scope === "week" ? "شاهين يكتب خطة الأسبوع... (أقل من دقيقة)" : "شاهين يكتب خطة الشهر... (دقيقة أو دقيقتين)");
     try {
+      if (!(await saveFocus())) return;
       const r = await fetch("/api/brand/plan", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ scope }) });
       const d = await r.json();
       if (!r.ok) { setMsg((d.error ?? "تعذّر إنشاء الخطة.") + (d.detail ? ` [${d.detail}]` : "")); return; }
-      setPlan(d.plan); setAnalysis(d.analysis); setWeek(1); setDirty(false);
+      setPlan(d.plan); setAnalysis(d.analysis); setWeek(1); setDirty(false); setState({}); setMsg(scope === "week" ? "✓ خطة الأسبوع الجديدة جاهزة تحت." : "✓ خطة الشهر الجديدة جاهزة تحت.");
     } catch { setMsg("تعذّر الاتصال. جرّب مرة ثانية."); } finally { setBusy(false); }
   }
   function edit(i: number, k: "prompt" | "caption", v: string) {
@@ -128,13 +144,21 @@ export function PlanBoard({ identityName, plan: p0, analysis: a0, cost, weekCost
             <span className="text-[13px] text-subtle">{L("اختر نوع واحد أو أكثر، والخطة تتوزع عليها.")}</span>
           </div>
   );
+  const focusBox = (
+    <label className="flex flex-col gap-1.5">
+      <b className="text-[14.5px]">🎯 {L("على شو تبي تركز هالأسبوع أو هالشهر؟")} <span className="text-[13px] font-normal text-subtle">({L("اختياري")})</span></b>
+      <textarea rows={3} value={focus} onChange={(e) => setFocus(e.target.value)} maxLength={1000} className="field leading-7" placeholder={L("مثال: عندي عرض 20% من 15 لـ 20 ديسمبر، وأبي أركز على خدمة التصوير، ويوم الجمعة افتتاح فرعنا الجديد.")} />
+      <span className="text-[13px] text-subtle">{L("اكتب عروضك ومناسباتك وتواريخها، والخدمة أو المنتج اللي تبي تبرزه. شاهين يبني الخطة عليها، وتنحفظ للخطط الجاية (والتلقائية) لين تغيّرها.")}</span>
+    </label>
+  );
   if (!identityName) return <div className="card flex flex-col items-start gap-3 p-6"><p>{LT("عرّف شاهين بنشاطك بهويتك التجارية (اسم النشاط أو مجالك أو وصفه أو سيرتك)، وبعدها نسوي لك الخطة.", "Tell Shaheen about your business in your brand page (name, field, description or CV), then we make your plan.")}</p><div className="flex flex-wrap gap-2"><Link href="/app/brand" className="btn btn-gold px-6 py-3 font-bold">{LT("هويتي التجارية", "My brand")}</Link><Link href="/app/brand/identity" className="btn btn-outline px-6 py-3 font-bold">✨ {L("إنشاء هوية")}</Link></div></div>;
 
   return (
     <div className="flex flex-col gap-5">
       {!plan && (
         <div className="card flex max-w-2xl flex-col gap-3 p-6">
-          <p className="leading-7">{L("هويتك المعتمدة")}: <b>{identityName}</b>. {L("شاهين يحلل نشاطك ويكتب لك خطة شهر كاملة مع برومبتات جاهزة.")}</p>
+          <p className="leading-7">{L("هويتك المعتمدة")}: <b>{identityName}</b>. {L("شاهين يحلل نشاطك ويكتب لك خطة أسبوع أو خطة شهر كامل مع برومبتات جاهزة.")}</p>
+          {focusBox}
           {kinds}
           <div className="flex flex-wrap gap-3">
             <button type="button" onClick={() => generate("week")} disabled={busy} className="btn btn-gold px-7 py-3.5 text-[16px] font-bold disabled:opacity-50">{busy ? L("شاهين يكتب خطتك...") : `📆 ${L("خطة هذا الأسبوع")} (${LT(`${weekCostPrice} ريشة`, `${weekCostPrice} feathers`)})`}</button>
@@ -143,7 +167,7 @@ export function PlanBoard({ identityName, plan: p0, analysis: a0, cost, weekCost
           <span className="text-[13px] text-subtle">{L("الأسبوعية: أقرب 3 منشورات من اليوم (سبت/اثنين/أربعاء). الشهرية: 4 أسابيع.")}</span>
         </div>
       )}
-      {msg && <p role="status" className="rounded-xl bg-gold-100 p-3 text-sm font-semibold text-navy-900">{L(msg)}</p>}
+      {msg && !plan && <p role="status" className="rounded-xl bg-gold-100 p-3 text-sm font-semibold text-navy-900">{L(msg)}</p>}
 
       {analysis && (
         <details className="card group p-5">
@@ -167,11 +191,19 @@ export function PlanBoard({ identityName, plan: p0, analysis: a0, cost, weekCost
             <span className="ms-auto text-[13px] text-subtle">{plan.month}</span>
             <button type="button" onClick={() => generate("week")} disabled={busy} className="text-sm font-semibold text-navy-700 underline">{busy ? L("جاري الكتابة...") : `↻ ${L("خطة أسبوع جديدة")} (${LT(`${weekCostPrice} ريشة`, `${weekCostPrice} feathers`)})`}</button>
             <button type="button" onClick={() => generate("month")} disabled={busy} className="text-sm font-semibold text-navy-700 underline">{busy ? "" : `↻ ${L("خطة شهر جديدة")} (${LT(`${cost} ريشة`, `${cost} feathers`)})`}</button>
+            {sure
+              ? <span className="flex items-center gap-2 text-sm"><b className="text-red-700">{L("متأكد؟ تنحذف الخطة كلها.")}</b><button type="button" onClick={removeAll} className="rounded-full bg-red-700 px-3 py-1 font-bold text-white">{L("إي، احذف")}</button><button type="button" onClick={() => setSure(false)} className="font-semibold text-navy-700 underline">{L("لا")}</button></span>
+              : <button type="button" onClick={() => setSure(true)} disabled={busy} className="text-sm font-semibold text-red-700 underline">🗑️ {L("احذف كل الخطط")}</button>}
           </div>
+          {msg && <p role="status" className="rounded-xl bg-gold-100 p-3 text-sm font-semibold text-navy-900">{L(msg)}</p>}
+          <details className="card group p-4" open={!!focusSaved.trim() || undefined}><summary className="flex cursor-pointer list-none items-center justify-between font-bold text-navy-900">🎯 {L("تركيز هالفترة (للخطة الجديدة)")}<span className="transition group-open:rotate-180">▾</span></summary>
+            <div className="mt-3 flex flex-col gap-2">{focusBox}
+              {focus.trim() !== focusSaved.trim() && <button type="button" onClick={async () => { if (await saveFocus()) setMsg("تم الحفظ. اضغط «خطة أسبوع جديدة» أو «خطة شهر جديدة» عشان تنبني عليه."); }} className="btn btn-primary w-fit px-5 py-2 text-[14px] font-bold">{L("احفظ")}</button>}
+            </div></details>
           <label className="card flex cursor-pointer items-start gap-3 p-4">
             <input type="checkbox" checked={auto} onChange={(e) => toggleAuto(e.target.checked)} className="mt-1.5 h-5 w-5" />
             <span className="flex flex-col gap-1"><b className="text-navy-900">{L("جهّز منشوراتي تلقائياً كل أسبوع")}</b>
-              <span className="text-[13.5px] leading-6 text-muted">{L("كل سبت الساعة 9 الصبح (بتوقيت الكويت) نجهّز لك منشورات الأسبوع الثلاثة ويوصلك إشعار، وتلقاها بقسم «منشوراتك جاهزة للنشر». ننسحب الريش وقت التجهيز بس، وإذا رصيدك ما يكفي نوقف ونرسل لك إشعار.")} {LT(`التكلفة التقريبية للأسبوع: ${plan.items.filter((x) => x.week === 1).reduce((n, x) => n + itemCost(x), 0)} ريشة`, `About ${plan.items.filter((x) => x.week === 1).reduce((n, x) => n + itemCost(x), 0)} feathers per week`)}</span></span>
+              <span className="text-[13.5px] leading-6 text-muted">{L("كل سبت الساعة 9 الصبح (بتوقيت الكويت) نجهّز لك منشورات الأسبوع الثلاثة ويوصلك إشعار، وتلقاها بقسم «منشوراتك جاهزة للنشر». وإذا خطتك أسبوعية أو خلصت خطتك الشهرية، شاهين يكتب خطة الأسبوع الجديد لحاله على «تركيز هالفترة» (بسعر خطة الأسبوع). ننسحب الريش وقت التجهيز بس، وإذا رصيدك ما يكفي نوقف ونرسل لك إشعار.")} {LT(`التكلفة التقريبية للأسبوع: ${plan.items.filter((x) => x.week === 1).reduce((n, x) => n + itemCost(x), 0)} ريشة`, `About ${plan.items.filter((x) => x.week === 1).reduce((n, x) => n + itemCost(x), 0)} feathers per week`)}</span></span>
           </label>
           <details className="card group p-4"><summary className="flex cursor-pointer list-none items-center justify-between font-bold text-navy-900">🧩 {L("أنواع المنشورات (للخطة الجديدة)")}<span className="transition group-open:rotate-180">▾</span></summary><div className="mt-3">{kinds}</div></details>
           <details className="card group p-4"><summary className="flex cursor-pointer list-none items-center justify-between font-bold text-navy-900">🖼️ {L("خلفيات الكاروسيل")}<span className="transition group-open:rotate-180">▾</span></summary><div className="mt-3 flex flex-wrap items-center gap-2 text-[14px]">
