@@ -9,6 +9,7 @@ import { fxJob } from "./fxflow.mjs";
 import { skillFor, skillNote, joinTeam } from "./skills.mjs";
 import { sceneSfx } from "./sfxgen.mjs";
 import { layMine } from "./fxclips.mjs";
+import { igPublishJob } from "./igpublish.mjs";
 import { initUsage, setUsageJob, noteUsage } from "./usage.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { PDFDocument } from "pdf-lib";
@@ -2440,6 +2441,11 @@ for (;;) {
   // «صدّر بمقاس وجودة» (278): a few seconds of ffmpeg each, so they go first
   const { data: exps } = await db.from("jobs").select("id,user_id,tool_id,output").eq("output->>exportq", "true").limit(1);
   if (exps?.[0]) { setUsageJob(exps[0]); await exportJob(exps[0]).catch((e) => console.error("export", e?.message ?? e)); continue; }
+  // «انشر على إنستغرام» (298): a send waits for Instagram, not for our machine, so it goes before the long jobs (only when the table exists: SQL 0075)
+  if (process.env.IG_APP_SECRET) {
+    const { data: igs } = await db.from("ig_posts").select("id,user_id,job_id,caption,ai,kind").eq("status", "queued").order("created_at").limit(1);
+    if (igs?.[0]) { await igPublishJob(db, ff, igs[0]).catch((e) => console.error("ig", e?.message ?? e)); continue; }
+  }
   // Website captures and designs are quick: they go first so customers don't wait behind long videos.
   const job = sites?.[0] ?? designs?.[0] ?? posts?.[0] ?? frees?.[0] ?? fxs?.[0] ?? jobs?.[0];
   if (!job) { await sleep(4000); continue; }

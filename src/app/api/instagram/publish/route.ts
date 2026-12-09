@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/server/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { guardContent } from "@/lib/server/moderation";
-import { publishPost, tokenFor } from "@/lib/server/instagram";
+import { tokenFor } from "@/lib/server/instagram";
 import { MAX_TAGS, tagsIn } from "@/lib/hashtags";
 
 export const maxDuration = 60;
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   if (busy?.length) return NextResponse.json({ id: busy[0].id });
   const { data: row, error } = await admin.from("ig_posts").insert({ user_id: user.id, job_id: jobId, caption, ai: b.ai === true, kind }).select("id").single();
   if (error || !row) return NextResponse.json({ error: "تعذّر إرسال الطلب. (ملف SQL الخاص بالتحديث 290)" }, { status: 500 });
-  void publishPost(row.id); // the server keeps running it after this answer
+  // the video worker sends it (worker/igpublish.mjs): a reel can take minutes, longer than a website request may live
   return NextResponse.json({ id: row.id });
 }
 
@@ -43,6 +43,6 @@ export async function GET(req: Request) {
   const { data } = await createAdminClient().from("ig_posts").select("id,status,error,permalink,updated_at").eq("id", id).eq("user_id", user.id).maybeSingle();
   if (!data) return NextResponse.json({ error: "ما لقينا الطلب." }, { status: 404 });
   // a send cut off by a restart (no news for 15 minutes) is shown as failed
-  const stale = (data.status === "running" || data.status === "queued") && Date.now() - new Date(data.updated_at).getTime() > 15 * 60_000;
+  const stale = (data.status === "running" && Date.now() - new Date(data.updated_at).getTime() > 5 * 60_000) || (data.status === "queued" && Date.now() - new Date(data.updated_at).getTime() > 30 * 60_000);
   return NextResponse.json({ status: stale ? "failed" : data.status, error: stale ? "انقطع النشر. جرّب مرة ثانية." : data.error, permalink: data.permalink });
 }
