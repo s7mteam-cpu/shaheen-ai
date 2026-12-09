@@ -25,6 +25,10 @@ export function FreePostStart({ tool, costPerSlide, balance, hasKit, hasLogo, im
   const [error, setError] = useState("");
   const [state, setState] = useState<State>(null);
   const [poll, setPoll] = useState(0);
+  // a save / new picture of the same design: the studio stays on screen with a small «working» note, and the new design comes in when ready
+  const [work, setWork] = useState<string | null>(null);
+  const [flash, setFlash] = useState("");
+  const [ver, setVer] = useState(0);
   // «صورة للتصميم» (بوست وإعلان): none, drawn by AI (the image tool's price is added), or the customer's own picture
   const [useStyle, setUseStyle] = useState(true);
   const canPhoto = tool === "free-post" || tool === "free-ad" || tool === "free-carousel";
@@ -49,6 +53,22 @@ export function FreePostStart({ tool, costPerSlide, balance, hasKit, hasLogo, im
     return () => { stop = true; if (timer) clearTimeout(timer); };
   }, [jobId, poll]);
 
+  useEffect(() => {
+    if (!work || !jobId) return;
+    let stop = false, timer: ReturnType<typeof setTimeout> | null = null, tries = 0;
+    const done = work === "save" ? "تم حفظ التعديلات" : work === "upload" ? "تم وضع صورتك بالتصميم" : "تم تغيير الصورة";
+    const tick = async () => {
+      const r = await fetch(`/api/free-post?job=${jobId}`).catch(() => null);
+      const d = r ? await r.json().catch(() => null) : null;
+      if (stop) return;
+      if (d?.status === "done") { setState(d as State); setVer((v) => v + 1); setWork(null); setFlash((d as { redrawFailed?: boolean }).redrawFailed ? (work === "save" ? "!ما قدرنا نحفظ التعديلات الحين. جرّب مرة ثانية." : work === "upload" ? "!ما قدرنا نحط صورتك، فرجع التصميم لصورته القديمة. جرّب صورة ثانية." : "!ما قدرنا نكمل تغيير الصورة، فرجّعنا التصميم لصورته القديمة ورجّعنا لك الريش.") : done); router.refresh(); return; }
+      if (d?.status === "failed" || ++tries > 120) { setWork(null); if (d?.status) setState(d as State); return; }
+      timer = setTimeout(tick, 2500);
+    };
+    timer = setTimeout(tick, 2000);
+    return () => { stop = true; if (timer) clearTimeout(timer); };
+  }, [work, jobId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function send(body: Record<string, unknown>) {
     setBusy(true); setError("");
     try {
@@ -62,7 +82,7 @@ export function FreePostStart({ tool, costPerSlide, balance, hasKit, hasLogo, im
   }
 
   if (jobId) {
-    if (!state || state.status === "queued" || state.status === "running") {
+    if (!state || ((state.status === "queued" || state.status === "running") && !work)) {
       return (
         <div className="card mx-auto flex w-full max-w-xl flex-col items-center gap-4 p-8 text-center">
           <h2 className="text-[20px] font-bold text-navy-900">{L("شاهين يصمّم لك…")}</h2>
@@ -74,8 +94,9 @@ export function FreePostStart({ tool, costPerSlide, balance, hasKit, hasLogo, im
     if (state.status === "failed") return <div className="card mx-auto flex max-w-xl flex-col items-center gap-3 p-8 text-center"><p className="font-semibold text-red-800">{L(state.error)}</p><button type="button" onClick={() => router.push(`/app/tools/${tool}`)} className="btn btn-primary px-6 py-2.5">{L("جرّب من جديد")}</button></div>;
     if (state.status === "expired") return <p className="card p-6 text-center">{L("انتهت مدة حفظ هذا الملف وتم حذفه")}</p>;
     if (state.status !== "done") return null;
-    return <PostStudio key={`${jobId}:${poll}`} jobId={jobId} data={state} balance={balance} brandColors={brandColors}
-      onQueued={(id) => { if (id === jobId) setPoll((x) => x + 1); else { router.push(`/app/tools/${tool}?job=${id}`); router.refresh(); } }}
+    return <PostStudio key={`${jobId}:${poll}:${ver}`} jobId={jobId} data={state} balance={balance} brandColors={brandColors}
+      working={work ? (work === "save" ? "جاري حفظ التعديلات…" : work === "upload" ? "جاري وضع صورتك…" : "جاري رسم الصورة الجديدة…") : null} flash={flash}
+      onQueued={(id, kind) => { if (id === jobId) { setFlash(""); setWork(kind === "photo" || kind === "upload" ? kind : "save"); router.refresh(); } else { router.push(`/app/tools/${tool}?job=${id}`); router.refresh(); } }}
       onNew={() => router.push(`/app/tools/${tool}`)} />;
   }
 

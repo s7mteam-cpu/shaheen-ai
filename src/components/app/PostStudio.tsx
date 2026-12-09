@@ -12,7 +12,7 @@ import { brandVariants } from "@/design/brandVariants";
 import { lum, mix } from "@/design/spec";
 import { RetentionNote } from "@/components/app/RetentionNote";
 
-type El = { hide?: boolean; s: number; x: number; y: number };
+type El = { hide?: boolean; s: number; x: number; y: number; f?: string };
 export type PostData = {
   status: "done"; title: string; aspect: string; editCost: number; slides: number; htmlUrl: string; pdfUrl?: string; photoUrl?: string; savesLeft: number; bgSlides?: number; photoCost?: number;
   images: { url: string; download: string }[];
@@ -48,7 +48,7 @@ function colorLabels(html: string, colors: string[]): Record<string, [string, st
 const Sub = ({ children }: { children: React.ReactNode }) => <h3 className="text-[15px] font-bold text-navy-900">{children}</h3>;
 
 /** «استوديو البوست المبتكر»: edit the texts, colours and font, put / move the logo, move / resize / hide any element by hand. Saving is free: the same design is drawn again. */
-export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors = [] }: { brandColors?: string[]; jobId: string; data: PostData; balance: number; onQueued: (job: string) => void; onNew: () => void }) {
+export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors = [], working = null, flash = "" }: { working?: string | null; flash?: string; brandColors?: string[]; jobId: string; data: PostData; balance: number; onQueued: (job: string, kind?: string) => void; onNew: () => void }) {
   const [PW, PH] = CSS_SIZE[data.aspect] ?? CSS_SIZE["4:5"];
   const iframe = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -148,8 +148,10 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
     setVals(Object.fromEntries(fields.map((f) => [f.key, typeof e?.texts?.[f.key] === "string" ? e.texts[f.key] : f.value])));
     setHex(Object.fromEntries(colors.map((c) => [c, /^#[0-9a-f]{6}$/i.test(String(e?.hex?.[c])) ? String(e!.hex[c]) : c])));
     setFont(e?.font || currentFont(raw));
-    setEls(Object.fromEntries((e?.els ?? []).map((x) => [x.sel, { hide: x.hide, s: x.s ?? 1, x: x.x ?? 0, y: x.y ?? 0 }])));
+    setEls(Object.fromEntries((e?.els ?? []).map((x) => [x.sel, { hide: x.hide, s: x.s ?? 1, x: x.x ?? 0, y: x.y ?? 0, ...((x as { f?: string }).f ? { f: (x as { f?: string }).f } : {}) }])));
   }, [raw]); // eslint-disable-line react-hooks/exhaustive-deps
+  const elFonts = useMemo(() => [...new Set(Object.values(els).map((e) => e.f).filter((f): f is string => !!f && f !== font))], [els, font]);
+  useEffect(() => { let dead = false; for (const f of elFonts) if (!fontCss[f]) fontCssFor(f).then((css) => { if (!dead && css) setFontCss((p) => (p[f] === css ? p : { ...p, [f]: css })); }); return () => { dead = true; }; }, [elFonts]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { let dead = false; fontCssFor(font).then((css) => { if (!dead && css) setFontCss((p) => (p[font] === css ? p : { ...p, [font]: css })); }); return () => { dead = true; }; }, [font]);
   // the sealed preview cannot open a signed link, so it gets the logo picture itself (data:)
   useEffect(() => {
@@ -166,7 +168,7 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
   const logoOff = !!lgHere?.off;
   const setLogoBox = (b: LogoBox) => { setLogo((p) => (!p ? p : many ? { ...p, per: { ...(p.per ?? {}), [String(slide)]: { ...b, ...(p.per?.[String(slide)]?.off ? { off: true } : {}) } } } : { ...p, box: b })); touch(); };
   const logoSrc = logo ? (logo.url.startsWith("data:") ? logo.url : logoData?.url === logo.url ? logoData.src : "") : "";
-  const elList = useMemo(() => Object.entries(els).filter(([, e]) => e.hide || e.s !== 1 || e.x !== 0 || e.y !== 0).map(([sel, e]) => ({ sel, ...e })), [els]);
+  const elList = useMemo(() => Object.entries(els).filter(([, e]) => e.hide || e.s !== 1 || e.x !== 0 || e.y !== 0 || !!e.f).map(([sel, e]) => ({ sel, ...e })), [els]);
 
   // live page: every edit rebuilds it after a short pause
   // the design's picture is put into the preview only (the saved page keeps an empty mark)
@@ -187,12 +189,12 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
         p = applyEls(p, elList);
         p = applyLogo(p, logo && logoSrc && !logoOff ? { src: logoSrc, ...logoBox } : null);
         p = injectShots(p, photoData ? { photo: photoData } : null);
-        const extra = (fontCss[font] ? `<style>${fontCss[font]}</style>` : "") + slideCss(slide, PW, PH);
+        const extra = [font, ...elFonts].map((f) => (fontCss[f] ? `<style>${fontCss[f]}</style>` : "")).join("") + slideCss(slide, PW, PH);
         setDoc(/<\/head>/i.test(p) ? p.replace(/<\/head>/i, extra + "</head>") : extra + p); setRev((x) => x + 1);
       } catch { setError(L("تعذّر تطبيق التعديل")); }
     }, 180);
     return () => clearTimeout(id);
-  }, [raw, vals, hex, font, logo, logoSrc, fontCss, elList, slide, PW, PH, photoData]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [raw, vals, hex, font, logo, logoSrc, fontCss, elList, slide, PW, PH, photoData, elFonts]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (doc) setPages((p) => [...p.filter((x) => x.rev === front), { rev, html: withClock(doc, 0, false, 1) }].slice(-2)); }, [doc, rev]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = (r: number, el: HTMLIFrameElement | null) => { if (r === (front || pages[0]?.rev)) iframe.current = el ?? iframe.current; };
   const ready = (r: number, el: HTMLIFrameElement) => { if (r < front) return; iframe.current = el; setFront(r); setPages((p) => p.filter((x) => x.rev >= r)); setTimeout(() => sendPickRef.current(), 0); };
@@ -221,18 +223,28 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
     try { const u = await uploadImage(f); setLogo({ path: u.path, url: u.preview, box: logo?.box ?? { x: 0.14, y: 0.09, w: 0.18 }, per: logo?.per }); touch(); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
-  async function post(body: Record<string, unknown>) {
+  async function post(body: Record<string, unknown>, kind = "save") {
     setBusy(true); setError("");
     try {
       const r = await fetch("/api/free-post", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.jobId) throw new Error(d.error || "تعذّر إرسال الطلب.");
       setDirty(false); setInstruction("");
-      onQueued(String(d.jobId));
+      onQueued(String(d.jobId), kind);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذّر إرسال الطلب."); }
     finally { setBusy(false); }
   }
-  const save = () => post({ from: jobId, apply: { texts: vals, hex, font, els: elList, logo: logo ? { on: true, path: logo.path, box: logo.box, ...(logo.per ? { per: logo.per } : {}) } : { on: false } } });
+  const applyNow = () => ({ texts: vals, hex, font, els: elList, logo: logo ? { on: true, path: logo.path, box: logo.box, ...(logo.per ? { per: logo.per } : {}) } : { on: false } });
+  const save = () => post({ from: jobId, apply: applyNow() }, "save");
+  const photoSlide = !data.photoUrl && (data.bgSlides ?? 0) > 0 ? slide : 0;
+  const [upBusy, setUpBusy] = useState(false);
+  async function ownPhoto(f: File) {
+    setUpBusy(true); setError("");
+    try { const u = await uploadImage(f); await post({ from: jobId, newPhoto: { upload: u.path, slide: photoSlide }, apply: applyNow() }, "upload"); }
+    catch (e) { setError(e instanceof Error ? e.message : "ما نجح رفع الصورة."); }
+    finally { setUpBusy(false); }
+  }
+  const locked = busy || upBusy || !!working;
   const scale = cw ? cw / PW : 0.3;
 
   return (
@@ -249,6 +261,7 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
             {pages.length && !loadErr ? <>
               {pages.map((pg) => <iframe key={pg.rev} ref={(el) => shown(pg.rev, el)} onLoad={(e) => ready(pg.rev, e.currentTarget)} title={L("معاينة مباشرة")} sandbox="allow-scripts" srcDoc={pg.html} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${scale})`, transformOrigin: "0 0", zIndex: pg.rev === (front || pages[0].rev) ? 2 : 1, visibility: pg.rev === (front || pages[0].rev) || pages.length === 1 ? "visible" : "hidden" }} />)}
               {logo && !logoOff && <div className="pointer-events-none absolute inset-0 z-10"><LogoDrag box={logoBox} onChange={setLogoBox} /></div>}
+              {working && <div className="absolute inset-0 z-20 grid place-items-center bg-white/55 backdrop-blur-[2px] dark:bg-black/45"><div className="flex items-center gap-2.5 rounded-full bg-navy-900 px-4 py-2 text-[14px] font-semibold text-white shadow-lg"><span className="size-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />{L(working)}</div></div>}
             </> : <div className="grid h-full place-items-center p-6 text-center text-[14px] text-subtle">{loadErr ? L("تعذّر تحميل المعاينة. حدّث الصفحة.") : L("جاري تجهيز المعاينة…")}</div>}
           </div>
           <div className={`rounded-2xl border p-3 ${pick ? "border-gold-500 bg-gold-500/10" : "border-line bg-white"}`}>
@@ -268,13 +281,20 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
                       <button type="button" className="chip" disabled={selEl.sel.split(" > ").length <= 2} onClick={() => setSelEl({ sel: selEl.sel.split(" > ").slice(0, -1).join(" > "), text: "" })}>{L("⬆ حدّد المجموعة الأكبر")}</button>
                       <button type="button" className="chip" onClick={() => editEl(() => ({ s: 1, x: 0, y: 0 }))}>{L("↺ أصله")}</button>
                     </div>
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-[13px] font-semibold text-navy-900">{L("خط هذا النص")}</span>
+                      <FontPicker value={(els[selEl.sel] ?? { s: 1, x: 0, y: 0 }).f ?? font} onChange={(id) => editEl((e) => ({ ...e, f: id === font ? undefined : id }))} />
+                    </div>
                   </>
                 )}
               </div>
             )}
           </div>
           {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-800">{L(error)}</p>}
-          <button type="button" disabled={busy || !dirty || data.savesLeft <= 0} onClick={save} className="btn btn-gold w-full py-3.5 disabled:opacity-50">{busy ? L("جاري الإرسال…") : dirty ? L("💾 احفظ التعديلات وحدّث الصور (مجاناً)") : L("ما في تعديلات جديدة")}</button>
+          <button type="button" disabled={locked || !dirty || data.savesLeft <= 0} onClick={save} className="btn btn-gold w-full py-3.5 disabled:opacity-50">{working ? L(working) : busy ? L("جاري الإرسال…") : dirty ? L("💾 احفظ التعديلات وحدّث الصور (مجاناً)") : L("ما في تعديلات جديدة")}</button>
+          {flash && !dirty && !working && (flash.startsWith("!")
+            ? <p role="alert" className="rounded-xl border border-red-600/30 bg-red-50 px-4 py-2.5 text-center text-[14px] font-semibold text-red-800">{L(flash.slice(1))}</p>
+            : <p role="status" className="rounded-xl border border-emerald-600/30 bg-emerald-50 px-4 py-2.5 text-center text-[14px] font-semibold text-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-300">✓ {L(flash)}</p>)}
           <p className="text-center text-[12.5px] leading-6 text-subtle">{L("المعاينة فورية. الحفظ يرسم الصور النهائية من جديد بدقة كاملة، وياخذ أقل من دقيقة.")}</p>
         </div>
 
@@ -286,7 +306,7 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
             {slideFields.map((f) => (
               <div key={f.key} className="flex flex-col gap-1">
                 {(vals[f.key] ?? f.value).length > 60
-                  ? <textarea value={vals[f.key] ?? ""} maxLength={300} rows={2} onChange={(e) => { setVals((p) => ({ ...p, [f.key]: e.target.value })); touch(); }} className="field" aria-label={f.label} />
+                  ? <textarea data-novoice value={vals[f.key] ?? ""} maxLength={300} rows={2} onChange={(e) => { setVals((p) => ({ ...p, [f.key]: e.target.value })); touch(); }} className="field" aria-label={f.label} />
                   : <input value={vals[f.key] ?? ""} maxLength={300} onChange={(e) => { setVals((p) => ({ ...p, [f.key]: e.target.value })); touch(); }} className="field" aria-label={f.label} />}
               </div>
             ))}
@@ -335,7 +355,9 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
             <Sub>{L("🖼️ صورة الذكاء الاصطناعي")}</Sub>
             <p className="text-[13px] leading-6 text-subtle">{(data.bgSlides ?? 0) > 0 && !data.photoUrl ? L(`ما عجبتك خلفية الشريحة ${slide}؟ اوصف شو تبي وتنرسم من جديد بنفس التصميم.`) : L("ما عجبتك الصورة؟ اوصف شو تبي فيها (أو اتركها فاضية لنسخة ثانية) وتنرسم من جديد بنفس التصميم.")}</p>
             <textarea value={photoDesc} onChange={(e) => setPhotoDesc(e.target.value)} maxLength={3000} rows={3} className="field" placeholder={L("مثال: صورة قريبة لفنجان قهوة عربية على طاولة خشب بإضاءة دافئة")} />
-            <button type="button" disabled={busy || balance < (data.photoCost ?? 14)} onClick={() => post({ from: jobId, newPhoto: { desc: photoDesc, slide: !data.photoUrl && (data.bgSlides ?? 0) > 0 ? slide : 0 }, apply: { texts: vals, hex, font, els: elList, logo: logo ? { on: true, path: logo.path, box: logo.box, ...(logo.per ? { per: logo.per } : {}) } : { on: false } } })} className="btn btn-gold self-start px-5 py-2.5 disabled:opacity-50">{LT(`🔄 غيّر الصورة (${data.photoCost ?? 14} ريشة)`, `🔄 Change the picture (${data.photoCost ?? 14} credits)`)}</button>
+            <div className="flex flex-wrap items-center gap-2"><button type="button" disabled={locked || balance < (data.photoCost ?? 14)} onClick={() => post({ from: jobId, newPhoto: { desc: photoDesc, slide: photoSlide }, apply: applyNow() }, "photo")} className="btn btn-gold self-start px-5 py-2.5 disabled:opacity-50">{LT(`🔄 غيّر الصورة (${data.photoCost ?? 14} ريشة)`, `🔄 Change the picture (${data.photoCost ?? 14} credits)`)}</button>
+              <label className={`btn btn-outline px-5 py-2.5 ${locked ? "pointer-events-none opacity-50" : "cursor-pointer"}`}>{upBusy ? L("جاري الرفع…") : L("📷 ارفع صورتك (مجاناً)")}
+                <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={locked} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) ownPhoto(f); }} /></label></div>
             {balance < (data.photoCost ?? 14) && <p className="text-[12.5px] text-subtle">{L("رصيدك ما يكفي.")}</p>}
           </section>}
           <section className="card flex flex-col gap-3 p-5">
@@ -344,7 +366,7 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
             <textarea value={instruction} onChange={(e) => setInstruction(e.target.value)} maxLength={3000} rows={3} className="field" placeholder={L("اكتب التعديل هنا…")} />
             {dirty && <p className="text-[12.5px] text-red-700">{L("عندك تعديلات يدوية ما انحفظت. احفظها أول عشان تدخل في التصميم الجديد.")}</p>}
             <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={busy || instruction.trim().length < 3 || balance < data.editCost} onClick={() => post({ from: jobId, instruction })} className="btn btn-primary px-5 py-2.5 disabled:opacity-50">{LT(`✨ عدّل بالذكاء الاصطناعي (${data.editCost} ريشة)`, `✨ AI edit (${data.editCost} credits)`)}</button>
+              <button type="button" disabled={locked || instruction.trim().length < 3 || balance < data.editCost} onClick={() => post({ from: jobId, instruction }, "edit")} className="btn btn-primary px-5 py-2.5 disabled:opacity-50">{LT(`✨ عدّل بالذكاء الاصطناعي (${data.editCost} ريشة)`, `✨ AI edit (${data.editCost} credits)`)}</button>
               <button type="button" onClick={onNew} className="btn btn-outline px-5 py-2.5">{L("تصميم جديد")}</button>
             </div>
             {balance < data.editCost && <p className="text-[12.5px] text-subtle">{L("رصيدك ما يكفي للتعديل.")}</p>}

@@ -62,7 +62,7 @@ function cleanEdits(raw: unknown, userId: string): Edits {
   const bx = (lg?.box && typeof lg.box === "object" ? lg.box : {}) as Record<string, unknown>;
   const path = typeof lg?.path === "string" && lg.path.startsWith(`${userId}/`) && !lg.path.includes("..") && lg.path.length < 300 ? lg.path : undefined;
   return {
-    texts, hex, els: cleanEls(o.els),
+    texts, hex, els: cleanEls(o.els).map((e) => (e.f && !FREE_FONTS.includes(e.f) ? { ...e, f: undefined } : e)),
     ...(FREE_FONTS.includes(String(o.font)) ? { font: String(o.font) } : {}),
     logo: lg ? { on: lg.on !== false && !!path, ...(path ? { path } : {}), box: { x: num(bx.x, 0.14, 0.03, 0.97), y: num(bx.y, 0.09, 0.03, 0.97), w: num(bx.w, 0.18, 0.06, 0.7) }, ...(Object.keys(per).length ? { per } : {}) } : null,
   };
@@ -103,12 +103,28 @@ export async function POST(req: Request) {
   //      One price (the unified AI picture price); nothing is charged if the drawing fails. The design is then drawn again with it (free), with his saved edits. ----
   if (src && b.newPhoto !== undefined) {
     const inp = (src.input ?? {}) as Record<string, unknown> & { post?: { htmlPath?: string; photoPath?: string; bgPaths?: string[] }; aspect?: string; idea?: string; edits?: unknown; colors?: { bg?: string; accent?: string } | null; slides?: number };
-    const np = (b.newPhoto ?? {}) as { desc?: unknown; slide?: unknown };
+    const np = (b.newPhoto ?? {}) as { desc?: unknown; slide?: unknown; upload?: unknown };
     const own = (p?: string | null) => !!p && p.startsWith(`${user.id}/`) && !p.includes("..");
     const slide = Math.round(Number(np.slide) || 0); // 0 = the design's photo; 1… = that carousel slide's background
     const bgs = Array.isArray(inp.post?.bgPaths) ? inp.post!.bgPaths! : [];
     const isBg = slide >= 1 && slide <= 8 && own(bgs[slide - 1]);
     if (!isBg && !own(inp.post?.photoPath)) return NextResponse.json({ error: "هذا التصميم ما فيه صورة بالذكاء الاصطناعي نغيّرها." }, { status: 400 });
+    // «📷 ارفع صورتك»: his own picture replaces the AI one, free, no AI (copied from his uploads into the design's folder)
+    const upPath = typeof np.upload === "string" && np.upload.startsWith(`${user.id}/`) && !np.upload.includes("..") && np.upload.length < 300 ? np.upload : "";
+    if (np.upload !== undefined) {
+      if (!upPath) return NextResponse.json({ error: "الصورة غير صالحة." }, { status: 400 });
+      const d = await admin.storage.from("uploads").download(upPath);
+      if (d.error || !d.data) return NextResponse.json({ error: "ما قدرنا نقرأ الصورة. ارفعها مرة ثانية." }, { status: 400 });
+      const buf = Buffer.from(await d.data.arrayBuffer());
+      const kind = d.data.type === "image/png" ? "png" : d.data.type === "image/webp" ? "webp" : d.data.type === "image/jpeg" ? "jpg" : "";
+      if (!kind || buf.length > 15_000_000) return NextResponse.json({ error: "الصورة لازم تكون PNG أو JPG أو WEBP وأقل من 15 ميغا." }, { status: 400 });
+      const dest = `${user.id}/${src.id}/own-${crypto.randomUUID()}.${kind}`;
+      if ((await admin.storage.from("results").upload(dest, buf, { contentType: d.data.type })).error) return NextResponse.json({ error: "ما قدرنا نحفظ الصورة. جرّب مرة ثانية." }, { status: 502 });
+      const post = { ...(inp.post ?? {}), ...(isBg ? { bgPaths: bgs.map((x, i) => (i === slide - 1 ? dest : x)) } : { photoPath: dest }) };
+      const { data: won } = await admin.from("jobs").update({ status: "queued", progress: 0, error: null, input: { ...inp, post, mode: "restyle", prevEdits: inp.edits ?? null, prevPost: inp.post ?? null, photoCharge: 0, ...(b.apply !== undefined ? { edits: cleanEdits(b.apply, user.id) } : {}) }, updated_at: new Date().toISOString() }).eq("id", src.id).eq("status", "done").select("id");
+      if (!won?.length) return NextResponse.json({ error: "التصميم قيد الرسم، لحظات." }, { status: 409 });
+      return NextResponse.json({ jobId: src.id, cost: 0 });
+    }
     const desc = clean(np.desc, 3000);
     if (desc) { const bad = await guardContent(user.id, { idea: desc }, "free-post-photo"); if (bad) return bad; }
     const { data: imgTool } = await admin.from("tools").select("is_enabled").eq("id", "image").maybeSingle();
@@ -243,7 +259,7 @@ export async function GET(req: Request) {
   const id = uuid(new URL(req.url).searchParams.get("job"));
   if (!id) return NextResponse.json({ error: "طلب غير صالح." }, { status: 400 });
   const admin = createAdminClient();
-  const { data: job } = await admin.from("jobs").select("id,tool_id,status,progress,input,output,title").eq("id", id).eq("user_id", user.id).in("tool_id", TOOLS).maybeSingle();
+  const { data: job } = await admin.from("jobs").select("id,tool_id,status,progress,input,output,title,error").eq("id", id).eq("user_id", user.id).in("tool_id", TOOLS).maybeSingle();
   if (!job) return NextResponse.json({ error: "ما لقينا الطلب." }, { status: 404 });
   if (job.status === "failed") return NextResponse.json({ status: "failed", error: "ما قدرنا نكمل هذا التصميم، ورجّعنا لك الريش. جرّب تكتب الفكرة بشكل أبسط." });
   if (job.status !== "done") return NextResponse.json({ status: job.status, progress: job.progress ?? 0 });
@@ -268,7 +284,7 @@ export async function GET(req: Request) {
   const photoUrl = mine(php) ? (await admin.storage.from("results").createSignedUrl(php!, 60 * 60 * 3)).data?.signedUrl ?? "" : "";
   const logoUrl = lp ? (await admin.storage.from("uploads").createSignedUrl(lp, 60 * 60 * 3)).data?.signedUrl ?? "" : "";
   return NextResponse.json({
-    status: "done", title: job.title, aspect: inp.aspect ?? "4:5", editCost: tool?.edit_cost ?? 3,
+    status: "done", title: job.title, aspect: inp.aspect ?? "4:5", editCost: tool?.edit_cost ?? 3, redrawFailed: (job as { error?: string | null }).error === "RESTYLE_FAILED",
     // «🔄 غيّر الصورة»: the design has an AI picture (or carousel backgrounds) the customer can change, and the price of one picture
     bgSlides: ((inp.post as { bgPaths?: string[] } | undefined)?.bgPaths ?? []).filter((x) => mine(x)).length, photoCost: Math.max(0, (await extraPricing()).ai_image_cost),
     slides: Math.min(8, Math.max(1, Math.round(Number(inp.slides) || 1))), htmlUrl, pdfUrl, photoUrl, savesLeft: Math.max(0, MAX_SAVES - (Number(inp.saves) || 0)),

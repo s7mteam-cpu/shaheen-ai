@@ -88,7 +88,7 @@ export function applyLogo(html: string, logo: { src: string; x: number; y: numbe
   return /<\/body>/i.test(clean) ? clean.replace(/<\/body>/i, tag + "</body>") : clean + tag;
 }
 
-export type ElEdit = { sel: string; hide?: boolean; s?: number; x?: number; y?: number; fg?: string; bg?: string; bd?: string; sh?: string; a?: number; b?: number };
+export type ElEdit = { sel: string; hide?: boolean; s?: number; x?: number; y?: number; fg?: string; bg?: string; bd?: string; sh?: string; f?: string; a?: number; b?: number };
 const SEL_RE = /^body(?: > :nth-child\(\d{1,3}\)){1,30}$/;
 /** element edits made by clicking in the studio: only a strict structural path, clamped numbers and plain #rrggbb colours get through.
  *  274: fg = its text colour, bg = its background, bd = its border, sh = the fill of its drawn shapes (SVG), a / b = the seconds it shows from / until. */
@@ -101,8 +101,8 @@ export function cleanEls(list: unknown): ElEdit[] {
     if (typeof o.sel !== "string" || !SEL_RE.test(o.sel)) continue;
     const a = Number.isFinite(Number(o.a)) && o.a !== null && o.a !== "" ? Math.round(n(o.a, 0, 0, 600) * 100) / 100 : undefined;
     const b = Number.isFinite(Number(o.b)) && o.b !== null && o.b !== "" ? Math.round(n(o.b, 0, 0, 600) * 100) / 100 : undefined;
-    const fg = hx(o.fg), bg = hx(o.bg), bd = hx(o.bd), sh = hx(o.sh);
-    out.push({ sel: o.sel, hide: o.hide === true, s: Math.round(n(o.s, 1, 0.3, 3) * 100) / 100, x: Math.round(n(o.x, 0, -2000, 2000)), y: Math.round(n(o.y, 0, -2000, 2000)), ...(fg ? { fg } : {}), ...(bg ? { bg } : {}), ...(bd ? { bd } : {}), ...(sh ? { sh } : {}), ...(a !== undefined && b !== undefined && b > a + 0.2 ? { a, b } : {}) });
+    const fg = hx(o.fg), bg = hx(o.bg), bd = hx(o.bd), sh = hx(o.sh); const f = /^[A-Za-z][A-Za-z0-9 ]{1,40}$/.test(String(o.f ?? "")) ? String(o.f) : undefined; // its own font (a name only: letters, digits, spaces)
+    out.push({ sel: o.sel, hide: o.hide === true, s: Math.round(n(o.s, 1, 0.3, 3) * 100) / 100, x: Math.round(n(o.x, 0, -2000, 2000)), y: Math.round(n(o.y, 0, -2000, 2000)), ...(fg ? { fg } : {}), ...(bg ? { bg } : {}), ...(bd ? { bd } : {}), ...(sh ? { sh } : {}), ...(f ? { f } : {}), ...(a !== undefined && b !== undefined && b > a + 0.2 ? { a, b } : {}) });
   }
   return out;
 }
@@ -115,6 +115,7 @@ export function applyEls(html: string, list: unknown) {
     if (e.hide) return `${e.sel}{visibility:hidden !important}`;
     let r = `${e.sel}{translate:${e.x}px ${e.y}px !important;scale:${e.s} !important${e.bg ? `;background:${e.bg} !important` : ""}${e.bd ? `;border-color:${e.bd} !important;outline-color:${e.bd} !important` : ""}}`;
     if (e.fg) r += `${e.sel},${e.sel} *{color:${e.fg} !important;-webkit-text-fill-color:${e.fg} !important}`;
+    if (e.f) r += `${e.sel},${e.sel} *{font-family:"${e.f}",sans-serif !important}`;
     if (e.sh) r += `${e.sel} :is(path,circle,rect,ellipse,polygon,polyline),${e.sel}:is(path,circle,rect,ellipse,polygon,polyline){fill:${e.sh} !important}`;
     return r;
   }).join("");
