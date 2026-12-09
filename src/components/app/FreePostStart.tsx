@@ -56,12 +56,12 @@ export function FreePostStart({ tool, costPerSlide, balance, hasKit, hasLogo, im
   useEffect(() => {
     if (!work || !jobId) return;
     let stop = false, timer: ReturnType<typeof setTimeout> | null = null, tries = 0;
-    const done = work === "save" ? "تم حفظ التعديلات" : work === "upload" ? "تم وضع صورتك بالتصميم" : "تم تغيير الصورة";
+    const done = work === "save" ? "تم حفظ التعديلات" : work === "upload" ? "تم وضع صورتك بالتصميم" : work === "restore" ? "رجعت الصورة الأصلية" : "تم تغيير الصورة";
     const tick = async () => {
       const r = await fetch(`/api/free-post?job=${jobId}`).catch(() => null);
       const d = r ? await r.json().catch(() => null) : null;
       if (stop) return;
-      if (d?.status === "done") { setState(d as State); setVer((v) => v + 1); setWork(null); setFlash((d as { redrawFailed?: boolean }).redrawFailed ? (work === "save" ? "!ما قدرنا نحفظ التعديلات الحين. جرّب مرة ثانية." : work === "upload" ? "!ما قدرنا نحط صورتك، فرجع التصميم لصورته القديمة. جرّب صورة ثانية." : "!ما قدرنا نكمل تغيير الصورة، فرجّعنا التصميم لصورته القديمة ورجّعنا لك الريش.") : done); router.refresh(); return; }
+      if (d?.status === "done") { setState(d as State); setVer((v) => v + 1); setWork(null); setFlash((d as { redrawFailed?: boolean }).redrawFailed ? (work === "save" ? "!ما قدرنا نحفظ التعديلات الحين. جرّب مرة ثانية." : work === "upload" ? "!ما قدرنا نحط صورتك، فرجع التصميم لصورته القديمة. جرّب صورة ثانية." : work === "restore" ? "!ما قدرنا نرجّع الصورة الأصلية الحين. جرّب مرة ثانية." : "!ما قدرنا نكمل تغيير الصورة، فرجّعنا التصميم لصورته القديمة ورجّعنا لك الريش.") : done); router.refresh(); return; }
       if (d?.status === "failed" || ++tries > 120) { setWork(null); if (d?.status) setState(d as State); return; }
       timer = setTimeout(tick, 2500);
     };
@@ -95,8 +95,8 @@ export function FreePostStart({ tool, costPerSlide, balance, hasKit, hasLogo, im
     if (state.status === "expired") return <p className="card p-6 text-center">{L("انتهت مدة حفظ هذا الملف وتم حذفه")}</p>;
     if (state.status !== "done") return null;
     return <PostStudio key={`${jobId}:${poll}:${ver}`} jobId={jobId} data={state} balance={balance} brandColors={brandColors}
-      working={work ? (work === "save" ? "جاري حفظ التعديلات…" : work === "upload" ? "جاري وضع صورتك…" : "جاري رسم الصورة الجديدة…") : null} flash={flash}
-      onQueued={(id, kind) => { if (id === jobId) { setFlash(""); setWork(kind === "photo" || kind === "upload" ? kind : "save"); router.refresh(); } else { router.push(`/app/tools/${tool}?job=${id}`); router.refresh(); } }}
+      working={work ? (work === "save" ? "جاري حفظ التعديلات…" : work === "upload" ? "جاري وضع صورتك…" : work === "restore" ? "جاري إرجاع الصورة الأصلية…" : "جاري رسم الصورة الجديدة…") : null} flash={flash}
+      onQueued={(id, kind) => { if (id === jobId) { setFlash(""); setWork(kind === "photo" || kind === "upload" || kind === "restore" ? kind : "save"); router.refresh(); } else { router.push(`/app/tools/${tool}?job=${id}`); router.refresh(); } }}
       onNew={() => router.push(`/app/tools/${tool}`)} />;
   }
 

@@ -42,7 +42,7 @@ async function drawBackground(userId: string, jobId: string, about: string, aspe
 const TOOLS = ["free-post", "free-carousel", "free-ad", "free-invite", "free-card", "free-deck", "free-cv"];
 const MAX_SAVES = 40; // free studio saves per design
 const num = (v: unknown, d: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number.isFinite(Number(v)) ? Number(v) : d));
-type Edits = { texts: Record<string, string>; hex: Record<string, string>; font?: string; els: ReturnType<typeof cleanEls>; adds?: ReturnType<typeof cleanPostAdds>; logo: { on: boolean; path?: string; box: { x: number; y: number; w: number }; per?: Record<string, { x: number; y: number; w: number; off?: boolean }> } | null };
+type Edits = { photoPos?: { x: number; y: number }; texts: Record<string, string>; hex: Record<string, string>; font?: string; els: ReturnType<typeof cleanEls>; adds?: ReturnType<typeof cleanPostAdds>; logo: { on: boolean; path?: string; box: { x: number; y: number; w: number }; per?: Record<string, { x: number; y: number; w: number; off?: boolean }> } | null };
 
 /** What the studio may change: text pieces by their key, #rrggbb colours, a font of the library, strict element moves, and the customer's own logo. Never code, never a path outside his folder. */
 function cleanEdits(raw: unknown, userId: string): Edits {
@@ -63,6 +63,7 @@ function cleanEdits(raw: unknown, userId: string): Edits {
   const path = typeof lg?.path === "string" && lg.path.startsWith(`${userId}/`) && !lg.path.includes("..") && lg.path.length < 300 ? lg.path : undefined;
   return {
     texts, hex, els: cleanEls(o.els).map((e) => (e.f && !FREE_FONTS.includes(e.f) ? { ...e, f: undefined } : e)),
+    ...(o.photoPos && typeof o.photoPos === "object" ? { photoPos: { x: Math.round(num((o.photoPos as { x?: unknown }).x, 50, 0, 100)), y: Math.round(num((o.photoPos as { y?: unknown }).y, 50, 0, 100)) } } : {}),
     adds: cleanPostAdds(o.adds).map((x) => (x.font && !FREE_FONTS.includes(x.font) ? { ...x, font: undefined } : x)),
     ...(FREE_FONTS.includes(String(o.font)) ? { font: String(o.font) } : {}),
     logo: lg ? { on: lg.on !== false && !!path, ...(path ? { path } : {}), box: { x: num(bx.x, 0.14, 0.03, 0.97), y: num(bx.y, 0.09, 0.03, 0.97), w: num(bx.w, 0.18, 0.06, 0.7) }, ...(Object.keys(per).length ? { per } : {}) } : null,
@@ -104,13 +105,26 @@ export async function POST(req: Request) {
   //      One price (the unified AI picture price); nothing is charged if the drawing fails. The design is then drawn again with it (free), with his saved edits. ----
   if (src && b.newPhoto !== undefined) {
     const inp = (src.input ?? {}) as Record<string, unknown> & { post?: { htmlPath?: string; photoPath?: string; bgPaths?: string[] }; aspect?: string; idea?: string; edits?: unknown; colors?: { bg?: string; accent?: string } | null; slides?: number };
-    const np = (b.newPhoto ?? {}) as { desc?: unknown; slide?: unknown; upload?: unknown };
+    const np = (b.newPhoto ?? {}) as { desc?: unknown; slide?: unknown; upload?: unknown; restore?: unknown };
     if (b.apply !== undefined) { const e0 = cleanEdits(b.apply, user.id); const bad = await guardContent(user.id, { text: [...Object.values(e0.texts), ...(e0.adds ?? []).map((x) => x.text)].join(" ") }, "free-post-studio"); if (bad) return bad; }
     const own = (p?: string | null) => !!p && p.startsWith(`${user.id}/`) && !p.includes("..");
     const slide = Math.round(Number(np.slide) || 0); // 0 = the design's photo; 1… = that carousel slide's background
     const bgs = Array.isArray(inp.post?.bgPaths) ? inp.post!.bgPaths! : [];
     const isBg = slide >= 1 && slide <= 8 && own(bgs[slide - 1]);
     if (!isBg && !own(inp.post?.photoPath)) return NextResponse.json({ error: "هذا التصميم ما فيه صورة بالذكاء الاصطناعي نغيّرها." }, { status: 400 });
+    const orig = { origPhoto: (inp as { origPhoto?: string | null }).origPhoto ?? inp.post?.photoPath ?? null, origBg: (inp as { origBg?: string[] }).origBg ?? bgs };
+    const newEdits = { ...(b.apply !== undefined ? { edits: cleanEdits(b.apply, user.id) } : {}), saves: (Number((inp as { saves?: number }).saves) || 0) + 1 };
+    if ((np.restore === true || np.upload !== undefined) && (Number((inp as { saves?: number }).saves) || 0) >= MAX_SAVES) return NextResponse.json({ error: "وصلت حد الحفظ لهذا التصميم. سوِّ تصميم جديد أو عدّل بالكلام." }, { status: 429 });
+    // «↩️ رجّع الصورة الأصلية» (free): the picture the design was first made with
+    if (np.restore === true) {
+      const back = isBg ? orig.origBg[slide - 1] : orig.origPhoto;
+      if (!own(back)) return NextResponse.json({ error: "ما لقينا الصورة الأصلية." }, { status: 404 });
+      if (back === (isBg ? bgs[slide - 1] : inp.post?.photoPath)) return NextResponse.json({ error: "هذي هي الصورة الأصلية أصلاً." }, { status: 400 });
+      const post = { ...(inp.post ?? {}), ...(isBg ? { bgPaths: bgs.map((x, i) => (i === slide - 1 ? back! : x)) } : { photoPath: back! }) };
+      const { data: won } = await admin.from("jobs").update({ status: "queued", progress: 0, error: null, input: { ...inp, ...orig, post, mode: "restyle", prevEdits: inp.edits ?? null, prevPost: inp.post ?? null, photoCharge: 0, ...newEdits }, updated_at: new Date().toISOString() }).eq("id", src.id).eq("status", "done").select("id");
+      if (!won?.length) return NextResponse.json({ error: "التصميم قيد الرسم، لحظات." }, { status: 409 });
+      return NextResponse.json({ jobId: src.id, cost: 0 });
+    }
     // «📷 ارفع صورتك»: his own picture replaces the AI one, free, no AI (copied from his uploads into the design's folder)
     const upPath = typeof np.upload === "string" && np.upload.startsWith(`${user.id}/`) && !np.upload.includes("..") && np.upload.length < 300 ? np.upload : "";
     if (np.upload !== undefined) {
@@ -123,7 +137,7 @@ export async function POST(req: Request) {
       const dest = `${user.id}/${src.id}/own-${crypto.randomUUID()}.${kind}`;
       if ((await admin.storage.from("results").upload(dest, buf, { contentType: d.data.type })).error) return NextResponse.json({ error: "ما قدرنا نحفظ الصورة. جرّب مرة ثانية." }, { status: 502 });
       const post = { ...(inp.post ?? {}), ...(isBg ? { bgPaths: bgs.map((x, i) => (i === slide - 1 ? dest : x)) } : { photoPath: dest }) };
-      const { data: won } = await admin.from("jobs").update({ status: "queued", progress: 0, error: null, input: { ...inp, post, mode: "restyle", prevEdits: inp.edits ?? null, prevPost: inp.post ?? null, photoCharge: 0, ...(b.apply !== undefined ? { edits: cleanEdits(b.apply, user.id) } : {}) }, updated_at: new Date().toISOString() }).eq("id", src.id).eq("status", "done").select("id");
+      const { data: won } = await admin.from("jobs").update({ status: "queued", progress: 0, error: null, input: { ...inp, ...orig, post, mode: "restyle", prevEdits: inp.edits ?? null, prevPost: inp.post ?? null, photoCharge: 0, ...newEdits }, updated_at: new Date().toISOString() }).eq("id", src.id).eq("status", "done").select("id");
       if (!won?.length) return NextResponse.json({ error: "التصميم قيد الرسم، لحظات." }, { status: 409 });
       return NextResponse.json({ jobId: src.id, cost: 0 });
     }
@@ -149,7 +163,7 @@ export async function POST(req: Request) {
     } catch (e) { console.error("free-post new photo", e); return NextResponse.json({ error: "ما قدرنا نرسم الصورة الحين، وما انخصم شي. جرّب مرة ثانية." }, { status: 502 }); }
     const post = { ...(inp.post ?? {}), ...(isBg ? { bgPaths: bgs.map((x, i) => (i === slide - 1 ? path : x)) } : { photoPath: path }) };
     // claimed only while it is «done»: the design is drawn again (free) with the new picture and the edits he saved
-    const { data: won } = await admin.from("jobs").update({ status: "queued", progress: 0, error: null, input: { ...inp, post, mode: "restyle", prevEdits: inp.edits ?? null, prevPost: inp.post ?? null, photoCharge: cost, ...(b.apply !== undefined ? { edits: cleanEdits(b.apply, user.id) } : {}), photoChanges: (Number((inp as { photoChanges?: number }).photoChanges) || 0) + 1 }, updated_at: new Date().toISOString() }).eq("id", src.id).eq("status", "done").select("id");
+    const { data: won } = await admin.from("jobs").update({ status: "queued", progress: 0, error: null, input: { ...inp, ...orig, post, mode: "restyle", prevEdits: inp.edits ?? null, prevPost: inp.post ?? null, photoCharge: cost, ...(b.apply !== undefined ? { edits: cleanEdits(b.apply, user.id) } : {}), photoChanges: (Number((inp as { photoChanges?: number }).photoChanges) || 0) + 1 }, updated_at: new Date().toISOString() }).eq("id", src.id).eq("status", "done").select("id");
     if (!won?.length) return NextResponse.json({ error: "التصميم قيد الرسم، لحظات." }, { status: 409 });
     if (cost > 0) {
       const { error: payErr } = await admin.rpc("spend_credits", { p_user: user.id, p_amount: cost, p_job: src.id });
@@ -288,9 +302,10 @@ export async function GET(req: Request) {
   return NextResponse.json({
     status: "done", title: job.title, aspect: inp.aspect ?? "4:5", editCost: tool?.edit_cost ?? 3, redrawFailed: (job as { error?: string | null }).error === "RESTYLE_FAILED",
     // «🔄 غيّر الصورة»: the design has an AI picture (or carousel backgrounds) the customer can change, and the price of one picture
+    photoBack: (() => { const o = inp as { origPhoto?: string | null; origBg?: string[]; post?: { photoPath?: string; bgPaths?: string[] } }; const bp = o.post?.bgPaths ?? []; return { photo: !!o.origPhoto && mine(o.origPhoto) && o.origPhoto !== o.post?.photoPath, bg: (o.origBg ?? []).map((x, i) => !!x && mine(x) && x !== bp[i]) }; })(),
     bgSlides: ((inp.post as { bgPaths?: string[] } | undefined)?.bgPaths ?? []).filter((x) => mine(x)).length, photoCost: Math.max(0, (await extraPricing()).ai_image_cost),
     slides: Math.min(8, Math.max(1, Math.round(Number(inp.slides) || 1))), htmlUrl, pdfUrl, photoUrl, savesLeft: Math.max(0, MAX_SAVES - (Number(inp.saves) || 0)),
-    edits: ed ? { texts: ed.texts ?? {}, hex: ed.hex ?? {}, font: ed.font ?? null, els: ed.els ?? [], adds: ed.adds ?? [] } : null,
+    edits: ed ? { texts: ed.texts ?? {}, hex: ed.hex ?? {}, font: ed.font ?? null, els: ed.els ?? [], adds: ed.adds ?? [], photoPos: ed.photoPos ?? null } : null,
     logo: lp && logoUrl ? { path: lp, url: logoUrl, box: ed?.logo?.box ?? { x: 0.14, y: 0.09, w: 0.18 }, per: ed?.logo?.per ?? {} } : null,
     images: paths.map((_, i) => ({ url: view.data?.[i]?.signedUrl ?? "", download: down.data?.[i]?.signedUrl ?? "" })).filter((x) => x.url),
   });

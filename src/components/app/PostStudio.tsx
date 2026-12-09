@@ -1,22 +1,23 @@
 "use client";
 import { L, LT } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { applyEdits, applyEls, applyFont, applyLogo, applyPostAdds, currentFont, extractColors, extractTexts, injectShots, type PostAdd } from "@/lib/htmlKit";
+import { applyEdits, applyEls, applyFont, applyLogo, applyPhotoPos, applyPostAdds, currentFont, extractColors, extractTexts, injectShots, type PostAdd } from "@/lib/htmlKit";
 import { withClock } from "@/lib/gemClock";
 import { fontCssFor } from "@/lib/iframeFonts";
 import { LogoDrag, LogoSize, type LogoBox } from "@/components/app/LogoDrag";
 import { LogoCropper } from "@/components/app/LogoCropper";
 import { uploadImage } from "@/components/app/DesignStart";
 import { FontPicker } from "./FontPicker";
+import { PhotoCropper } from "./PhotoCropper";
 import { brandVariants } from "@/design/brandVariants";
 import { lum, mix } from "@/design/spec";
 import { RetentionNote } from "@/components/app/RetentionNote";
 
 type El = { hide?: boolean; s: number; x: number; y: number; f?: string };
 export type PostData = {
-  status: "done"; title: string; aspect: string; editCost: number; slides: number; htmlUrl: string; pdfUrl?: string; photoUrl?: string; savesLeft: number; bgSlides?: number; photoCost?: number;
+  status: "done"; title: string; aspect: string; editCost: number; slides: number; htmlUrl: string; pdfUrl?: string; photoUrl?: string; savesLeft: number; bgSlides?: number; photoCost?: number; photoBack?: { photo: boolean; bg: boolean[] };
   images: { url: string; download: string }[];
-  edits: { texts: Record<string, string>; hex: Record<string, string>; font: string | null; els: ({ sel: string } & El)[]; adds?: PostAdd[] } | null;
+  edits: { texts: Record<string, string>; hex: Record<string, string>; font: string | null; els: ({ sel: string } & El)[]; adds?: PostAdd[]; photoPos?: { x: number; y: number } | null } | null;
   logo: { path: string; url: string; box: LogoBox; per?: Record<string, LogoBox & { off?: boolean }> } | null;
 };
 /** the page is laid out in these CSS sizes and drawn at full resolution by the video worker (same rule as worker/postflow.mjs → cssSize) */
@@ -60,6 +61,8 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
   const [font, setFont] = useState("Cairo");
   const [els, setEls] = useState<Record<string, El>>({});
   const [adds, setAdds] = useState<PostAdd[]>([]);
+  const [photoPos, setPhotoPos] = useState<{ x: number; y: number }>({ x: 50, y: 50 });
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [addSel, setAddSel] = useState<string | null>(null);
   const [logo, setLogo] = useState<{ path: string; url: string; box: LogoBox; per?: Record<string, LogoBox & { off?: boolean }> } | null>(data.logo);
   const [logoData, setLogoData] = useState<{ url: string; src: string } | null>(null);
@@ -77,7 +80,10 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
   const [photoDesc, setPhotoDesc] = useState("");
   const [error, setError] = useState("");
   const [dirty, setDirty] = useState(false);
-  const touch = () => setDirty(true);
+  const touch = () => { setDirty(true); hist.current.skip = false; };
+  // «↶ تراجع / ↷ إعادة»: every change in the studio is kept (up to 60 steps); «رجّع» puts back the last save or the design as it first came
+  const hist = useRef<{ list: string[]; at: number; skip: boolean }>({ list: [], at: -1, skip: true });
+  const [histRev, setHistRev] = useState(0);
 
   useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setCw(el.clientWidth)); ro.observe(el); setCw(el.clientWidth); return () => ro.disconnect(); }, []);
   useEffect(() => {
@@ -152,7 +158,37 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
     setFont(e?.font || currentFont(raw));
     setEls(Object.fromEntries((e?.els ?? []).map((x) => [x.sel, { hide: x.hide, s: x.s ?? 1, x: x.x ?? 0, y: x.y ?? 0, ...((x as { f?: string }).f ? { f: (x as { f?: string }).f } : {}) }])));
     setAdds(Array.isArray(e?.adds) ? e!.adds! : []);
+    setPhotoPos(e?.photoPos ? { x: e.photoPos.x, y: e.photoPos.y } : { x: 50, y: 50 });
+    hist.current = { list: [], at: -1, skip: true };
   }, [raw]); // eslint-disable-line react-hooks/exhaustive-deps
+  const snapNow = () => JSON.stringify({ vals, hex, font, els, adds, logo, photoPos });
+  useEffect(() => {
+    if (raw === null) return;
+    const h = hist.current, now = snapNow();
+    if (h.list[h.at] === now) return;
+    if (h.skip) { h.list = [now]; h.at = 0; setHistRev((x) => x + 1); return; } // still loading: this is the starting point
+    h.list = [...h.list.slice(0, h.at + 1), now].slice(-60); h.at = h.list.length - 1; setHistRev((x) => x + 1);
+  }, [vals, hex, font, els, adds, logo, photoPos]); // eslint-disable-line react-hooks/exhaustive-deps
+  const goTo = (i: number) => {
+    const h = hist.current; if (i < 0 || i >= h.list.length) return;
+    const o = JSON.parse(h.list[i]); h.at = i;
+    setVals(o.vals); setHex(o.hex); setFont(o.font); setEls(o.els); setAdds(o.adds); setLogo(o.logo); setPhotoPos(o.photoPos); setSelEl(null); setAddSel(null); touch(); setHistRev((x) => x + 1);
+  };
+  const canUndo = hist.current.at > 0, canRedo = hist.current.at < hist.current.list.length - 1;
+  void histRev;
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null; if (t && /^(INPUT|TEXTAREA)$/.test(t.tagName)) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); goTo(hist.current.at + (e.shiftKey ? 1 : -1)); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); goTo(hist.current.at + 1); }
+    };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+  const resetOriginal = () => {
+    if (!raw) return;
+    setVals(Object.fromEntries(fields.map((f) => [f.key, f.value]))); setHex(Object.fromEntries(colors.map((c) => [c, c]))); setFont(currentFont(raw));
+    setEls({}); setAdds([]); setPhotoPos({ x: 50, y: 50 }); setSelEl(null); setAddSel(null); touch();
+  };
   const elFonts = useMemo(() => [...new Set([...Object.values(els).map((e) => e.f), ...adds.map((a) => a.font)].filter((f): f is string => !!f && f !== font))], [els, adds, font]);
   useEffect(() => { let dead = false; for (const f of elFonts) if (!fontCss[f]) fontCssFor(f).then((css) => { if (!dead && css) setFontCss((p) => (p[f] === css ? p : { ...p, [f]: css })); }); return () => { dead = true; }; }, [elFonts]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { let dead = false; fontCssFor(font).then((css) => { if (!dead && css) setFontCss((p) => (p[font] === css ? p : { ...p, [font]: css })); }); return () => { dead = true; }; }, [font]);
@@ -191,6 +227,7 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
         p = applyFont(p, font);
         p = applyEls(p, elList);
         p = applyPostAdds(p, adds);
+        p = applyPhotoPos(p, photoPos);
         p = applyLogo(p, logo && logoSrc && !logoOff ? { src: logoSrc, ...logoBox } : null);
         p = injectShots(p, photoData ? { photo: photoData } : null);
         const extra = [font, ...elFonts].map((f) => (fontCss[f] ? `<style>${fontCss[f]}</style>` : "")).join("") + slideCss(slide, PW, PH);
@@ -198,7 +235,7 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
       } catch { setError(L("تعذّر تطبيق التعديل")); }
     }, 180);
     return () => clearTimeout(id);
-  }, [raw, vals, hex, font, logo, logoSrc, fontCss, elList, slide, PW, PH, photoData, elFonts, adds]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [raw, vals, hex, font, logo, logoSrc, fontCss, elList, slide, PW, PH, photoData, elFonts, adds, photoPos]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (doc) setPages((p) => [...p.filter((x) => x.rev === front), { rev, html: withClock(doc, 0, false, 1) }].slice(-2)); }, [doc, rev]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = (r: number, el: HTMLIFrameElement | null) => { if (r === (front || pages[0]?.rev)) iframe.current = el ?? iframe.current; };
   const ready = (r: number, el: HTMLIFrameElement) => { if (r < front) return; iframe.current = el; setFront(r); setPages((p) => p.filter((x) => x.rev >= r)); setTimeout(() => sendPickRef.current(), 0); };
@@ -238,7 +275,7 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
     } catch (e) { setError(e instanceof Error ? e.message : "تعذّر إرسال الطلب."); }
     finally { setBusy(false); }
   }
-  const applyNow = () => ({ texts: vals, hex, font, els: elList, adds, logo: logo ? { on: true, path: logo.path, box: logo.box, ...(logo.per ? { per: logo.per } : {}) } : { on: false } });
+  const applyNow = () => ({ texts: vals, hex, font, els: elList, adds, photoPos, logo: logo ? { on: true, path: logo.path, box: logo.box, ...(logo.per ? { per: logo.per } : {}) } : { on: false } });
   const save = () => post({ from: jobId, apply: applyNow() }, "save");
   const photoSlide = !data.photoUrl && (data.bgSlides ?? 0) > 0 ? slide : 0;
   const [upBusy, setUpBusy] = useState(false);
@@ -253,6 +290,7 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
 
   return (
     <div className="flex flex-col gap-5">
+      {photoFile && <PhotoCropper file={photoFile} onCancel={() => setPhotoFile(null)} onDone={(f) => { setPhotoFile(null); ownPhoto(f); }} />}
       {cropFile && <LogoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadLogo(f); }} />}
       <div className={`grid grid-cols-1 gap-6 lg:items-start ${data.aspect === "16:9" || data.aspect === "card" ? "lg:grid-cols-[minmax(0,640px)_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]"}`}>
         <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-20 lg:self-start">
@@ -293,6 +331,11 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
                 )}
               </div>
             )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" disabled={!canUndo || !!working} onClick={() => goTo(hist.current.at - 1)} className="btn btn-outline px-4 py-2 text-[14px] disabled:opacity-40" title="Ctrl+Z">{L("↶ تراجع")}</button>
+            <button type="button" disabled={!canRedo || !!working} onClick={() => goTo(hist.current.at + 1)} className="btn btn-outline px-4 py-2 text-[14px] disabled:opacity-40" title="Ctrl+Y">{L("↷ إعادة")}</button>
+            <button type="button" disabled={!!working} onClick={() => { if (window.confirm(L("ترجع التصميم مثل ما طلع أول مرة؟ (النصوص والألوان والخط والعناصر والنصوص المضافة). الصورة تبقى، وترجّعها من «رجّع الصورة الأصلية».")) ) resetOriginal(); }} className="ms-auto text-[13px] font-semibold text-navy-700 underline disabled:opacity-40">{L("↺ رجّع التصميم الأصلي")}</button>
           </div>
           {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-800">{L(error)}</p>}
           <button type="button" disabled={locked || !dirty || data.savesLeft <= 0} onClick={save} className="btn btn-gold w-full py-3.5 disabled:opacity-50">{working ? L(working) : busy ? L("جاري الإرسال…") : dirty ? L("💾 احفظ التعديلات وحدّث الصور (مجاناً)") : L("ما في تعديلات جديدة")}</button>
@@ -399,7 +442,14 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
             <textarea value={photoDesc} onChange={(e) => setPhotoDesc(e.target.value)} maxLength={3000} rows={3} className="field" placeholder={L("مثال: صورة قريبة لفنجان قهوة عربية على طاولة خشب بإضاءة دافئة")} />
             <div className="flex flex-wrap items-center gap-2"><button type="button" disabled={locked || balance < (data.photoCost ?? 14)} onClick={() => post({ from: jobId, newPhoto: { desc: photoDesc, slide: photoSlide }, apply: applyNow() }, "photo")} className="btn btn-gold self-start px-5 py-2.5 disabled:opacity-50">{LT(`🔄 غيّر الصورة (${data.photoCost ?? 14} ريشة)`, `🔄 Change the picture (${data.photoCost ?? 14} credits)`)}</button>
               <label className={`btn btn-outline px-5 py-2.5 ${locked ? "pointer-events-none opacity-50" : "cursor-pointer"}`}>{upBusy ? L("جاري الرفع…") : L("📷 ارفع صورتك (مجاناً)")}
-                <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={locked} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) ownPhoto(f); }} /></label></div>
+                <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={locked} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setPhotoFile(f); }} /></label>
+              {(photoSlide === 0 ? data.photoBack?.photo : data.photoBack?.bg?.[photoSlide - 1]) && <button type="button" disabled={locked} className="btn btn-outline px-5 py-2.5 disabled:opacity-50" onClick={() => post({ from: jobId, newPhoto: { restore: true, slide: photoSlide }, apply: applyNow() }, "restore")}>{L("↩️ رجّع الصورة الأصلية")}</button>}</div>
+            {photoSlide === 0 && <div className="flex flex-col gap-1.5 rounded-xl border border-line p-3">
+              <span className="text-[13px] font-semibold text-navy-900">{L("أي جزء من الصورة يبين")}</span>
+              <label className="flex items-center gap-2 text-[12.5px] text-subtle">{L("يمين / يسار")}<input type="range" min={0} max={100} value={photoPos.x} onChange={(e) => { setPhotoPos((p) => ({ ...p, x: Number(e.target.value) })); touch(); }} className="flex-1" /></label>
+              <label className="flex items-center gap-2 text-[12.5px] text-subtle">{L("فوق / تحت")}<input type="range" min={0} max={100} value={photoPos.y} onChange={(e) => { setPhotoPos((p) => ({ ...p, y: Number(e.target.value) })); touch(); }} className="flex-1" /></label>
+              <p className="text-[12px] text-subtle">{L("يحرّك الصورة داخل إطارها. وإذا تبي تقص جزء معيّن، ارفع صورتك وقصّها قبل ما تنحط.")}</p>
+            </div>}
             {balance < (data.photoCost ?? 14) && <p className="text-[12.5px] text-subtle">{L("رصيدك ما يكفي.")}</p>}
           </section>}
           <section className="card flex flex-col gap-3 p-5">

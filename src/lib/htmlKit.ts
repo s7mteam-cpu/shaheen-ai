@@ -159,6 +159,17 @@ export function applyPostAdds(html: string, list: unknown) {
   return /<\/head>/i.test(out) ? out.replace(/<\/head>/i, "<style>:where(section.slide){position:relative}</style></head>") : out;
 }
 
+/** «أي جزء من الصورة يبين»: where the design's picture is anchored inside its frame (object-position, in %). */
+export function applyPhotoPos(html: string, pos: unknown) {
+  const o = (pos ?? null) as { x?: unknown; y?: unknown } | null;
+  if (!o || typeof o !== "object") return html;
+  const c = (v: unknown) => Math.round(Math.min(100, Math.max(0, Number.isFinite(Number(v)) ? Number(v) : 50)));
+  const x = c(o.x), y = c(o.y);
+  if (x === 50 && y === 50) return html;
+  const tag = `<style data-shpos="1">img[data-shot="photo"]{object-position:${x}% ${y}% !important}</style>`;
+  return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, tag + "</head>") : tag + html;
+}
+
 export const looksHtml = (s: string) => /<(!doctype html|html|body|div|svg|style|script)\b/i.test(s) && !/export\s+(const|function)\s+Free\b/.test(s);
 
 /** «فيديو مبتكر من موقعك»: the page marks where a real picture of the customer's website goes (<img data-shot="mobile|desktop">, no src);
