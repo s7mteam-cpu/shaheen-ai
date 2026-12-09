@@ -406,7 +406,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
   }
 
   if (action === "revise") {
-    const instruction = String(body.instruction ?? "").trim().slice(0, 800);
+    const instruction = String(body.instruction ?? "").trim().slice(0, 3000);
     if (!instruction || !body.spec) return NextResponse.json({ error: "اكتب التعديل المطلوب." }, { status: 400 });
     const denied = await charge(job.id, editCost);
     if (denied) return denied;
@@ -432,7 +432,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
   }
 
   if (action === "image") {
-    const prompt = String(body.prompt ?? "").trim().slice(0, 600);
+    const prompt = String(body.prompt ?? "").trim().slice(0, 3000);
     if (prompt.length < 3) return NextResponse.json({ error: "اوصف الصورة." }, { status: 400 });
     const n = Math.min(3, Math.max(1, Math.floor(Number(body.n) || 1)));
     const style = isImgStyle(body.imgStyle) ? body.imgStyle : DEFAULT_IMG_STYLE;

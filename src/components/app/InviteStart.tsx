@@ -74,7 +74,7 @@ export function InviteStart({ cost, balance, hasKit }: { cost: number; balance: 
       <label className="flex flex-col gap-1.5"><span className="text-[14px] font-semibold">{L("نص الدعوة (اختياري)")}</span>
         <textarea rows={3} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} className="field" placeholder={L("لو كتبته، شاهين يستخدمه كما هو بدون تغيير. لو تركته فاضي، يكتب لك نصاً مناسباً.")} /></label>
       <label className="flex flex-col gap-1.5"><span className="text-[14px] font-semibold">{L("الستايل اللي تبيه (اختياري)")}</span>
-        <textarea rows={2} maxLength={300} value={style} onChange={(e) => setStyle(e.target.value)} className="field" placeholder={L("مثال: فخم بالذهبي والكحلي، أو ورود وألوان باستيل، أو عصري بسيط.")} /></label>
+        <textarea rows={2} maxLength={3000} value={style} onChange={(e) => setStyle(e.target.value)} className="field" placeholder={L("مثال: فخم بالذهبي والكحلي، أو ورود وألوان باستيل، أو عصري بسيط.")} /></label>
       <div className="flex flex-col gap-2"><span className="font-semibold">{L("وجه واحد أو وجهين؟")}</span>{chips([[1, "وجه واحد"], [2, "وجه + صفحة تفاصيل"]] as const, sides, setSides)}</div>
       {hasKit && <label className="flex items-center gap-3"><input type="checkbox" checked={kit} onChange={(e) => setKit(e.target.checked)} className="h-5 w-5" /><span>{L("استخدم ألوان هويتي")}</span></label>}
       {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-800">{L(error)}</p>}

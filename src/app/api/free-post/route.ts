@@ -115,14 +115,14 @@ export async function POST(req: Request) {
     // edit by words: only the instruction comes from the request; the design, size and identity come from the customer's own finished job
     const hp = String((src.input as { post?: { htmlPath?: string } } | null)?.post?.htmlPath ?? "");
     if (!hp.startsWith(`${user.id}/`) || hp.includes("..")) return NextResponse.json({ error: "التصميم غير موجود." }, { status: 404 });
-    const instruction = clean(b.instruction, 600);
+    const instruction = clean(b.instruction, 3000);
     if (instruction.length < 3) return NextResponse.json({ error: "اكتب التعديل المطلوب." }, { status: 400 });
     { const bad = await guardContent(user.id, { instruction }, "free-post-edit"); if (bad) return bad; }
     input = { kind: "post", mode: "edit", fromJob: src.id, instruction };
     cost = Math.max(0, tool.edit_cost ?? 3);
     title = `تعديل: ${String(src.title ?? "تصميم مبتكر")}`.slice(0, 80);
   } else {
-    const idea = clean(b.idea, toolId === "free-cv" || toolId === "free-deck" ? 4000 : 1500);
+    const idea = clean(b.idea, toolId === "free-cv" || toolId === "free-deck" ? 4000 : 3000);
     if (idea.length < 10) return NextResponse.json({ error: "اكتب فكرتك بتفصيل أكثر (جملتين على الأقل)." }, { status: 400 });
     { const bad = await guardContent(user.id, { idea }, "free-post"); if (bad) return bad; }
     const card = toolId === "free-card"; // a business card: fixed print size, two sides (front + back), one price

@@ -52,7 +52,7 @@ export const toolSpecs: Record<string, ToolSpec> = {
   image: {
     inspire: true,
     fields: [
-      { type: "text", name: "prompt", label: "صف الصورة أو التعديل اللي تبيه", required: true, max: 1500, placeholder: "مثال: كوب قهوة عربية على طاولة خشب، إضاءة صباحية دافئة" },
+      { type: "text", name: "prompt", label: "صف الصورة أو التعديل اللي تبيه", required: true, max: 3000, placeholder: "مثال: كوب قهوة عربية على طاولة خشب، إضاءة صباحية دافئة" },
       { type: "files", name: "images", label: "صورة للتعديل (اختياري)", accept: "image", max: 4, hint: "إذا رفعت صورة، يعدّل شاهين عليها بدل ما يبدأ من الصفر." },
       aspect,
       { type: "count", name: "count", label: "عدد الصور", min: 1, max: 4, default: 2 },
@@ -62,7 +62,7 @@ export const toolSpecs: Record<string, ToolSpec> = {
   carousel: {
     inspire: true,
     fields: [
-      { type: "text", name: "prompt", label: "موضوع الكاروسيل", required: true, max: 1000, rows: 3, placeholder: "مثال: 5 نصائح للعناية بالبشرة في الصيف من متجرنا" },
+      { type: "text", name: "prompt", label: "موضوع الكاروسيل", required: true, max: 3000, rows: 3, placeholder: "مثال: 5 نصائح للعناية بالبشرة في الصيف من متجرنا" },
       { type: "count", name: "slides", label: "عدد الشرائح", min: 3, max: 10, default: 5 },
       { type: "choice", name: "dialect", label: "لهجة النص", default: "kuwaiti", options: dialects },
       { type: "files", name: "images", label: "صور منتجك أو شعارك (اختياري)", accept: "image", max: 3 },
@@ -81,7 +81,7 @@ export const toolSpecs: Record<string, ToolSpec> = {
           { value: "lifestyle", label: "مشهد من الحياة اليومية" }, { value: "macro", label: "لقطة مقرّبة" },
         ],
       },
-      { type: "line", name: "extra", label: "لمسة إضافية (اختياري)", max: 200, placeholder: "مثال: أضف أوراق نعناع وقطرات ماء" },
+      { type: "line", name: "extra", label: "لمسة إضافية (اختياري)", max: 3000, placeholder: "مثال: أضف أوراق نعناع وقطرات ماء" },
       aspect,
       { type: "count", name: "count", label: "عدد الصور", min: 1, max: 4, default: 4 },
     ],
@@ -91,7 +91,7 @@ export const toolSpecs: Record<string, ToolSpec> = {
     inspire: true,
     fields: [
       { type: "line", name: "product", label: "اسم المنتج أو الخدمة", required: true, max: 100 },
-      { type: "text", name: "prompt", label: "وصف المنتج أو العرض", required: true, max: 600, rows: 3 },
+      { type: "text", name: "prompt", label: "وصف المنتج أو العرض", required: true, max: 3000, rows: 3 },
       { type: "line", name: "audience", label: "الجمهور المستهدف (اختياري)", max: 200 },
       { type: "choice", name: "dialect", label: "لهجة النص", default: "kuwaiti", options: dialects },
       { type: "files", name: "images", label: "صور المنتج (اختياري)", accept: "image", max: 3 },
@@ -108,7 +108,7 @@ export const toolSpecs: Record<string, ToolSpec> = {
   "motion-video": {
     inspire: true,
     fields: [
-      { type: "text", name: "prompt", label: "صف الفيديو", required: true, max: 1200, placeholder: "مثال: ريلز لعرض الويكند في مطعم مشاوي، حركة كاميرا سينمائية ودخان الشوي" },
+      { type: "text", name: "prompt", label: "صف الفيديو", required: true, max: 3000, placeholder: "مثال: ريلز لعرض الويكند في مطعم مشاوي، حركة كاميرا سينمائية ودخان الشوي" },
       { type: "files", name: "images", label: "صورة البداية (اختياري)", accept: "image", max: 1, hint: "صورة منتجك أو محلك ليبدأ منها الفيديو." },
       { type: "choice", name: "duration", label: "المدة", default: "10", options: [{ value: "5", label: "5 ثوانٍ" }, { value: "10", label: "10 ثوانٍ" }] },
       videoAspect,
@@ -143,7 +143,7 @@ export const toolSpecs: Record<string, ToolSpec> = {
           { value: "lifestyle", label: "استخدام حقيقي: بيد شخص" }, { value: "fabric", label: "أزياء: قماش يتحرك مع الهوا" },
         ],
       },
-      { type: "line", name: "notes", label: "شنو تبي يصير بالفيديو؟ (اختياري)", max: 300, placeholder: "مثال: العطر على رخام، والكاميرا تقرّب ببطء، وورد يطيح حوله" },
+      { type: "line", name: "notes", label: "شنو تبي يصير بالفيديو؟ (اختياري)", max: 3000, placeholder: "مثال: العطر على رخام، والكاميرا تقرّب ببطء، وورد يطيح حوله" },
       { type: "choice", name: "duration", label: "المدة", default: "8", options: [{ value: "5", label: "5 ثواني" }, { value: "8", label: "8 ثواني" }, { value: "10", label: "10 ثواني" }] },
       { type: "choice", name: "aspect", label: "المقاس", default: "9:16", options: [{ value: "9:16", label: "ريلز / ستوري 9:16" }, { value: "16:9", label: "عريض 16:9" }] },
       { type: "toggle", name: "sound", label: "موسيقى ومؤثرات صوتية", default: true },
@@ -175,7 +175,7 @@ export const toolSpecs: Record<string, ToolSpec> = {
       { type: "choice", name: "quality", label: "جودة التصدير", default: "1080", options: [{ value: "1080", label: "Full HD 1080p (الأنسب لإنستغرام وتيك توك)" }, { value: "4k", label: "4K (ليوتيوب والشاشات الكبيرة، يتأخر أكثر)" }] },
       { type: "choice", name: "target", label: "مدة الفيديو النهائي (16 ريشة لكل 30 ثانية)", default: "30", options: [{ value: "30", label: "30 ثانية" }, { value: "60", label: "دقيقة" }, { value: "120", label: "دقيقتان" }, { value: "180", label: "3 دقائق" }, { value: "300", label: "5 دقائق" }, { value: "600", label: "10 دقائق (الحد الأقصى)" }] },
       { type: "toggle", name: "cards", label: "بطاقات بخلفية من شاهين (بداية ونهاية)", default: false, hint: "إذا مطفية: يستخدم فيديوهاتك بس، ويكتب النصوص والمعلومات فوقها مع شعارك." },
-      { type: "text", name: "notes", label: "شنو تبي بالمونتاج؟ (اختياري)", max: 600, rows: 3, placeholder: "مثال: ابدأ بهوك قوي من أقوى جملة، حط عناوين متحركة للأفكار المهمة، كبّر على وجهي بالجمل المهمة، وخلّ الألوان ذهبي وكحلي" },
+      { type: "text", name: "notes", label: "شنو تبي بالمونتاج؟ (اختياري)", max: 3000, rows: 3, placeholder: "مثال: ابدأ بهوك قوي من أقوى جملة، حط عناوين متحركة للأفكار المهمة، كبّر على وجهي بالجمل المهمة، وخلّ الألوان ذهبي وكحلي" },
     ],
     // the price is per 30 seconds of the FINISHED video (the length the customer picks). duration_seconds (the source) is still read in the browser and re-checked by the worker.
     units: (v) => Math.min(20, Math.max(1, Math.ceil(n(v.target, 30) / 30))),

@@ -929,7 +929,7 @@ async function tplRenderJob(job) {
 /** المسار الكامل (تجريبي للأدمن): وصف العميل + مجال ← أنسب قالب معتمد من المكتبة ← نموذج رخيص يعبّي نصوصه ← تسجيل MP4. النتيجة تتخزن بالتخزين فقط (بدون أثر بقاعدة البيانات). */
 async function tplFlowJob(job) {
   const inp = job.input ?? {};
-  const meta = { idea: String(inp.idea ?? "").slice(0, 1500), at: new Date().toISOString(), field: inp.fieldId ?? "" };
+  const meta = { idea: String(inp.idea ?? "").slice(0, 3000), at: new Date().toISOString(), field: inp.fieldId ?? "" };
   const workDir = join(here, ".free"); await mkdir(workDir, { recursive: true });
   const outFile = join(workDir, `flow-${job.id}.mp4`);
   const base = `templates/flow/${job.id}`;
@@ -1286,7 +1286,7 @@ const layIn = async ({ video, clips, W, H, out }) => (clips.length ? await layMi
 
 async function gemFlowJob(job) {
   const inp = job.input ?? {};
-  const idea = String(inp.idea ?? "").slice(0, 1500);
+  const idea = String(inp.idea ?? "").slice(0, 3000);
   const cust = inp.engine === "gemini" && inp.mode === "new"; // a real customer order (not the admin test): delivered to his own folder, refunded on failure
   let seconds = cust ? ([15, 30, 45, 60, 75, 90, 105, 120].includes(Number(inp.seconds)) ? Number(inp.seconds) : 30) : ([15, 30, 45, 60].includes(Number(inp.seconds)) ? Number(inp.seconds) : 30);
   const aspect = ["9:16", "16:9", "1:1", "4:5"].includes(inp.aspect) ? inp.aspect : "9:16";
@@ -1542,7 +1542,7 @@ async function gemEditJob(job) {
     page = applyAdds(page, inp.adds, seconds); // «أضف نص» from the motion studio (274)
     if (ltr) page = page.replace(/(<html[^>]*?)\sdir=["']rtl["']/i, '$1 dir="ltr"');
     const editUsage = [];
-    const instruction = typeof inp.instruction === "string" ? inp.instruction.replace(/\s+/g, " ").trim().slice(0, 600) : "";
+    const instruction = typeof inp.instruction === "string" ? inp.instruction.replace(/\s+/g, " ").trim().slice(0, 3000) : "";
     if (instruction) { // «تعديل بالوصف»: Gemini edits the whole page (logo removed first, put back after), checked like a new design
       await stage("جيميناي يعدّل التصميم…", 25);
       const keepLogo = g.logo ?? null;
@@ -1884,7 +1884,7 @@ async function freeJob(job) {
     let musicP = null;
     // expert step: the customer's own words become a clear professional brief (the original text stays saved as it was)
     const brief = (await refineBrief({ idea: inp.idea, brand: inp.brand }).catch((e) => { console.error("free brief skipped", e?.message ?? e); return null; })) || inp.idea;
-    const ideaText = brief === inp.idea ? inp.idea : `${brief}\n\n(Customer's original words:)\n${String(inp.idea).slice(0, 800)}`;
+    const ideaText = brief === inp.idea ? inp.idea : `${brief}\n\n(Customer's original words:)\n${String(inp.idea).slice(0, 3000)}`;
     if (wantVo) {
       const want = Math.max(8, Number(inp.seconds) || seconds);
       vo = await buildVoice(job, base, await writeNarration({ idea: ideaText, brand: inp.brand, seconds: want, dialectLabel: inp.dialectLabel, count: 0 }), inp.voice);

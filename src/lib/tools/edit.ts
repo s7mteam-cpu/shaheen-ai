@@ -19,7 +19,7 @@ export const editHints: Record<string, { label: string; placeholder: string; tex
 /** Builds the input of the new (edit) job from the original job. Returns an Arabic error string on bad input. */
 export function buildEditInput(parent: Parent, req: EditRequest): { input: Values } | { error: string } {
   const v = { ...parent.input };
-  const text = (req.instruction ?? "").trim().slice(0, 1200);
+  const text = (req.instruction ?? "").trim().slice(0, 3000);
   const files = parent.output?.files ?? [];
   const isImageTool = ["image", "carousel", "product-photo", "ad-design"].includes(parent.tool_id);
 

@@ -332,7 +332,7 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
           <section className="card flex flex-col gap-3 p-5">
             <Sub>{L("عدّل بالكلام (بالذكاء الاصطناعي)")}</Sub>
             <p className="text-[13px] leading-6 text-subtle">{L("للتغييرات الكبيرة اللي ما تنعمل باليد (غيّر التكوين، أضف رسمة، خل الأسلوب أفخم). يطلع تصميم جديد والأصلي يبقى.")}</p>
-            <textarea value={instruction} onChange={(e) => setInstruction(e.target.value)} maxLength={600} rows={3} className="field" placeholder={L("اكتب التعديل هنا…")} />
+            <textarea value={instruction} onChange={(e) => setInstruction(e.target.value)} maxLength={3000} rows={3} className="field" placeholder={L("اكتب التعديل هنا…")} />
             {dirty && <p className="text-[12.5px] text-red-700">{L("عندك تعديلات يدوية ما انحفظت. احفظها أول عشان تدخل في التصميم الجديد.")}</p>}
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={busy || instruction.trim().length < 3 || balance < data.editCost} onClick={() => post({ from: jobId, instruction })} className="btn btn-primary px-5 py-2.5 disabled:opacity-50">{LT(`✨ عدّل بالذكاء الاصطناعي (${data.editCost} ريشة)`, `✨ AI edit (${data.editCost} credits)`)}</button>

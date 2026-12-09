@@ -307,7 +307,7 @@ export function FreeStudio({ jobId, data, busy, kitLogo, editCost, balance, onRe
         <G on={rail === "more"}>
         <Card more open title={L("سوّ مثله بفكرة جديدة")} icon="✨">
           <p className="text-[13px] text-subtle">{L("نفس التصميم والحركات، بس بالكلام والمعلومات الجديدة.")}</p>
-          <textarea minLength={10} maxLength={1500} rows={3} value={simIdea} onChange={(e) => setSimIdea(e.target.value)} className="field" />
+          <textarea minLength={10} maxLength={3000} rows={3} value={simIdea} onChange={(e) => setSimIdea(e.target.value)} className="field" />
           <button type="button" disabled={simIdea.trim().length < 10 || balance < editCost || !!busy} onClick={async () => { const e = await onSimilar(simIdea, { dialect, vtype, music: musicOn }); if (e) setErr(e); }} className="btn btn-gold py-3">{L("سوّ مثله")} ({editCost} {L("ريشة")})</button>
         </Card>
         </G>

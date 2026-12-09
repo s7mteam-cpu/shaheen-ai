@@ -141,7 +141,7 @@ export function SiteVideoStart({ costPer15, balance, voices = [], fresh = false,
 
       <form onSubmit={(e) => { e.preventDefault(); make(); }} className="card flex flex-col gap-5 p-5 sm:p-6">
         <label className="flex flex-col gap-2"><span className="font-semibold">{L("شنو تبي الفيديو يركّز عليه؟")}</span>
-          <textarea required minLength={5} maxLength={800} rows={3} value={topic} onChange={(e) => setTopic(e.target.value)} className="field" />
+          <textarea required minLength={5} maxLength={3000} rows={3} value={topic} onChange={(e) => setTopic(e.target.value)} className="field" />
           {fresh && <span className="text-[13px] text-subtle">{L("اكتب وصفك بحرية: الفكرة، الأسلوب، الألوان، والرسالة. كل فيديو يطلع تصميم جديد مبني على وصفك ومحتوى موقعك.")}</span>}
           <span className="text-[13px] text-subtle">{L("شاهين يشرح الموقع من محتواه الفعلي (ما يخترع أسعار ولا خدمات). تقدر تضيف: ركّز على الخدمات، أو على العروض، أو على التواصل.")}</span></label>
         {!fresh && <>

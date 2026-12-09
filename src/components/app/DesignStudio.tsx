@@ -570,7 +570,7 @@ export function DesignStudio({ jobId, toolId, initial, editCost, picCost = editC
               <div className="flex flex-col gap-2 rounded-2xl bg-tint p-3">
                 <span className="text-[14px] font-semibold">{L("أو ولّد صورة بالذكاء الاصطناعي")}</span>
                 {s.photo && <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={useRef_} onChange={(e) => setUseRef(e.target.checked)} className="h-4 w-4 accent-navy-700" />{L("حط منتجي (الصورة الحالية) بمشهد احترافي جديد")}</label>}
-                <textarea rows={2} maxLength={600} value={imgPrompt} onChange={(e) => setImgPrompt(e.target.value)} className="field" placeholder={L("اوصف الصورة: طبق مشاوي على فحم، إضاءة دافئة، لقطة من فوق")} />
+                <textarea rows={2} maxLength={3000} value={imgPrompt} onChange={(e) => setImgPrompt(e.target.value)} className="field" placeholder={L("اوصف الصورة: طبق مشاوي على فحم، إضاءة دافئة، لقطة من فوق")} />
                 {!(useRef_ && s.photo) && <label className="flex flex-col gap-1.5"><span className="text-[13px] font-semibold">{L("أسلوب الصورة")}</span>
                   <select value={imgStyle} onChange={(e) => setImgStyle(e.target.value)} className="field py-2 text-sm">{DESIGN_IMG_STYLES.map((x) => <option key={x[0]} value={x[0]}>{L(x[1])}</option>)}</select></label>}
                 <div className="flex flex-wrap gap-2">
@@ -612,7 +612,7 @@ export function DesignStudio({ jobId, toolId, initial, editCost, picCost = editC
         </Card>
 
         <Card more title={L("عدّل بالذكاء الاصطناعي")} icon="🪄">
-          <textarea rows={3} maxLength={800} value={instruction} onChange={(e) => setInstruction(e.target.value)} className="field"
+          <textarea rows={3} maxLength={3000} value={instruction} onChange={(e) => setInstruction(e.target.value)} className="field"
             placeholder={L("مثال: خلّ العنوان أقوى وأقصر، وغيّر الألوان لستايل فخم داكن، وأضف شريحة عن التوصيل")} />
           <button type="button" disabled={!!busy || instruction.trim().length < 3} onClick={async () => {
             const d = await call<{ spec: DesignSpec }>("revise", { instruction, spec }, "revise");

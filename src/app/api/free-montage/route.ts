@@ -57,7 +57,7 @@ export async function POST(req: Request) {
   const bsecs = limit ? Math.min(secs, limit) : secs;
   // one or two ready styles (merged into one look), and/or the customer's own description of the style
   const styles = [...new Set((Array.isArray(b.styles) ? b.styles : [b.style]).map((x) => String(x ?? "")).filter((x) => FX_IDS.includes(x)))].slice(0, 2);
-  const styleDesc = clean(b.styleDesc, 1000);
+  const styleDesc = clean(b.styleDesc, 3000);
   if (!styles.length && styleDesc.length < 15) return NextResponse.json({ error: "اختر ستايل، أو اكتب وصف الستايل بتفصيل (جملة أو جملتين)." }, { status: 400 });
   const depth = b.depth === "2d" || b.depth === "2.5d" || b.depth === "3d" ? b.depth : "auto";
   const fx = styles[0] ?? "desc";
@@ -225,7 +225,7 @@ export async function PUT(req: Request) {
   const words: Record<string, string> = {};
   for (const [k, v] of Object.entries(e.words && typeof e.words === "object" ? (e.words as Record<string, unknown>) : {}).slice(0, 3000)) if (/^\d{1,5}$/.test(k) && typeof v === "string") words[k] = clean(v.replace(/[<>`]/g, ""), 40);
   const askRaw = (b.ask && typeof b.ask === "object" ? b.ask : null) as Record<string, unknown> | null;
-  const askText = askRaw ? clean(askRaw.text, 600) : "";
+  const askText = askRaw ? clean(askRaw.text, 3000) : "";
   const askChunk = askRaw ? Number(askRaw.chunk) : -1;
   const ask = askText.length >= 4 && Number.isInteger(askChunk) && askChunk >= 0 && askChunk < n ? { chunk: askChunk, text: askText } : null;
   const blocked = await guardContent(user.id, `${askText} ${Object.values(chunks).flatMap((c) => [...Object.values(c.texts), ...c.adds.map((x) => `${x.text} ${x.sub ?? ""}`)]).join(" ")} ${Object.values(words).join(" ")}`.slice(0, 6000), TOOL);

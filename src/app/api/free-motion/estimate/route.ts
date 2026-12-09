@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: "سجّل دخولك أولاً." }, { status: 401 });
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
-  const idea = String(b.idea ?? "").replace(/\s+/g, " ").trim().slice(0, 1500);
+  const idea = String(b.idea ?? "").replace(/\s+/g, " ").trim().slice(0, 3000);
   if (idea.length < 10) return NextResponse.json({ error: "اكتب فكرتك بتفصيل أكثر (جملتين على الأقل)." }, { status: 400 });
   const { data: tool } = await createAdminClient().from("tools").select("credit_cost").eq("id", "free-motion").maybeSingle();
   const e = estimateSeconds(String(b.idea ?? ""));

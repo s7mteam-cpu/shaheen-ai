@@ -471,7 +471,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
 
         {tab === "ask" && <div className="flex flex-col gap-2">
           <span className="text-[14px] font-semibold">{L("اطلب تعديل على المقطع الظاهر")} ({L("مقطع")} {idx + 1})</span>
-          <textarea value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={600} rows={4} className="field" placeholder={L("مثال: ضيف سهم ذهبي يأشّر على الرقم، وخل بطاقة الاقتباس أكبر وتدخل من اليمين.")} />
+          <textarea value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={3000} rows={4} className="field" placeholder={L("مثال: ضيف سهم ذهبي يأشّر على الرقم، وخل بطاقة الاقتباس أكبر وتدخل من اليمين.")} />
           <p className="text-[12px] text-subtle">{L("المصمم يعيد كتابة هذا المقطع حسب طلبك، فتحريكك للعناصر فيه يرجع لمكانه الأصلي. التكلفة")}: {data.editCost} {L("ريشة")}. {L("لا صور أو وجوه أشخاص حقيقيين ولا شعارات حقيقية.")}</p>
           {hasAsk && balance < data.editCost && <p className="text-[13px] text-red-700">{L("رصيدك ما يكفي.")}</p>}
         </div>}

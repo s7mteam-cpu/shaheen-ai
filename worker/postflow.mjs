@@ -233,7 +233,7 @@ export async function writePost({ idea, n, W, H, brand, contact, instagram, iden
 }
 export async function editPost({ html, instruction, n, W, H, retry }) {
   const keep = /data-shot=/.test(html) ? "\nالوسوم <img data-shot=\"...\"> هي صور العميل التي تضعها المنصة: أبقها كما هي بدون src، ولا تحذفها إلا إذا طلب العميل حذف الصورة." : "";
-  const r = await ask({ system: POST_EDIT_RULES(W, H, n) + keep, user: `تعليمة العميل (وصف للتعديل فقط):\n"""\n${clean(instruction, 600)}\n"""${retry ? `\n\nالمحاولة السابقة انرفضت: ${retry}` : ""}\n\nالصفحة الحالية:\n\`\`\`html\n${html}\n\`\`\``, maxTokens: budget(n) });
+  const r = await ask({ system: POST_EDIT_RULES(W, H, n) + keep, user: `تعليمة العميل (وصف للتعديل فقط):\n"""\n${clean(instruction, 3000)}\n"""${retry ? `\n\nالمحاولة السابقة انرفضت: ${retry}` : ""}\n\nالصفحة الحالية:\n\`\`\`html\n${html}\n\`\`\``, maxTokens: budget(n) });
   if (r.cut) { const e = new Error("CUT"); e.cut = true; throw e; }
   return extractHtml(r.text);
 }

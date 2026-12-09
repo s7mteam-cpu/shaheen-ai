@@ -59,7 +59,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
 
   // ---- New video: write the scenes ----
   if (action === "script") {
-    const idea = String(body.idea ?? "").trim().slice(0, 1200);
+    const idea = String(body.idea ?? "").trim().slice(0, 3000);
     const seconds = lengths.includes(Number(body.seconds)) ? Number(body.seconds) : 30;
     const aspect = aspects.includes(body.aspect as Aspect) ? (body.aspect as Aspect) : "9:16";
     if (idea.length < 5) return NextResponse.json({ error: "اكتب فكرة الفيديو." }, { status: 400 });
@@ -96,7 +96,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
   const keepMedia = (s: MotionSpec, from?: MotionSpec): MotionSpec => ({ ...s, music: from?.music ?? null, voice: from?.voice ?? null, logo: from?.logo && typeof from.logo.path === "string" && from.logo.path.startsWith(`${user.id}/`) && !from.logo.path.includes("..") ? from.logo : null }); // SECURITY: the logo must sit in this customer's own folder (the studio page signs it by path)
 
   if (action === "revise") {
-    const instruction = String(body.instruction ?? "").trim().slice(0, 600);
+    const instruction = String(body.instruction ?? "").trim().slice(0, 3000);
     if (!instruction || !body.spec) return NextResponse.json({ error: "اكتب التعديل المطلوب." }, { status: 400 });
     const denied = await charge(job.id, tool.edit_cost);
     if (denied) return denied;

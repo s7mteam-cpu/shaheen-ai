@@ -157,7 +157,7 @@ export function FreeMotionStart({ costPer15, editCost, balance, kitLogo, kit, vo
   return (
     <form onSubmit={start} className="card flex max-w-2xl flex-col gap-5 p-5 sm:p-6">
       <label className="flex flex-col gap-2"><span className="font-semibold">{L("شو الفكرة؟")}</span>
-        <textarea required minLength={10} maxLength={1500} rows={5} value={idea} onChange={(e) => setIdea(e.target.value)} className="field" placeholder={animTool ? L("مثال: قصة قصيرة عن حق الجار: رجل يشوف بيت جاره العجوز مظلم من يومين، يدق عليه ويلقاه مريض، يجيب له أكل ويقعد جنبه. ثاني يوم الجار واقف مبتسم. الرسالة: اسأل عن جارك.") : L("مثال: إعلان لمطعم مندي بالكويت، افتتاح فرع جديد، خصم 20% أول أسبوع، أجواء فخمة بالذهبي…")} /></label>
+        <textarea required minLength={10} maxLength={3000} rows={5} value={idea} onChange={(e) => setIdea(e.target.value)} className="field" placeholder={animTool ? L("مثال: قصة قصيرة عن حق الجار: رجل يشوف بيت جاره العجوز مظلم من يومين، يدق عليه ويلقاه مريض، يجيب له أكل ويقعد جنبه. ثاني يوم الجار واقف مبتسم. الرسالة: اسأل عن جارك.") : L("مثال: إعلان لمطعم مندي بالكويت، افتتاح فرع جديد، خصم 20% أول أسبوع، أجواء فخمة بالذهبي…")} /></label>
       <label className="flex flex-col gap-2"><span className="font-semibold">{L("اسم النشاط (اختياري)")}</span><input value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={60} className="field" /></label>
       {animTool && (<>
       <div className="flex flex-col gap-2">

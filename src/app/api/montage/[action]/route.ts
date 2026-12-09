@@ -169,7 +169,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
   const refund = (why: string, amount: number = cost) => admin.rpc("grant_credits", { p_user: user.id, p_amount: amount, p_reason: "refund", p_ref: `montage-${why}:${job.id}:${Date.now()}` }).then(() => null, () => null);
 
   if (action === "revise") {
-    const instruction = String(body.instruction ?? "").trim().slice(0, 600);
+    const instruction = String(body.instruction ?? "").trim().slice(0, 3000);
     if (!instruction || !body.spec) return NextResponse.json({ error: "اكتب التعديل المطلوب." }, { status: 400 });
     const denied = await charge();
     if (denied) return denied;
