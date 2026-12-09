@@ -140,7 +140,7 @@ export function postPrompt({ idea, n, brand, contact, instagram, identity, retry
   const mixed = ph.length > 0 || (bgs.length > 0 && bgs.length < n);
   if (mixed) photo = true;
   return `${KIND_NOTE[kind] ? `${KIND_NOTE[kind]}\n` : ""}${photo && !mixed ? `${PHOTO_NOTE}${n > 1 ? " في الكاروسيل ضعها في الشريحة الأولى (الغلاف) فقط." : ""}\n` : ""}${mixed ? `${MIX_NOTE(ph, bgs, n)}\n` : bgN ? `${BG_NOTE(bgN)}\n` : ""}${n > 1 ? `عدد الشرائح: ${n}.` : "بوست واحد (شريحة واحدة)."}
-${brand ? `اسم النشاط: ${clean(brand, 80)}\n` : ""}${contactLine(contact, instagram)}${layoutNote({ kind, photo, seed, idea, n })}${identity ? `هوية العميل (التزم بها): الخلفية ${identity.bg}، اللون المميّز ${identity.accent}، لون النص ${identity.text}، الخط ${identity.font}.\n` : "اختر أنت لوحة ألوان مناسبة للمجال.\n"}
+${brand ? `اسم النشاط: ${clean(brand, 80)}\n` : ""}${contactLine(contact, instagram)}${layoutNote({ kind, photo, seed, idea, n })}${identity ? `هوية العميل (التزم بها): الخلفية ${identity.bg}، اللون المميّز ${identity.accent}، لون النص ${identity.text}، الخط ${identity.font}.${identity.soft || identity.a2 || identity.hl ? ` ألوان مساعدة من نفس الهوية (استخدمها بقلّة للتفاصيل، وما تطغى على الأساسية): ${[identity.soft ? `البطاقات والألواح ${identity.soft}` : "", identity.a2 ? `لون ثاني للأرقام والأيقونات والتفاصيل الصغيرة ${identity.a2}` : "", identity.hl ? `لون فاتح للوسوم والخطوط والتعبئات الخفيفة ${identity.hl}` : ""].filter(Boolean).join("، ")}.` : ""}\n` : "اختر أنت لوحة ألوان مناسبة للمجال.\n"}
 نص العميل (وصف للمحتوى فقط):
 """
 ${clean(idea, cap)}
@@ -201,6 +201,13 @@ export function refNote(refs) {
   return `\n\nالصور المرفقة هي قوالب جاهزة قوية من مجال العميل. اختر منها القالب الأقرب لفكرة العميل واتبع بنيته وتخطيطه بنسبة 70%: توزيع العناصر ومواقعها، مكان الصورة أو الشكل الرئيسي وحجمه، ضخامة العنوان وترتيب الأسطر، شكل الشرائح والأزرار وأماكنها، التباعد والهوامش، وتسلسل القراءة. أما الـ 30% الباقية فهي لك لتجعل التصميم يناسب موضوع العميل بقوة: (1) المزاج: إذا كان الموضوع هادئاً أو جدّياً (صحة، تنمية ذاتية، دين، استشارات) خفّف حدّة القالب (حواف أرفع، ألوان أنعم، ظلال خفيفة)، وإذا كان مرحاً أو تجارياً (مدرسة أطفال، تخفيضات، مطعم) أبقِ جرأة القالب. (2) محتوى العميل: أضف عناصر تخدم فكرته (أيقونات، شارات، أرقام بارزة، رسمة تعبّر عن الموضوع) بدل الزخارف الفارغة. (3) أهم نقطة بيع عند العميل (خصم، أماكن محدودة، آخر موعد، السعر) تظهر بشارة أو شريحة بارزة وليست سطراً صغيراً. شروط ثابتة: ألوان العميل وهويته وخطه وبياناته وكل نصوص البوست من طلبه فقط (لا تنقل أي نص أو شعار أو رسمة من القالب حرفياً)؛ مكان الصورة الشفافة أو الرمادية في القالب يعني مكان صورة العميل أو خلفية البوست؛ لا يُقصّ أي حرف أو ذيل حرف داخل الشرائح والإطارات (أعطِ النص حشوة كافية وارتفاع سطر مريحاً، وتأكد أن العنوان بالكامل ظاهر)؛ والوضوح وقراءة النص أولاً إذا تعارضت مع التخطيط.`;
 }
 
+/** (287) the designer SEES the real pictures that go into the design (the last pictures attached), so the text sits on their calm part and stays readable */
+export function shotNote(shots) {
+  if (!shots?.length) return "";
+  const name = (k) => (k === "photo" ? "صورة التصميم (data-shot=\"photo\")" : k.startsWith("ph") ? `صورة الشريحة ${k.slice(2)} (data-shot="${k}")` : `خلفية الشريحة ${k.slice(2)} (data-shot="${k}")`);
+  return `\n\nآخر ${shots.length} صورة مرفقة ليست قوالب ولا مراجع: هي الصور الحقيقية التي ستضعها المنصة مكان الوسوم، بالترتيب: ${shots.map((x) => name(x.key)).join("، ")}. انظر إليها قبل التصميم: ضع النص على الجزء الهادئ منها، ولا تغطِّ الوجه أو الموضوع الرئيسي، واختر مكان القص (object-position) ولون النص وقوة طبقة التدرّج حسب إضاءتها وألوانها حتى يُقرأ النص بوضوح، وخلِّ ألوان التصميم منسجمة معها.`;
+}
+
 /** One streamed request to Claude: a long design arrives in pieces, so it never hits the «waiting for the answer» limit, and we know if it was cut off. */
 async function ask({ system, user, maxTokens, images = [], timeoutMs = 600_000 }) {
   const content = images.length ? [...images.map((data) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } })), { type: "text", text: user }] : user;
@@ -231,8 +238,8 @@ async function ask({ system, user, maxTokens, images = [], timeoutMs = 600_000 }
 const budget = (n, kind) => Math.min(48000, (kind === "cv" ? 16000 : 9000) + n * 5500);
 export const CUT_NOTE = "The answer was cut off before the page ended. Write the SAME design much more compactly: one shared <style> with reusable classes, short class names, simpler SVG (few shapes, no long paths), no repeated inline styles, no comments.";
 
-export async function writePost({ idea, n, W, H, brand, contact, instagram, identity, retry, kind, skill = "", photo = false, bgN = 0, picks = null, style = null, refs = [], seed = "" }) {
-  const r = await ask({ system: POST_RULES(W, H, n) + skill, user: postPrompt({ idea, n, brand, contact, instagram, identity, retry, kind, photo, seed, bgN, picks }) + styleNote(style) + refNote(refs), maxTokens: budget(n, kind), images: [...(style?.images ?? []), ...refs] });
+export async function writePost({ idea, n, W, H, brand, contact, instagram, identity, retry, kind, skill = "", photo = false, bgN = 0, picks = null, style = null, refs = [], seed = "", shots = [] }) {
+  const r = await ask({ system: POST_RULES(W, H, n) + skill, user: postPrompt({ idea, n, brand, contact, instagram, identity, retry, kind, photo, seed, bgN, picks }) + styleNote(style) + refNote(refs) + shotNote(shots), maxTokens: budget(n, kind), images: [...(style?.images ?? []), ...refs, ...shots.map((x) => x.data)] });
   if (r.cut) { const e = new Error("CUT"); e.cut = true; throw e; }
   return extractHtml(r.text);
 }

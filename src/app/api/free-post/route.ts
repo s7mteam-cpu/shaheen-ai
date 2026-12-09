@@ -161,7 +161,8 @@ export async function POST(req: Request) {
     const asp = String(inp.aspect ?? "4:5");
     let path: string;
     try {
-      if (isBg) {
+      if (isBg && src.tool_id !== "free-carousel") path = await drawPhoto(user.id, src.id, `${about} (a full-frame background photo with a calm, uncluttered area where text will be written on top)`, asp); // a post / ad's full background is a real photo
+      else if (isBg) {
         const cc = inp.colors;
         path = await drawBackground(user.id, src.id, about, asp, slide - 1, Math.max(slide, Number(inp.slides) || bgs.length || 5), cc?.bg && cc?.accent ? `in the colours ${cc.bg} and ${cc.accent}` : "in refined deep colours");
       } else path = await drawPhoto(user.id, src.id, isPh ? `${about} (picture for slide ${slide} of a carousel)` : about, asp);
@@ -217,6 +218,8 @@ export async function POST(req: Request) {
       kind: "post", mode: "new", idea, aspect, slides,
       brand: { name: clean(kit?.business_name, 60), contact: clean(kit?.handle, 60), instagram: clean(kit?.instagram, 120) }, // contact = his phone / handle from the brand kit, written into the design as it is
       colors: cols.length >= 2 ? cleanColors({ bg: cols[0], accent: cols[1], text: cols[2] ?? "#FFFFFF" }) : null,
+      // (287) the palette's helpers: cards, a second accent and a light helper (only #rrggbb, from his own brand kit)
+      helpers: cols.length >= 2 ? { ...(cols[3] ? { soft: cols[3] } : {}), ...(cols[4] ? { a2: cols[4] } : {}), ...(cols[5] ? { hl: cols[5] } : {}) } : null,
       font: FREE_FONTS.includes(String(kit?.font)) ? String(kit?.font) : "Cairo",
       logoPath: b.useLogo !== false && logo.startsWith(`${user.id}/`) && !logo.includes("..") ? logo : null,
     };
@@ -240,7 +243,20 @@ export async function POST(req: Request) {
       newId = crypto.randomUUID();
       setUsageCtx({ jobId: newId, userId: user.id, toolId });
       try { input.photoSrc = { bucket: "results", path: await drawPhoto(user.id, newId, desc || idea.slice(0, 400), aspect) }; }
-      catch (e) { console.error("free-post photo", e); return NextResponse.json({ error: "ما قدرنا نرسم الصورة الحين، وما انخصم شي. جرّب مرة ثانية أو ارفع صورتك." }, { status: 502 }); }    } else if (toolId === "free-carousel" && b.photo === "slides" && Array.isArray(b.slidePics)) {
+      catch (e) { console.error("free-post photo", e); return NextResponse.json({ error: "ما قدرنا نرسم الصورة الحين، وما انخصم شي. جرّب مرة ثانية أو ارفع صورتك." }, { status: 502 }); }    } else if ((toolId === "free-post" || toolId === "free-ad") && b.photo === "full") {
+      // «🌄 خلفية كاملة والنص فوقها» (287, post / ad): one real photo fills the whole design and the texts sit on it; one AI picture price
+      const desc = clean(b.photoDesc, 400);
+      if (desc) { const bad = await guardContent(user.id, { idea: desc }, "free-post-photo"); if (bad) return bad; }
+      const { data: imgTool } = await admin.from("tools").select("is_enabled").eq("id", "image").maybeSingle();
+      if (!imgTool?.is_enabled) return NextResponse.json({ error: "صور الذكاء الاصطناعي متوقفة حالياً. جرّب بدون صورة أو ارفع صورتك." }, { status: 400 });
+      cost += Math.max(0, (await extraPricing()).ai_image_cost);
+      const { data: prof } = await admin.from("profiles").select("credits").eq("id", user.id).maybeSingle();
+      if ((prof?.credits ?? 0) < cost) return NextResponse.json({ error: "رصيدك ما يكفي." }, { status: 402 });
+      newId = crypto.randomUUID();
+      setUsageCtx({ jobId: newId, userId: user.id, toolId });
+      try { input.bgSrc = [await drawPhoto(user.id, newId, `${desc || idea.slice(0, 400)} (a full-frame background photo with a calm, uncluttered area where text will be written on top)`, aspect)]; }
+      catch (e) { console.error("free-post full photo", e); return NextResponse.json({ error: "ما قدرنا نرسم الصورة الحين، وما انخصم شي. جرّب مرة ثانية أو ارفع صورتك." }, { status: 502 }); }
+    } else if (toolId === "free-carousel" && b.photo === "slides" && Array.isArray(b.slidePics)) {
       // «صور الشرائح» (286): for each slide he chose, a picture inside the design (ph) or a full background (bg); one price each; nothing is charged if any fails
       const nS = Number(input.slides) || 5;
       const picks = Array.from({ length: nS }, (_, i) => { const v = (b.slidePics as unknown[])[i]; return v === "ph" || v === "bg" ? v : ""; });

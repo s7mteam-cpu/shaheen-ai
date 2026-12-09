@@ -32,7 +32,7 @@ export function FreePostStart({ tool, costPerSlide, balance, hasKit, hasLogo, im
   // «صورة للتصميم» (بوست وإعلان): none, drawn by AI (the image tool's price is added), or the customer's own picture
   const [useStyle, setUseStyle] = useState(true);
   const canPhoto = tool === "free-post" || tool === "free-ad" || tool === "free-carousel";
-  const [photo, setPhoto] = useState<"none" | "ai" | "upload" | "bg" | "slides">("none");
+  const [photo, setPhoto] = useState<"none" | "ai" | "upload" | "bg" | "slides" | "full">("none");
   // «صور الشرائح» (carousel): for each slide, no picture, a picture inside the design, or a full background (one AI picture price each)
   const [pics, setPics] = useState<("" | "ph" | "bg")[]>(["ph"]);
   const picsN = Array.from({ length: slides }, (_, i) => pics[i] ?? "");
@@ -40,7 +40,7 @@ export function FreePostStart({ tool, costPerSlide, balance, hasKit, hasLogo, im
   const [photoDesc, setPhotoDesc] = useState("");
   const [up, setUp] = useState<{ path: string; preview: string } | null>(null);
   const [upBusy, setUpBusy] = useState(false);
-  const cost = costPerSlide * slides + (canPhoto && photo === "ai" ? imageCost : 0) + (carousel && photo === "bg" ? imageCost * slides : 0) + (carousel && photo === "slides" ? imageCost * picCount : 0);
+  const cost = costPerSlide * slides + (canPhoto && (photo === "ai" || (photo === "full" && !carousel)) ? imageCost : 0) + (carousel && photo === "bg" ? imageCost * slides : 0) + (carousel && photo === "slides" ? imageCost * picCount : 0);
 
   useEffect(() => {
     if (!jobId) { setState(null); return; }
@@ -130,6 +130,7 @@ export function FreePostStart({ tool, costPerSlide, balance, hasKit, hasLogo, im
           <div className="flex flex-wrap gap-2">
             <button type="button" aria-pressed={photo === "none"} onClick={() => setPhoto("none")} className="chip">{L("بدون صورة")}</button>
             {imageCost > 0 && !carousel && <button type="button" aria-pressed={photo === "ai"} onClick={() => setPhoto("ai")} className="chip">✨ {L("صورة بالذكاء الاصطناعي")} (+{imageCost} {L("ريشة")})</button>}
+            {imageCost > 0 && !carousel && <button type="button" aria-pressed={photo === "full"} onClick={() => setPhoto("full")} className="chip">🌄 {L("خلفية كاملة والنص فوقها")} (+{imageCost} {L("ريشة")})</button>}
             {imageCost > 0 && carousel && <button type="button" aria-pressed={photo === "slides"} onClick={() => setPhoto("slides")} className="chip">✨ {L("صور بالذكاء الاصطناعي للشرائح")}</button>}
             <button type="button" aria-pressed={photo === "upload"} onClick={() => setPhoto("upload")} className="chip">📷 {L("ارفع صورتك")}</button>
             {false && carousel && imageCost > 0 && <button type="button" aria-pressed={photo === "bg"} onClick={() => setPhoto("bg")} className="chip">🖼️ {L("خلفيات كاملة بالذكاء الاصطناعي")} (+{imageCost * slides} {L("ريشة")})</button>}
@@ -154,7 +155,7 @@ export function FreePostStart({ tool, costPerSlide, balance, hasKit, hasLogo, im
                 <input value={photoDesc} onChange={(e) => setPhotoDesc(e.target.value)} maxLength={400} className="field" placeholder={L("مثال: لابتوب على مكتب أنيق وجنبه كوب قهوة، إضاءة دافئة")} /></label>
             </div>
           )}
-          {(photo === "ai" || photo === "bg") && (
+          {(photo === "ai" || photo === "bg" || (photo === "full" && !carousel)) && (
             <label className="flex flex-col gap-1.5"><span className="text-[13px] text-subtle">{photo === "bg" ? L("وصف أجواء الخلفيات (اختياري). إذا تركته فاضي، شاهين يرسم خلفيات تناسب فكرتك، وكل شريحة بخلفيتها والكتابة فوقها.") : L("وصف الصورة (اختياري). إذا تركته فاضي، شاهين يرسم صورة تناسب فكرتك. الصورة تطلع بدون كتابة.")}</span>
               <input value={photoDesc} onChange={(e) => setPhotoDesc(e.target.value)} maxLength={400} className="field" placeholder={L("مثال: لابتوب على مكتب أنيق وجنبه كوب قهوة، إضاءة دافئة")} /></label>
           )}
@@ -177,7 +178,7 @@ export function FreePostStart({ tool, costPerSlide, balance, hasKit, hasLogo, im
       )}
       {hasStyle && <label className="flex items-start gap-2.5 text-[14px]"><input type="checkbox" checked={useStyle} onChange={(e) => setUseStyle(e.target.checked)} className="mt-1 size-4" /><span><span className="font-semibold">{L("صمّم بأسلوبي ✨")}</span><span className="block text-[13px] text-subtle">{L("شاهين يستلهم من وصف ذوقك وصورك المرجعية المحفوظة في «هويتي».")}</span></span></label>}
       {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-800">{L(error)}</p>}
-      <button type="button" disabled={busy || upBusy || idea.trim().length < 10 || balance < cost || (canPhoto && photo === "upload" && !up)} onClick={() => send({ tool, idea, aspect, slides, useBrand, useLogo, useStyle, ...(carousel && photo === "slides" && picCount ? { photo: "slides", slidePics: picsN, photoDesc } : canPhoto && (photo === "ai" || photo === "bg") ? { photo, photoDesc } : canPhoto && photo === "upload" && up ? { photo: "upload", photoPath: up.path } : {}) })} className="btn btn-gold w-full py-3.5 disabled:opacity-50">{busy ? L("جاري الإرسال…") : LT(`✨ صمّم (${cost} ريشة)`, `✨ Design (${cost} credits)`)}</button>
+      <button type="button" disabled={busy || upBusy || idea.trim().length < 10 || balance < cost || (canPhoto && photo === "upload" && !up)} onClick={() => send({ tool, idea, aspect, slides, useBrand, useLogo, useStyle, ...(carousel && photo === "slides" && picCount ? { photo: "slides", slidePics: picsN, photoDesc } : canPhoto && (photo === "ai" || photo === "bg" || (photo === "full" && !carousel)) ? { photo, photoDesc } : canPhoto && photo === "upload" && up ? { photo: "upload", photoPath: up.path } : {}) })} className="btn btn-gold w-full py-3.5 disabled:opacity-50">{busy ? L("جاري الإرسال…") : LT(`✨ صمّم (${cost} ريشة)`, `✨ Design (${cost} credits)`)}</button>
       {balance < cost && <p className="text-center text-[13px] text-red-700">{L("رصيدك من الريش ما يكفي.")}</p>}
       <p className="text-center text-[12.5px] leading-6 text-subtle">{L("أداة تجريبية: التصميم يكتبه الذكاء الاصطناعي من الصفر، فمرة يطلع ممتاز ومرة يحتاج تعديل بالكلام. إذا فشل ترجع الريش تلقائياً.")}</p>
     </div>

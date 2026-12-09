@@ -2140,7 +2140,8 @@ async function postJob(job) {
     const [cw, ch] = baseW ? [794, 1123] : cssSize(W, H); // the page is written in CSS sizes and drawn at full W × H pixels
     const n = Math.min(8, Math.max(1, Math.round(Number(from.slides) || 1)));
     const idea = String(from.idea ?? "").slice(0, 4000);
-    const identity = from.colors ? { bg: hexOk(from.colors.bg, "#0B2A4A"), accent: hexOk(from.colors.accent, "#E8B44C"), text: hexOk(from.colors.text, "#FFFFFF"), font: FONT_IDS.includes(from.font) ? from.font : "Cairo" } : null;
+    const hp = from.helpers ?? {}, hOk = (v) => (/^#[0-9a-f]{6}$/i.test(String(v ?? "")) ? String(v) : null);
+    const identity = from.colors ? { bg: hexOk(from.colors.bg, "#0B2A4A"), accent: hexOk(from.colors.accent, "#E8B44C"), text: hexOk(from.colors.text, "#FFFFFF"), font: FONT_IDS.includes(from.font) ? from.font : "Cairo", soft: hOk(hp.soft), a2: hOk(hp.a2), hl: hOk(hp.hl) } : null;
     // logo: the studio's choice when there is one (off, another picture of his, where and how big), otherwise the brand-kit logo in the top corner
     const lg0 = (edit ? null : inp.edits?.logo) ?? from.edits?.logo ?? null;
     const c01 = (v, d, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(Number(v)) ? Number(v) : d));
@@ -2238,7 +2239,7 @@ async function postJob(job) {
         // the writing is one long request: the bar keeps moving slowly so the customer sees it is alive
         let shown = p0; const creep = setInterval(() => { if (shown < p0 + 34) { shown += 2; stage(shown); } }, 9000);
         let raw = "";
-        try { raw = edit ? await editPost({ html: before, instruction: String(inp.instruction ?? ""), n, W: cw, H: ch, retry }) : await writePost({ idea, n, W: cw, H: ch, brand: from.brand?.name, contact: from.brand?.contact, instagram: from.brand?.instagram, identity, retry, kind: POST_KIND[job.tool_id], skill: skillNote(joinTeam(await skillFor(job.tool_id), inp.team_brief)), photo: !!photo, bgN: Object.keys(bgShots).length, picks: { ph: Object.keys(phShots).map((k) => Number(k.slice(2))).sort((a, b) => a - b), bg: Object.keys(bgShots).map((k) => Number(k.slice(2))).sort((a, b) => a - b) }, style: styleIn, refs, seed: job.id }); }
+        try { raw = edit ? await editPost({ html: before, instruction: String(inp.instruction ?? ""), n, W: cw, H: ch, retry }) : await writePost({ idea, n, W: cw, H: ch, brand: from.brand?.name, contact: from.brand?.contact, instagram: from.brand?.instagram, identity, retry, kind: POST_KIND[job.tool_id], skill: skillNote(joinTeam(await skillFor(job.tool_id), inp.team_brief)), photo: !!photo, bgN: Object.keys(bgShots).length, picks: { ph: Object.keys(phShots).map((k) => Number(k.slice(2))).sort((a, b) => a - b), bg: Object.keys(bgShots).map((k) => Number(k.slice(2))).sort((a, b) => a - b) }, style: styleIn, refs, seed: job.id, shots: Object.entries({ ...(photo ? { photo } : {}), ...phShots, ...bgShots }).map(([key, d]) => ({ key, data: String(d).replace(/^data:image\/jpeg;base64,/, "") })).filter((x) => x.data.length < 4_000_000).slice(0, 8) }); }
         catch (e) { if (attempt === 2) throw e; retry = e?.cut ? CUT_NOTE : `The last answer was not a usable page (${String(e?.message ?? e).slice(0, 120)}). Return the full HTML page in one html block.`; continue; }
         finally { clearInterval(creep); }
         // SECURITY: scripts and event handlers are removed first, then the page is checked BEFORE anything opens it
@@ -2319,7 +2320,7 @@ async function postJob(job) {
       const upH = await db.storage.from("results").upload(htmlPath, Buffer.from(page), { contentType: "text/plain", upsert: true });
       if (upH.error) throw new Error(`upload: ${upH.error.message}`);
       // an edit by words is a new design: it carries its parent's settings, and starts with no studio edits (they are already inside the new page)
-      await db.from("jobs").update({ status: "done", progress: 100, error: null, output: { files }, input: { ...inp, ...(edit ? { idea, aspect, slides: n, colors: from.colors ?? null, font: from.font ?? null, logoPath: from.logoPath ?? null, brand: from.brand ?? null, edits: from.edits?.logo ? { logo: from.edits.logo } : null } : {}), mode: "done", post: { htmlPath, ...(photoPath ? { photoPath } : {}), ...(Object.keys(bgShots).length ? { bgPaths } : {}), ...(Object.keys(phShots).length ? { phPaths } : {}) } }, updated_at: now() }).eq("id", job.id);
+      await db.from("jobs").update({ status: "done", progress: 100, error: null, output: { files }, input: { ...inp, ...(edit ? { idea, aspect, slides: n, colors: from.colors ?? null, helpers: from.helpers ?? null, font: from.font ?? null, logoPath: from.logoPath ?? null, brand: from.brand ?? null, edits: from.edits?.logo ? { logo: from.edits.logo } : null } : {}), mode: "done", post: { htmlPath, ...(photoPath ? { photoPath } : {}), ...(Object.keys(bgShots).length ? { bgPaths } : {}), ...(Object.keys(phShots).length ? { phPaths } : {}) } }, updated_at: now() }).eq("id", job.id);
     }
     console.log("post drawn", job.id, n, inp.mode);
   } catch (e) {
