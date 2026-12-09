@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ARAB_DIALECTS } from "@/lib/countries";
 import { TONES } from "@/lib/voiceMatch";
+import { voiceGender } from "@/lib/voiceGender";
 import { saveVoiceEngine } from "./engineActions";
 
 type Eng = { engine: "gemini" | "elevenlabs"; model: string; map: Record<string, string> };
@@ -16,7 +17,7 @@ export function VoiceEngine({ initial, voices, models, gvoices }: { initial: Eng
   const [busy, setBusy] = useState(false);
   const [t, setT] = useState({ text: "هلا والله! تبي تصاميم تشد الانتباه؟ شاهين يسوي لك بوستاتك وفيديوهاتك بدقايق، وبهويتك أنت.", voice: "Charon", dialect: "kuwaiti", tone: "energetic", age: "adult" });
   const [audio, setAudio] = useState("");
-  const isF = (v: V) => v.gender === "f" || /نسائي|امرأة|شابة/.test(`${v.name} ${v.note ?? ""}`);
+  const isF = (v: V) => voiceGender(v) === "f";
   const gFor = (v: V) => eng.map[v.id] ?? (isF(v) ? "Kore" : "Charon");
   const opt = (g: "m" | "f") => gvoices.filter((x) => x[2] === g).map(([n, d]) => <option key={n} value={n}>{n} · {d}</option>);
 

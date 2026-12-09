@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ARAB_DIALECTS } from "@/lib/countries";
+import { voiceGender } from "@/lib/voiceGender";
 import { geminiTts } from "@/lib/providers/google";
 import type { VoiceItem } from "@/lib/voiceMatch";
 import type { VoiceSettings } from "@/lib/providers/elevenlabs";
@@ -53,11 +54,7 @@ function toneWords(s?: VoiceSettings) {
   if (sy >= 0.25) return "warm and friendly, like talking to a friend";
   return "natural, clear and engaging";
 }
-function genderOf(v?: VoiceItem): "m" | "f" | "" {
-  if (v?.gender === "m" || v?.gender === "f") return v.gender;
-  const t = `${v?.name ?? ""} ${v?.note ?? ""}`;
-  return /نسائي|امرأة|شابة|female|woman/i.test(t) ? "f" : /رجالي|رجل|شاب|male|man/i.test(t) ? "m" : "";
-}
+const genderOf = (v?: VoiceItem): "m" | "f" | "" => voiceGender(v) ?? "";
 /** the Gemini voice for a registered voice: the admin's choice, else one by gender */
 export function geminiVoiceFor(eng: VoiceEngine, id: string, v?: VoiceItem) {
   return eng.map[id] ?? (genderOf(v) === "f" ? "Kore" : "Charon");

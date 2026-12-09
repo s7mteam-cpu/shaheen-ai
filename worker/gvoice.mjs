@@ -33,7 +33,10 @@ function toneWords(s) {
 function genderOf(v) {
   if (v?.gender === "m" || v?.gender === "f") return v.gender;
   const t = `${v?.name ?? ""} ${v?.note ?? ""}`;
-  return /نسائي|امرأة|شابة|female|woman/i.test(t) ? "f" : /رجالي|رجل|شاب|male|man/i.test(t) ? "m" : "";
+  if (/(نسائ|نساء|امرأ|إمرأ|بنت|انثى|أنثى|شابة|female|woman|girl|lady)/i.test(t)) return "f";
+  if (/(رجال|رجل|ولد|ذكر|شاب\b|\bmale\b|\bman\b|\bboy\b)/i.test(t)) return "m";
+  const first = String(v?.name ?? "").trim().split(/[\s—–-]+/)[0];
+  return FEMALE.has(first) ? "f" : MALE.has(first) ? "m" : "";
 }
 function styleFor(v, s) {
   const d = (v?.dialects ?? []).find((x) => x && x !== "any");
@@ -95,3 +98,6 @@ export async function geminiSay(db, text, voiceId, settings) {
   }
   throw last;
 }
+
+const FEMALE = new Set("سلمى سلمي حنان غيدا ليلى ليلي لينا هالة هاله سارة ساره ياسمين فاطمة فاطمه نورة نوره نور مريم ريم دانة دانه شهد لطيفة منى مها هيا هند جود رغد لمى لما رنا رهف دلال عائشة عايشة أمل امل هدى سعاد نادية ناديه رشا رانيا دينا شيماء سمر عبير وعد بشاير غادة غاده أسماء اسماء زينب خديجة آمنة جنى ميرا ليان سلوى نجلاء".split(" "));
+const MALE = new Set("ناصر فهد مازن محمد محمود أحمد احمد علي خالد سعد سعود عبدالله عبدالرحمن يوسف عمر بلال حامد إلياس الياس وجدي عرفات حسن حسين فيصل بدر ماجد سالم راشد طارق زياد كريم هادي سامي وليد مشعل نايف تركي سلطان جاسم بندر عادل إبراهيم ابراهيم".split(" "));
