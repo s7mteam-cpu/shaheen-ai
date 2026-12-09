@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Progress } from "@/components/app/Progress";
 import { PostStudio, type PostData } from "@/components/app/PostStudio";
+import { brandLooks } from "@/design/brandVariants";
+import { LookCard } from "./LookCard";
 
 const SIZES = [["4:5", "🖼️ بوست طولي 4:5"], ["1:1", "⬜ مربع 1:1"], ["9:16", "📱 ستوري 9:16"], ["16:9", "▶️ عرضي 16:9"]] as const;
 type Done = PostData;
@@ -20,6 +22,12 @@ export function FreePostStart({ tool, costPerSlide, balance, hasKit, hasLogo, im
   const invite = tool === "free-invite", ad = tool === "free-ad", bcard = tool === "free-card", deck = tool === "free-deck", cvTool = tool === "free-cv";
   const [slides, setSlides] = useState(carousel ? 5 : tool === "free-deck" ? 6 : 1);
   const [useBrand, setUseBrand] = useState(true);
+  // «ألوان هالتصميم»: one look of his identity for this design (his colours exactly, or a nearby look of the same brand)
+  const [variant, setVariant] = useState(0);
+  // «🎲 نوّع ألوان تصاميمي تلقائياً»: remembered on this device; each new design takes the next look of his identity (his own colours every 4th time)
+  const [autoLook, setAutoLook] = useState(false);
+  useEffect(() => { try { setAutoLook(localStorage.getItem("shaheen.autoLook") === "1"); } catch {} }, []);
+  const nextLook = () => { try { const n = (Number(localStorage.getItem("shaheen.lookTurn")) || 0) + 1; localStorage.setItem("shaheen.lookTurn", String(n)); return n % Math.max(1, brandLooks(brandColors).length); } catch { return 0; } };
   const [useLogo, setUseLogo] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -173,12 +181,21 @@ export function FreePostStart({ tool, costPerSlide, balance, hasKit, hasLogo, im
       {hasKit && !invite && !cvTool && (
         <div className="flex flex-col gap-2 text-[14px]">
           <label className="flex items-center gap-2"><input type="checkbox" checked={useBrand} onChange={(e) => setUseBrand(e.target.checked)} className="h-4 w-4" />{L("استخدم ألوان وخط هويتي التجارية")}</label>
+          {useBrand && brandLooks(brandColors).length > 1 && !invite && !cvTool && (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-semibold text-navy-900">{L("ألوان هالتصميم: هويتك، أو تغيير منها")}</span>
+              <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                {brandLooks(brandColors).map((v, i) => <LookCard key={v.name} name={i === 0 ? "ألوان هويتك" : v.name} colors={v.colors} on={!autoLook && variant === i} onClick={() => { setVariant(i); setAutoLook(false); try { localStorage.setItem("shaheen.autoLook", "0"); } catch {} }} />)}
+              </div>
+              <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" className="size-4" checked={autoLook} onChange={(e) => { setAutoLook(e.target.checked); try { localStorage.setItem("shaheen.autoLook", e.target.checked ? "1" : "0"); } catch {} }} />{L("🎲 نوّع ألوان تصاميمي تلقائياً (كل تصميم جديد بشكل مختلف من هويتي)")}</label>
+            </div>
+          )}
           {hasLogo && <label className="flex items-center gap-2"><input type="checkbox" checked={useBrand && useLogo} disabled={!useBrand} onChange={(e) => setUseLogo(e.target.checked)} className="h-4 w-4" />{L("حط شعاري على التصميم")}</label>}
         </div>
       )}
       {hasStyle && <label className="flex items-start gap-2.5 text-[14px]"><input type="checkbox" checked={useStyle} onChange={(e) => setUseStyle(e.target.checked)} className="mt-1 size-4" /><span><span className="font-semibold">{L("صمّم بأسلوبي ✨")}</span><span className="block text-[13px] text-subtle">{L("شاهين يستلهم من وصف ذوقك وصورك المرجعية المحفوظة في «هويتي».")}</span></span></label>}
       {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-800">{L(error)}</p>}
-      <button type="button" disabled={busy || upBusy || idea.trim().length < 10 || balance < cost || (canPhoto && photo === "upload" && !up)} onClick={() => send({ tool, idea, aspect, slides, useBrand, useLogo, useStyle, ...(carousel && photo === "slides" && picCount ? { photo: "slides", slidePics: picsN, photoDesc } : canPhoto && (photo === "ai" || photo === "bg" || (photo === "full" && !carousel)) ? { photo, photoDesc } : canPhoto && photo === "upload" && up ? { photo: "upload", photoPath: up.path } : {}) })} className="btn btn-gold w-full py-3.5 disabled:opacity-50">{busy ? L("جاري الإرسال…") : LT(`✨ صمّم (${cost} ريشة)`, `✨ Design (${cost} credits)`)}</button>
+      <button type="button" disabled={busy || upBusy || idea.trim().length < 10 || balance < cost || (canPhoto && photo === "upload" && !up)} onClick={() => send({ tool, idea, aspect, slides, useBrand, useLogo, useStyle, variant: useBrand ? (autoLook ? nextLook() : variant) : 0, ...(carousel && photo === "slides" && picCount ? { photo: "slides", slidePics: picsN, photoDesc } : canPhoto && (photo === "ai" || photo === "bg" || (photo === "full" && !carousel)) ? { photo, photoDesc } : canPhoto && photo === "upload" && up ? { photo: "upload", photoPath: up.path } : {}) })} className="btn btn-gold w-full py-3.5 disabled:opacity-50">{busy ? L("جاري الإرسال…") : LT(`✨ صمّم (${cost} ريشة)`, `✨ Design (${cost} credits)`)}</button>
       {balance < cost && <p className="text-center text-[13px] text-red-700">{L("رصيدك من الريش ما يكفي.")}</p>}
       <p className="text-center text-[12.5px] leading-6 text-subtle">{L("أداة تجريبية: التصميم يكتبه الذكاء الاصطناعي من الصفر، فمرة يطلع ممتاز ومرة يحتاج تعديل بالكلام. إذا فشل ترجع الريش تلقائياً.")}</p>
     </div>

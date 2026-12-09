@@ -9,7 +9,8 @@ import { LogoCropper } from "@/components/app/LogoCropper";
 import { uploadImage } from "@/components/app/DesignStart";
 import { FontPicker } from "./FontPicker";
 import { PhotoCropper } from "./PhotoCropper";
-import { brandVariants } from "@/design/brandVariants";
+import { brandLooks } from "@/design/brandVariants";
+import { LookCard } from "./LookCard";
 import { lum, mix } from "@/design/spec";
 import { RetentionNote } from "@/components/app/RetentionNote";
 
@@ -105,11 +106,12 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
   const colors = useMemo(() => (raw ? extractColors(raw) : []), [raw]);
   const colorName = useMemo(() => (raw ? colorLabels(raw, colors) : {}), [raw, colors]);
   // «ألوان هويتك»: 3 looks of the saved identity, mapped onto the colours this design uses (by the name the design gave each one, else by lightness)
-  const variants = useMemo(() => brandVariants(brandColors), [brandColors]);
-  const applyVariant = (v: { bg: string; ink: string; accent: string; soft: string }, idx: number) => {
+  const variants = useMemo(() => brandLooks(brandColors), [brandColors]);
+  const [lookOn, setLookOn] = useState<number | null>(null);
+  const applyVariant = (v: { bg: string; ink: string; accent: string; soft: string }, idx: number, prim?: string) => {
     // the three looks must differ on the slide itself, and in a design the slide is painted with its MAIN colour:
     // 0 = the identity as saved (main colour is the surface), 1 = light (a pale tint of it is the surface), 2 = deep (a dark shade is the surface)
-    const primary = idx === 1 ? mix(v.accent, "#FFFFFF", 0.88) : idx === 2 ? mix(v.bg, "#FFFFFF", 0.1) : v.accent;
+    const primary = prim ?? (idx === 1 ? mix(v.accent, "#FFFFFF", 0.88) : idx === 2 ? mix(v.bg, "#FFFFFF", 0.1) : v.accent);
     const ratio = (a: string, b: string) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
     const role = (k: string) => colorName[k]?.[0] ?? "";
     // structural roles follow the identity; every other colour (an icon, a clock, a highlight, a tint) is "free": it keeps its own colour
@@ -412,20 +414,17 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
           <section className="card flex flex-col gap-3 p-5">
             <Sub>{L("الألوان")}</Sub>
             {variants.length > 0 && <>
-              <p className="text-[12.5px] text-subtle">{L("ألوان هويتك (3 أشكال من نفس اللون)")}</p>
-              <div className="flex flex-wrap gap-2">
-                {variants.map((p, vi) => (
-                  <button key={p.name} type="button" onClick={() => applyVariant(p.colors, vi)} className="flex items-center gap-1.5 rounded-full border border-gold-500 bg-white py-1 pe-3 ps-1 text-[13px] font-semibold">
-                    <span className="flex overflow-hidden rounded-full">{[p.colors.bg, p.colors.accent, p.colors.ink].map((c, i) => <span key={i} className="h-6 w-4" style={{ background: c }} />)}</span>{L(p.name)}
-                  </button>
-                ))}
+              <p className="text-[12.5px] text-subtle">{L("الأولى ألوان هويتك، والباقي تغييرات من نفس الهوية. وتحت تقدر تغيّر كل لون لحاله.")}</p>
+              <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                {variants.map((p, vi) => <LookCard key={p.name} name={vi === 0 ? "ألوان هويتك" : p.name} colors={p.colors} on={lookOn === vi} onClick={() => { applyVariant(p.colors, vi, p.primary); setLookOn(vi); }} />)}
               </div>
             </>}
             <div className="flex flex-wrap gap-3">
               {colors.map((c) => (
                 <label key={c} className="flex items-center gap-2 rounded-xl border border-line px-2.5 py-1.5 text-[13px] font-semibold text-navy-900">
-                  <input type="color" value={hex[c] ?? c} onChange={(e) => { setHex((p) => ({ ...p, [c]: e.target.value })); touch(); }} className="h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0" aria-label={LT(colorName[c]?.[0] ?? "لون", colorName[c]?.[1] ?? "Colour")} />
-                  {LT(colorName[c]?.[0] ?? "لون", colorName[c]?.[1] ?? "Colour")}
+                  <input type="color" value={hex[c] ?? c} onChange={(e) => { setHex((p) => ({ ...p, [c]: e.target.value })); setLookOn(null); touch(); }} className="h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0" aria-label={LT(colorName[c]?.[0] ?? "لون", colorName[c]?.[1] ?? "Colour")} />
+                  <span className="flex flex-col gap-0.5">{LT(colorName[c]?.[0] ?? "لون", colorName[c]?.[1] ?? "Colour")}
+                    <HexBox value={hex[c] ?? c} onChange={(v) => { setHex((p) => ({ ...p, [c]: v })); setLookOn(null); touch(); }} /></span>
                 </label>
               ))}
             </div>
@@ -496,4 +495,13 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
       </section>
     </div>
   );
+}
+
+/** a colour by its code: type #1A2B3C (or without #); it applies once the code is complete */
+function HexBox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [t, setT] = useState(value.toUpperCase());
+  useEffect(() => { setT(value.toUpperCase()); }, [value]);
+  return <input dir="ltr" value={t} maxLength={7} spellCheck={false} aria-label="HEX" className="w-[78px] rounded-md border border-line bg-transparent px-1.5 py-0.5 font-mono text-[12px] font-normal"
+    onChange={(e) => { const v = e.target.value.trim(); setT(v); const h = v.startsWith("#") ? v : `#${v}`; if (/^#[0-9a-f]{6}$/i.test(h)) onChange(h.toLowerCase()); }}
+    onBlur={() => setT(value.toUpperCase())} />;
 }

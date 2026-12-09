@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { withClock } from "@/lib/gemClock";
 import { fontCssFor } from "@/lib/iframeFonts";
+import { LookRow, HexBox } from "@/components/app/LookRow";
 import { applyEdits, applyEls, applyAdds, extractColors, extractTexts, type ElEdit, type AddCard, type AddKind } from "@/lib/htmlKit";
 import { LOTTIE_IDS } from "@/lib/lottieIds";
 import { ClipOverlay, type LiveClip } from "@/components/app/ClipOverlay";
@@ -424,7 +425,8 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
         </div>}
 
         {tab === "colors" && <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-2.5">{colors.map((c) => <label key={c} className="flex cursor-pointer flex-col gap-1.5 rounded-xl border border-line bg-white px-3 py-2.5 text-[13px]"><span className="font-semibold">{L("لون")}</span><span className="relative flex h-10 items-center justify-center rounded-xl border border-line text-[11px] font-bold" dir="ltr" style={{ background: hex[c] ?? c, color: "#fff", textShadow: "0 1px 2px rgba(0,0,0,.6)" }}>{(hex[c] ?? c).toUpperCase()}<input type="color" value={hex[c] ?? c} onChange={(e) => { const v = e.target.value; setHex((p) => ({ ...p, [c]: v })); setDirty(true); }} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" aria-label={L("لون")} /></span></label>)}</div>
+          <LookRow pageColors={colors} onApply={(m) => { setHex((p) => ({ ...p, ...m })); setDirty(true); }} />
+          <div className="grid grid-cols-2 gap-2.5">{colors.map((c) => <label key={c} className="flex cursor-pointer flex-col gap-1.5 rounded-xl border border-line bg-white px-3 py-2.5 text-[13px]"><span className="font-semibold">{L("لون")}</span><span className="relative flex h-10 items-center justify-center rounded-xl border border-line text-[11px] font-bold" dir="ltr" style={{ background: hex[c] ?? c, color: "#fff", textShadow: "0 1px 2px rgba(0,0,0,.6)" }}>{(hex[c] ?? c).toUpperCase()}<input type="color" value={hex[c] ?? c} onChange={(e) => { const v = e.target.value; setHex((p) => ({ ...p, [c]: v })); setDirty(true); }} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" aria-label={L("لون")} /></span><HexBox value={hex[c] ?? c} onChange={(v) => { setHex((p) => ({ ...p, [c]: v })); setDirty(true); }} /></label>)}</div>
           <p className="text-[12px] text-subtle">{L("تغيير اللون يطبّق على كل مقاطع الفيديو.")}</p>
           {Object.keys(hex).length > 0 && <button type="button" className="btn btn-outline self-start px-3 py-1.5 text-[14px]" onClick={() => setHex({})}>↩️ {L("رجّع الألوان الأصلية")}</button>}
         </div>}

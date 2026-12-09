@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/server/auth";
 import { guardContent } from "@/lib/server/moderation";
 import { cleanColors, FREE_FONTS } from "@/lib/server/freeMotion";
 import { cleanEls, cleanPostAdds } from "@/lib/htmlKit";
+import { brandLooks } from "@/design/brandVariants";
 import { geminiImage } from "@/lib/providers/google";
 import { falImages, falRun } from "@/lib/providers/fal";
 import { saveFromUrl, saveResult } from "@/lib/providers/storage";
@@ -217,9 +218,15 @@ export async function POST(req: Request) {
     input = {
       kind: "post", mode: "new", idea, aspect, slides,
       brand: { name: clean(kit?.business_name, 60), contact: clean(kit?.handle, 60), instagram: clean(kit?.instagram, 120) }, // contact = his phone / handle from the brand kit, written into the design as it is
-      colors: cols.length >= 2 ? cleanColors({ bg: cols[0], accent: cols[1], text: cols[2] ?? "#FFFFFF" }) : null,
-      // (287) the palette's helpers: cards, a second accent and a light helper (only #rrggbb, from his own brand kit)
-      helpers: cols.length >= 2 ? { ...(cols[3] ? { soft: cols[3] } : {}), ...(cols[4] ? { a2: cols[4] } : {}), ...(cols[5] ? { hl: cols[5] } : {}) } : null,
+      // «ألوان هالتصميم» (287): his identity as saved (0), or one nearby look of the same brand, worked out here from his own brand kit
+      ...((() => {
+        if (cols.length < 2) return { colors: null, helpers: null };
+        const vi = Math.round(Number(b.variant) || 0);
+        const v = vi > 0 ? brandLooks(cols)[vi] : undefined;
+        if (v) return { colors: cleanColors({ bg: v.colors.bg, accent: v.colors.accent, text: v.colors.ink }), helpers: { soft: v.colors.soft, ...(cols[4] ? { a2: cols[4] } : {}), ...(cols[5] ? { hl: cols[5] } : {}) }, variant: v.name };
+        // (287) the palette's helpers: cards, a second accent and a light helper (only #rrggbb, from his own brand kit)
+        return { colors: cleanColors({ bg: cols[0], accent: cols[1], text: cols[2] ?? "#FFFFFF" }), helpers: { ...(cols[3] ? { soft: cols[3] } : {}), ...(cols[4] ? { a2: cols[4] } : {}), ...(cols[5] ? { hl: cols[5] } : {}) } };
+      })()),
       font: FREE_FONTS.includes(String(kit?.font)) ? String(kit?.font) : "Cairo",
       logoPath: b.useLogo !== false && logo.startsWith(`${user.id}/`) && !logo.includes("..") ? logo : null,
     };

@@ -24,6 +24,7 @@ import "@fontsource/changa/arabic-400.css";
 import "@fontsource/changa/arabic-700.css";
 import "@fontsource/amiri/arabic-400.css";
 import "@fontsource/amiri/arabic-700.css";
+import { LookRow, HexBox } from "@/components/app/LookRow";
 import { applyAdds, applyEdits, applyEls, applyFont, applyLogo, currentFont, extractColors, extractTexts, injectShots, type AddCard } from "@/lib/htmlKit";
 import { FxTimeline, type TlPick, type TlRow } from "@/components/app/FxTimeline";
 import { injectLibs } from "@/lib/fxCaps";
@@ -385,7 +386,8 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
           </G>
           <G on={rail === "design"}>
           <Card more open title={L("تعديل الألوان")} icon="🎨">
-            {colors.length === 0 ? <p className="text-[13px] text-subtle">{L("ما لقينا ألوان قابلة للتعديل بهذا التصميم.")}</p> : (
+            {colors.length === 0 ? <p className="text-[13px] text-subtle">{L("ما لقينا ألوان قابلة للتعديل بهذا التصميم.")}</p> : (<>
+              <LookRow pageColors={colors} onApply={(m) => setHex({ ...hex, ...m })} />
               <div className="grid grid-cols-2 gap-2.5">
                 {colors.map((c) => (
                   <label key={c} className="flex cursor-pointer flex-col gap-1.5 rounded-xl border border-line bg-white px-3 py-2.5 text-[13px]">
@@ -393,10 +395,11 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
                       {(hex[c] ?? c).toUpperCase()}
                       <input type="color" value={hex[c] ?? c} onChange={(e) => setHex({ ...hex, [c]: e.target.value })} aria-label={c} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
                     </span>
+                    <HexBox value={hex[c] ?? c} onChange={(v) => setHex({ ...hex, [c]: v })} />
                   </label>
                 ))}
               </div>
-            )}
+            </>)}
           </Card>
 
           <Card more open title={L("تغيير الخط")} icon="🔤">
