@@ -80,9 +80,9 @@ export async function POST(req: Request) {
   const admin = createAdminClient();
   const from = uuid(b.from);
   // an edit stays in the tool of the design it edits; a new design names its tool (post or carousel)
-  let src: { id: string; title: string | null; tool_id: string; input: unknown } | null = null;
+  let src: { id: string; title: string | null; tool_id: string; input: unknown; credits_charged?: number | null } | null = null;
   if (from) {
-    const r = await admin.from("jobs").select("id,title,tool_id,input").eq("id", from).eq("user_id", user.id).in("tool_id", TOOLS).eq("status", "done").maybeSingle();
+    const r = await admin.from("jobs").select("id,title,tool_id,input,credits_charged").eq("id", from).eq("user_id", user.id).in("tool_id", TOOLS).eq("status", "done").maybeSingle();
     src = r.data;
     if (!src) return NextResponse.json({ error: "التصميم غير موجود." }, { status: 404 });
   }
@@ -131,11 +131,13 @@ export async function POST(req: Request) {
     } catch (e) { console.error("free-post new photo", e); return NextResponse.json({ error: "ما قدرنا نرسم الصورة الحين، وما انخصم شي. جرّب مرة ثانية." }, { status: 502 }); }
     const post = { ...(inp.post ?? {}), ...(isBg ? { bgPaths: bgs.map((x, i) => (i === slide - 1 ? path : x)) } : { photoPath: path }) };
     // claimed only while it is «done»: the design is drawn again (free) with the new picture and the edits he saved
-    const { data: won } = await admin.from("jobs").update({ status: "queued", progress: 0, error: null, input: { ...inp, post, mode: "restyle", prevEdits: inp.edits ?? null, ...(b.apply !== undefined ? { edits: cleanEdits(b.apply, user.id) } : {}), photoChanges: (Number((inp as { photoChanges?: number }).photoChanges) || 0) + 1 }, updated_at: new Date().toISOString() }).eq("id", src.id).eq("status", "done").select("id");
+    const { data: won } = await admin.from("jobs").update({ status: "queued", progress: 0, error: null, input: { ...inp, post, mode: "restyle", prevEdits: inp.edits ?? null, prevPost: inp.post ?? null, photoCharge: cost, ...(b.apply !== undefined ? { edits: cleanEdits(b.apply, user.id) } : {}), photoChanges: (Number((inp as { photoChanges?: number }).photoChanges) || 0) + 1 }, updated_at: new Date().toISOString() }).eq("id", src.id).eq("status", "done").select("id");
     if (!won?.length) return NextResponse.json({ error: "التصميم قيد الرسم، لحظات." }, { status: 409 });
     if (cost > 0) {
       const { error: payErr } = await admin.rpc("spend_credits", { p_user: user.id, p_amount: cost, p_job: src.id });
       if (payErr) console.error("free-post new photo charge", payErr.message);
+      // spend_credits writes this price on the job: the design keeps its own price (the picture is in the ledger with the job's id)
+      else await admin.from("jobs").update({ credits_charged: Math.max(0, Number(src.credits_charged) || 0) }).eq("id", src.id);
     }
     return NextResponse.json({ jobId: src.id, cost });
   }

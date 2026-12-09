@@ -2297,7 +2297,7 @@ async function postJob(job) {
     }
     if (restyle) {
       const old = ((job.output ?? (await db.from("jobs").select("output").eq("id", job.id).maybeSingle()).data?.output)?.files ?? []).map((f) => f.path).filter(own);
-      await db.from("jobs").update({ status: "done", progress: 100, error: null, output: { files }, input: { ...inp, mode: "done" }, updated_at: now() }).eq("id", job.id);
+      await db.from("jobs").update({ status: "done", progress: 100, error: null, output: { files }, input: { ...inp, mode: "done", photoCharge: 0, prevPost: null }, updated_at: now() }).eq("id", job.id);
       if (old.length) await db.storage.from("results").remove(old).catch(() => {});
     } else {
       const htmlPath = `${base}/post.html`;
@@ -2309,7 +2309,13 @@ async function postJob(job) {
     console.log("post drawn", job.id, n, inp.mode);
   } catch (e) {
     // a free studio save that failed keeps the design as it was (nothing was charged, nothing is lost)
-    if (restyle) { console.error("post restyle failed", job.id, e?.message ?? e); await db.from("jobs").update({ status: "done", progress: 100, error: "RESTYLE_FAILED", input: { ...inp, mode: "done", edits: inp.prevEdits ?? null }, updated_at: now() }).eq("id", job.id); }
+    if (restyle) {
+      console.error("post restyle failed", job.id, e?.message ?? e);
+      // «🔄 غيّر الصورة»: the design stays with its old picture, and the picture's price goes back to the customer (once)
+      const pc = Math.max(0, Math.round(Number(inp.photoCharge) || 0));
+      await db.from("jobs").update({ status: "done", progress: 100, error: "RESTYLE_FAILED", input: { ...inp, mode: "done", edits: inp.prevEdits ?? null, ...(inp.prevPost ? { post: inp.prevPost } : {}), photoCharge: 0 }, updated_at: now() }).eq("id", job.id);
+      if (pc > 0) await db.rpc("grant_credits", { p_user: job.user_id, p_amount: pc, p_reason: "refund", p_ref: `post-photo:${job.id}:${inp.photoChanges ?? 0}` }).then(() => null, () => null);
+    }
     else await fail(job, e);
   }
 }
@@ -2327,9 +2333,13 @@ async function recoverStale(minutes) {
   for (const j of sites ?? []) await db.from("jobs").update({ status: "failed", error: "site: worker restarted", updated_at: now() }).eq("id", j.id);
   const { data: fxs } = await db.from("jobs").select("id").eq("tool_id", "free-montage").eq("status", "running").lt("updated_at", cutoff); // «مونتاج مبتكر»: a stopped job is refunded (the customer starts it again)
   for (const j of fxs ?? []) { await db.from("jobs").update({ status: "failed", error: "WORKER_RESTARTED", updated_at: now() }).eq("id", j.id); await db.rpc("refund_job", { p_job: j.id }); }
-  const { data: posts } = await db.from("jobs").select("id,input").in("tool_id", POST_TOOLS).eq("status", "running").lt("updated_at", cutoff);
+  const { data: posts } = await db.from("jobs").select("id,user_id,input").in("tool_id", POST_TOOLS).eq("status", "running").lt("updated_at", cutoff);
   for (const j of posts ?? []) {
-    if (j.input?.mode === "restyle") await db.from("jobs").update({ status: "done", progress: 100, error: "RESTYLE_FAILED", input: { ...j.input, mode: "done", edits: j.input.prevEdits ?? null }, updated_at: now() }).eq("id", j.id); // a free studio save: the design stays as it was
+    if (j.input?.mode === "restyle") { // a free studio save: the design stays as it was (a new picture's price goes back)
+      const pc = Math.max(0, Math.round(Number(j.input.photoCharge) || 0));
+      await db.from("jobs").update({ status: "done", progress: 100, error: "RESTYLE_FAILED", input: { ...j.input, mode: "done", edits: j.input.prevEdits ?? null, ...(j.input.prevPost ? { post: j.input.prevPost } : {}), photoCharge: 0 }, updated_at: now() }).eq("id", j.id);
+      if (pc > 0) await db.rpc("grant_credits", { p_user: j.user_id, p_amount: pc, p_reason: "refund", p_ref: `post-photo:${j.id}:${j.input.photoChanges ?? 0}` }).then(() => null, () => null);
+    }
     else { await db.from("jobs").update({ status: "failed", error: "WORKER_RESTARTED", updated_at: now() }).eq("id", j.id); await db.rpc("refund_job", { p_job: j.id }); }
   }
   const { data: frees } = await db.from("jobs").select("id,input,output").eq("tool_id", "free-motion").eq("status", "running").lt("updated_at", cutoff);
