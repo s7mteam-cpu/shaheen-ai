@@ -1,7 +1,7 @@
 "use client";
 import { L, LT } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { applyEdits, applyEls, applyFont, applyLogo, currentFont, extractColors, extractTexts, injectShots } from "@/lib/htmlKit";
+import { applyEdits, applyEls, applyFont, applyLogo, applyPostAdds, currentFont, extractColors, extractTexts, injectShots, type PostAdd } from "@/lib/htmlKit";
 import { withClock } from "@/lib/gemClock";
 import { fontCssFor } from "@/lib/iframeFonts";
 import { LogoDrag, LogoSize, type LogoBox } from "@/components/app/LogoDrag";
@@ -16,7 +16,7 @@ type El = { hide?: boolean; s: number; x: number; y: number; f?: string };
 export type PostData = {
   status: "done"; title: string; aspect: string; editCost: number; slides: number; htmlUrl: string; pdfUrl?: string; photoUrl?: string; savesLeft: number; bgSlides?: number; photoCost?: number;
   images: { url: string; download: string }[];
-  edits: { texts: Record<string, string>; hex: Record<string, string>; font: string | null; els: ({ sel: string } & El)[] } | null;
+  edits: { texts: Record<string, string>; hex: Record<string, string>; font: string | null; els: ({ sel: string } & El)[]; adds?: PostAdd[] } | null;
   logo: { path: string; url: string; box: LogoBox; per?: Record<string, LogoBox & { off?: boolean }> } | null;
 };
 /** the page is laid out in these CSS sizes and drawn at full resolution by the video worker (same rule as worker/postflow.mjs → cssSize) */
@@ -59,6 +59,8 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
   const [hex, setHex] = useState<Record<string, string>>({});
   const [font, setFont] = useState("Cairo");
   const [els, setEls] = useState<Record<string, El>>({});
+  const [adds, setAdds] = useState<PostAdd[]>([]);
+  const [addSel, setAddSel] = useState<string | null>(null);
   const [logo, setLogo] = useState<{ path: string; url: string; box: LogoBox; per?: Record<string, LogoBox & { off?: boolean }> } | null>(data.logo);
   const [logoData, setLogoData] = useState<{ url: string; src: string } | null>(null);
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -149,8 +151,9 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
     setHex(Object.fromEntries(colors.map((c) => [c, /^#[0-9a-f]{6}$/i.test(String(e?.hex?.[c])) ? String(e!.hex[c]) : c])));
     setFont(e?.font || currentFont(raw));
     setEls(Object.fromEntries((e?.els ?? []).map((x) => [x.sel, { hide: x.hide, s: x.s ?? 1, x: x.x ?? 0, y: x.y ?? 0, ...((x as { f?: string }).f ? { f: (x as { f?: string }).f } : {}) }])));
+    setAdds(Array.isArray(e?.adds) ? e!.adds! : []);
   }, [raw]); // eslint-disable-line react-hooks/exhaustive-deps
-  const elFonts = useMemo(() => [...new Set(Object.values(els).map((e) => e.f).filter((f): f is string => !!f && f !== font))], [els, font]);
+  const elFonts = useMemo(() => [...new Set([...Object.values(els).map((e) => e.f), ...adds.map((a) => a.font)].filter((f): f is string => !!f && f !== font))], [els, adds, font]);
   useEffect(() => { let dead = false; for (const f of elFonts) if (!fontCss[f]) fontCssFor(f).then((css) => { if (!dead && css) setFontCss((p) => (p[f] === css ? p : { ...p, [f]: css })); }); return () => { dead = true; }; }, [elFonts]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { let dead = false; fontCssFor(font).then((css) => { if (!dead && css) setFontCss((p) => (p[font] === css ? p : { ...p, [font]: css })); }); return () => { dead = true; }; }, [font]);
   // the sealed preview cannot open a signed link, so it gets the logo picture itself (data:)
@@ -187,6 +190,7 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
         let p = applyEdits(raw, { texts: vals, hex });
         p = applyFont(p, font);
         p = applyEls(p, elList);
+        p = applyPostAdds(p, adds);
         p = applyLogo(p, logo && logoSrc && !logoOff ? { src: logoSrc, ...logoBox } : null);
         p = injectShots(p, photoData ? { photo: photoData } : null);
         const extra = [font, ...elFonts].map((f) => (fontCss[f] ? `<style>${fontCss[f]}</style>` : "")).join("") + slideCss(slide, PW, PH);
@@ -194,7 +198,7 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
       } catch { setError(L("تعذّر تطبيق التعديل")); }
     }, 180);
     return () => clearTimeout(id);
-  }, [raw, vals, hex, font, logo, logoSrc, fontCss, elList, slide, PW, PH, photoData, elFonts]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [raw, vals, hex, font, logo, logoSrc, fontCss, elList, slide, PW, PH, photoData, elFonts, adds]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (doc) setPages((p) => [...p.filter((x) => x.rev === front), { rev, html: withClock(doc, 0, false, 1) }].slice(-2)); }, [doc, rev]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = (r: number, el: HTMLIFrameElement | null) => { if (r === (front || pages[0]?.rev)) iframe.current = el ?? iframe.current; };
   const ready = (r: number, el: HTMLIFrameElement) => { if (r < front) return; iframe.current = el; setFront(r); setPages((p) => p.filter((x) => x.rev >= r)); setTimeout(() => sendPickRef.current(), 0); };
@@ -234,7 +238,7 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
     } catch (e) { setError(e instanceof Error ? e.message : "تعذّر إرسال الطلب."); }
     finally { setBusy(false); }
   }
-  const applyNow = () => ({ texts: vals, hex, font, els: elList, logo: logo ? { on: true, path: logo.path, box: logo.box, ...(logo.per ? { per: logo.per } : {}) } : { on: false } });
+  const applyNow = () => ({ texts: vals, hex, font, els: elList, adds, logo: logo ? { on: true, path: logo.path, box: logo.box, ...(logo.per ? { per: logo.per } : {}) } : { on: false } });
   const save = () => post({ from: jobId, apply: applyNow() }, "save");
   const photoSlide = !data.photoUrl && (data.bgSlides ?? 0) > 0 ? slide : 0;
   const [upBusy, setUpBusy] = useState(false);
@@ -310,6 +314,44 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
                   : <input value={vals[f.key] ?? ""} maxLength={300} onChange={(e) => { setVals((p) => ({ ...p, [f.key]: e.target.value })); touch(); }} className="field" aria-label={f.label} />}
               </div>
             ))}
+          </section>
+          <section className="card flex flex-col gap-3 p-5">
+            <div className="flex items-center justify-between gap-2">
+              <Sub>{L("➕ أضف نص")}</Sub>
+              <button type="button" disabled={adds.length >= 12} className="btn btn-outline px-4 py-2 text-[14px] disabled:opacity-50" onClick={() => { const id = `a${Date.now().toString(36).slice(-6)}`; setAdds((p) => [...p, { id, slide, text: L("نص جديد"), x: 0.5, y: 0.5, size: 56, color: "#111111", bold: true }]); setAddSel(id); touch(); }}>{L("➕ نص جديد")}</button>
+            </div>
+            {adds.filter((a) => a.slide === slide).length === 0 && <p className="text-[13px] text-subtle">{data.slides > 1 ? LT(`ما في نصوص مضافة على الشريحة ${slide}.`, `No added text on slide ${slide}.`) : L("اكتب أي نص تبيه وحطّه وين ما تبي على التصميم.")}</p>}
+            {adds.filter((a) => a.slide === slide).map((a) => {
+              const set = (ch: Partial<PostAdd>) => { setAdds((p) => p.map((x) => (x.id === a.id ? { ...x, ...ch } : x))); touch(); };
+              const open = addSel === a.id;
+              return (
+                <div key={a.id} className={`flex flex-col gap-2.5 rounded-xl border p-3 ${open ? "border-gold-500 bg-gold-500/5" : "border-line"}`}>
+                  <div className="flex items-center gap-2">
+                    <input value={a.text} maxLength={200} onFocus={() => setAddSel(a.id)} onChange={(e) => set({ text: e.target.value })} className="field flex-1" aria-label={L("النص")} />
+                    <button type="button" className="chip" aria-label={L("احذف النص")} onClick={() => { setAdds((p) => p.filter((x) => x.id !== a.id)); touch(); }}>🗑</button>
+                  </div>
+                  {!open ? <button type="button" className="w-fit text-[13px] font-semibold text-navy-700 underline" onClick={() => setAddSel(a.id)}>{L("مكانه وحجمه وخطه")}</button> : <>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="text-[13px] font-semibold text-navy-900">{L("المكان")}</span>
+                      <div dir="ltr" className="grid w-[96px] grid-cols-3 gap-1">{[0.15, 0.5, 0.85].flatMap((yy) => [0.15, 0.5, 0.85].map((xx) => <button key={`${xx}${yy}`} type="button" aria-label={L("ضعه هنا")} onClick={() => set({ x: xx, y: yy })} className={`h-7 rounded border ${Math.abs(a.x - xx) < 0.05 && Math.abs(a.y - yy) < 0.05 ? "border-gold-500 bg-gold-500" : "border-line bg-white dark:bg-transparent"}`} />))}</div>
+                      <div className="flex min-w-[160px] flex-1 flex-col gap-1.5 text-[12.5px] text-subtle">
+                        <label className="flex items-center gap-2">{L("يمين / يسار")}<input type="range" min={2} max={98} value={Math.round(a.x * 100)} onChange={(e) => set({ x: Number(e.target.value) / 100 })} className="flex-1" /></label>
+                        <label className="flex items-center gap-2">{L("فوق / تحت")}<input type="range" min={2} max={98} value={Math.round(a.y * 100)} onChange={(e) => set({ y: Number(e.target.value) / 100 })} className="flex-1" /></label>
+                      </div>
+                    </div>
+                    <label className="flex items-center gap-2 text-[13px] text-navy-900">{L("الحجم")}<input type="range" min={14} max={200} value={a.size} onChange={(e) => set({ size: Number(e.target.value) })} className="flex-1" /><span className="w-9 text-subtle">{a.size}</span></label>
+                    <div className="flex flex-wrap items-center gap-3 text-[13px] font-semibold text-navy-900">
+                      <label className="flex items-center gap-2">{L("لون النص")}<input type="color" value={a.color} onChange={(e) => set({ color: e.target.value })} className="h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0" /></label>
+                      <label className="flex items-center gap-2"><input type="checkbox" className="size-4" checked={!!a.bg} onChange={(e) => set({ bg: e.target.checked ? "#ffffff" : undefined })} />{L("خلفية وراه")}</label>
+                      {a.bg && <input type="color" value={a.bg} onChange={(e) => set({ bg: e.target.value })} className="h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0" aria-label={L("لون الخلفية")} />}
+                      <label className="flex items-center gap-2"><input type="checkbox" className="size-4" checked={a.bold} onChange={(e) => set({ bold: e.target.checked })} />{L("عريض")}</label>
+                    </div>
+                    <div className="flex flex-col gap-1.5"><span className="text-[13px] font-semibold text-navy-900">{L("خط النص")}</span><FontPicker value={a.font ?? font} onChange={(id) => set({ font: id === font ? undefined : id })} /></div>
+                    <button type="button" className="w-fit text-[13px] font-semibold text-navy-700 underline" onClick={() => setAddSel(null)}>{L("تم")}</button>
+                  </>}
+                </div>
+              );
+            })}
           </section>
           <section className="card flex flex-col gap-3 p-5">
             <Sub>{L("الألوان")}</Sub>

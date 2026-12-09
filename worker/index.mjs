@@ -30,7 +30,7 @@ import { normalizeTemplate, verifyTemplate } from "./ingest.mjs";
 import { buildPreview } from "./freepreview.mjs";
 import { recordHtml, htmlStills, htmlPreviewDoc, htmlPdf } from "./htmlrec.mjs";
 import { FONT_LIB, FONT_IDS, freeFontCss } from "./fontlib.mjs";
-import { extractTexts, extractColors, applyEdits, applyFont, applyLogo, applyEls, applyAdds, injectShots } from "./htmlkit.mjs";
+import { extractTexts, extractColors, applyEdits, applyFont, applyLogo, applyEls, applyAdds, applyPostAdds, injectShots } from "./htmlkit.mjs";
 import { prepareHtml } from "./htmlprep.mjs";
 import { normalizeLibs, planVideo, geminiHtml, geminiEdit, geminiPrompt, unsafeHtml, missingContacts, sentencesOf, timeScenes } from "./gemflow.mjs";
 import { resolveAssets } from "./assets.mjs";
@@ -2026,7 +2026,7 @@ function postEdits(html, ed) {
   const hex = {}; for (const [k, v] of Object.entries(ed.hex ?? {})) if (/^#[0-9a-f]{6}$/i.test(k) && /^#[0-9a-f]{6}$/i.test(String(v))) hex[k] = String(v);
   let p = applyEdits(html, { texts, hex });
   if (typeof ed.font === "string") p = applyFont(p, ed.font);
-  return applyEls(p, ed.els);
+  return applyPostAdds(applyEls(p, ed.els), ed.adds); // «➕ أضف نص»: his own lines, at the end of their slide
 }
 /** reference pictures of the customer's field (strong ready-made templates, kept in worker/refs/<field>/): the designer LOOKS at 3 of them for the feel and strength, never copies. A field without its own folder borrows the nearest one. */
 const REF_FALLBACK = { education: "coach", teacher: "coach", driving: "coach" };

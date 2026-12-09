@@ -126,6 +126,39 @@ export function applyEls(html, list) {
 
 export const looksHtml = (s) => /<(!doctype html|html|body|div|svg|style|script)\b/i.test(s) && !/export\s+(const|function)\s+Free\b/.test(s);
 
+/** «➕ أضف نص» in the post studio: the customer's own lines on a slide. Plain text only (escaped), a font name, #rrggbb colours, clamped numbers.
+ *  Each line goes at the END of its slide (so the design's own element paths do not move), placed by its centre (fractions of the slide). Same code as src/lib/htmlKit.ts. */
+export function cleanPostAdds(list) {
+  const n = (v, d, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(Number(v)) ? Number(v) : d));
+  const hx = (v) => (/^#[0-9a-f]{6}$/i.test(String(v ?? "")) ? String(v).toLowerCase() : undefined);
+  const out = [];
+  for (const raw of Array.isArray(list) ? list.slice(0, 12) : []) {
+    const o = (raw ?? {});
+    const text = String(o.text ?? "").replace(/[<>&"'`\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 200);
+    if (!text) continue;
+    const font = /^[A-Za-z][A-Za-z0-9 ]{1,40}$/.test(String(o.font ?? "")) ? String(o.font) : undefined;
+    const bg = hx(o.bg);
+    out.push({ id: /^[a-z0-9]{1,12}$/i.test(String(o.id ?? "")) ? String(o.id) : `a${out.length + 1}`, slide: Math.round(n(o.slide, 1, 1, 8)), text, x: +n(o.x, 0.5, 0.02, 0.98).toFixed(4), y: +n(o.y, 0.5, 0.02, 0.98).toFixed(4), size: Math.round(n(o.size, 48, 12, 220)), ...(font ? { font } : {}), color: hx(o.color) ?? "#111111", ...(bg ? { bg } : {}), bold: o.bold !== false });
+  }
+  return out;
+}
+export function applyPostAdds(html, list) {
+  const adds = cleanPostAdds(list);
+  if (!adds.length) return html;
+  const tagOf = (a, pos) => `<div data-shadd="${a.id}" dir="auto" style="position:${pos};left:${(a.x * 100).toFixed(2)}%;top:${(a.y * 100).toFixed(2)}%;transform:translate(-50%,-50%);z-index:2147482000;max-width:92%;width:max-content;text-align:center;line-height:1.35;white-space:pre-wrap;font-size:${a.size}px;font-weight:${a.bold ? 800 : 500};color:${a.color};${a.font ? `font-family:'${a.font}',sans-serif;` : ""}${a.bg ? `background:${a.bg};padding:.25em .6em;border-radius:.4em;` : ""}">${a.text}</div>`;
+  let out = String(html);
+  const opens = [...out.matchAll(/<section\b[^>]*\bdata-slide\s*=\s*["']?(\d+)["']?[^>]*>/gi)];
+  if (!opens.length) { const tags = adds.filter((a) => a.slide === 1).map((a) => tagOf(a, "fixed")).join(""); return /<\/body>/i.test(out) ? out.replace(/<\/body>/i, tags + "</body>") : out + tags; }
+  // from the last slide back, so the places found before stay right
+  for (let k = opens.length - 1; k >= 0; k--) {
+    const i = Number(opens[k][1]); const mine = adds.filter((a) => a.slide === i); if (!mine.length) continue;
+    const start = opens[k].index ?? 0, stop = k + 1 < opens.length ? opens[k + 1].index ?? out.length : (out.search(/<\/body>/i) >= 0 ? out.search(/<\/body>/i) : out.length);
+    const close = out.lastIndexOf("</section>", stop); const at = close > start ? close : stop;
+    out = out.slice(0, at) + mine.map((a) => tagOf(a, "absolute")).join("") + out.slice(at);
+  }
+  return /<\/head>/i.test(out) ? out.replace(/<\/head>/i, "<style>:where(section.slide){position:relative}</style></head>") : out;
+}
+
 /** «فيديو مبتكر من موقعك»: the page marks where a real picture of the customer's website goes (<img data-shot="mobile|desktop">, no src);
  *  the pictures are put in only when the page is shown or drawn, so the saved page stays small and never carries a link. */
 export function injectShots(html, shots) {
