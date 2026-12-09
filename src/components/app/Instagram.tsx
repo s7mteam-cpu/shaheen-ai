@@ -52,12 +52,14 @@ export function IgLinkCard() {
 }
 
 /** «📤 انشر على إنستغرام» under a finished design or video: his caption, an optional AI label, then the send (with its progress) */
-export function IgPublish({ jobId, story = false, startOpen = false }: { jobId: string; story?: boolean; startOpen?: boolean }) {
+export function IgPublish({ jobId, story = false, startOpen = false, onSent }: { jobId: string; story?: boolean; startOpen?: boolean; onSent?: (ids: string[]) => void }) {
   const [s] = useIgLink();
   const [open, setOpen] = useState(startOpen);
   const [caption, setCaption] = useState("");
   const [ai, setAi] = useState(false);
-  const [asStory, setAsStory] = useState(story);
+  // where: «منشور» (a video goes as a reel) / «ستوري» / both
+  const [where, setWhere] = useState<"feed" | "story" | "both">(story ? "story" : "feed");
+  const asStory = where === "story";
   const [state, setState] = useState<{ st: "idle" | "sending" | "done" | "failed"; msg?: string; link?: string | null }>({ st: "idle" });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
@@ -76,27 +78,32 @@ export function IgPublish({ jobId, story = false, startOpen = false }: { jobId: 
   const nTags = tagsIn(caption).length;
   if (!s?.ready) return null;
   if (!s.linked) return <a href={`/api/instagram/connect?next=${encodeURIComponent(here())}`} className="btn btn-outline w-fit gap-2 px-4 py-2 text-[14px]"><IgGlyph />{L("اربط إنستغرام للنشر المباشر")}</a>;
-  const poll = (id: string) => {
+  const poll = (ids: string[]) => {
     timer.current = setTimeout(async () => {
-      const d = await fetch(`/api/instagram/publish?id=${id}`).then((r) => r.json()).catch(() => null);
-      if (d?.status === "done") setState({ st: "done", link: d.permalink });
-      else if (d?.status === "failed") setState({ st: "failed", msg: friendly(String(d.error ?? "")) });
-      else poll(id);
+      const all = await Promise.all(ids.map((id) => fetch(`/api/instagram/publish?id=${id}`).then((r) => r.json()).catch(() => null)));
+      const bad = all.find((d) => d?.status === "failed");
+      if (all.every((d) => d?.status === "done" || d?.status === "failed")) setState(bad ? { st: "failed", msg: friendly(String(bad.error ?? "")) } : { st: "done", link: all[0]?.permalink });
+      else poll(ids);
     }, 4000);
   };
   const send = async () => {
     setState({ st: "sending" });
-    const r = await fetch("/api/instagram/publish", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobId, caption, ai, kind: asStory ? "story" : "feed" }) }).catch(() => null);
+    const r = await fetch("/api/instagram/publish", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobId, caption, ai, kind: where }) }).catch(() => null);
     const d = r ? await r.json().catch(() => ({})) : {};
     if (!r?.ok || !d.id) { setState({ st: "failed", msg: L(d.error || "تعذّر النشر.") }); return; }
-    poll(String(d.id));
+    // the box closes; a small note follows the send (and «حالة النشر» keeps all of them)
+    setOpen(false);
+    const ids = (Array.isArray(d.ids) ? d.ids : [d.id]).map(String);
+    if (onSent) { onSent(ids); return; }
+    poll(ids);
   };
+  if (!open && state.st !== "idle") return <IgNote st={state.st} msg={state.msg} link={state.link} onClose={() => setState({ st: "idle" })} />;
   if (!open) return <button type="button" onClick={() => setOpen(true)} className="btn btn-gold w-fit gap-2 px-5 py-2.5"><IgGlyph />{L("انشر على إنستغرام")} <span dir="ltr" className="text-[12px] opacity-80">@{s.username}</span></button>;
   return (
     <div className="flex flex-col gap-2.5 rounded-2xl border border-line p-4">
       <span className="flex items-center gap-2 text-[14px] font-bold text-navy-900"><IgGlyph />{L("انشر على إنستغرام")} <span dir="ltr" className="font-normal text-subtle">@{s.username}</span></span>
       {!asStory && <>
-        <textarea value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={2200} rows={6} disabled={writing} className="field" placeholder={writing ? L("شاهين يكتب الكابشن…") : L("اكتب الكابشن والهاشتاقات…")} />
+        <textarea data-novoice value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={2200} rows={6} disabled={writing} className="field" placeholder={writing ? L("شاهين يكتب الكابشن…") : L("اكتب الكابشن والهاشتاقات…")} />
         <div className="flex flex-wrap items-center gap-3 text-[12.5px]">
           <button type="button" disabled={writing} onClick={write} className="btn btn-outline px-3 py-1.5 text-[13px] disabled:opacity-50">{writing ? L("يكتب…") : L("✨ اكتب لي كابشن ثاني (مجاناً)")}</button>
           <span className={nTags > MAX_TAGS ? "font-bold text-red-700" : "text-subtle"}>{L("الهاشتاقات")}: {nTags}/{MAX_TAGS}</span>
@@ -106,7 +113,11 @@ export function IgPublish({ jobId, story = false, startOpen = false }: { jobId: 
         {capErr && <p className="text-[12.5px] text-red-700">{capErr}</p>}
       </>}
       {asStory && <p className="text-[12.5px] text-subtle">{L("الستوري تنزل بدون كابشن ولا هاشتاقات.")}</p>}
-      <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" className="size-4" checked={asStory} onChange={(e) => setAsStory(e.target.checked)} />{L("انشره ستوري (لحسابات الأعمال فقط)")}</label>
+      <div className="flex flex-wrap items-center gap-2 text-[13.5px]">
+        <span className="font-semibold text-navy-900">{L("وين ينتشر؟")}</span>
+        {([["feed", "منشور"], ["story", "ستوري"], ["both", "الاثنين"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={where === k} onClick={() => setWhere(k)} className="chip">{L(l)}</button>)}
+      </div>
+      <p className="text-[12px] text-subtle">{L("الفيديو ينزل ريلز. الستوري لحسابات الأعمال، وفي الكاروسيل تنزل أول صورة بس.")}</p>
       <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" className="size-4" checked={ai} onChange={(e) => setAi(e.target.checked)} />{L("أضف علامة «مصنوع بالذكاء الاصطناعي» (اختياري)")}</label>
       {state.st === "failed" && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-[13.5px] text-red-800">{state.msg}</p>}
       {state.st === "done" ? <p role="status" className="rounded-xl border border-emerald-600/30 bg-emerald-50 px-3 py-2 text-[14px] font-semibold text-emerald-800">✓ {L("انتشر على حسابك")} {state.link && <a href={state.link} target="_blank" rel="noreferrer" className="underline">{L("افتحه")}</a>}</p>
@@ -125,14 +136,42 @@ function friendly(e: string) {
 export function IgCardButton({ jobId, story = false }: { jobId: string; story?: boolean }) {
   const [s] = useIgLink();
   const [open, setOpen] = useState(false);
+  const [sent, setSent] = useState<{ st: "sending" | "done" | "failed"; msg?: string; link?: string | null } | null>(null);
+  const t = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (t.current) clearTimeout(t.current); }, []);
+  const follow = (ids: string[]) => {
+    setOpen(false); setSent({ st: "sending" });
+    const tick = () => { t.current = setTimeout(async () => {
+      const all = await Promise.all(ids.map((id) => fetch(`/api/instagram/publish?id=${id}`).then((r) => r.json()).catch(() => null)));
+      const bad = all.find((d) => d?.status === "failed");
+      if (all.every((d) => d?.status === "done" || d?.status === "failed")) setSent(bad ? { st: "failed", msg: friendly(String(bad.error ?? "")) } : { st: "done", link: all[0]?.permalink });
+      else tick();
+    }, 4000); };
+    tick();
+  };
   if (!s?.ready) return null;
   return <>
+    {sent && <div className="fixed bottom-5 start-5 z-[80] max-w-[92vw]"><IgNote st={sent.st} msg={sent.msg} link={sent.link} onClose={() => setSent(null)} /></div>}
     <button type="button" aria-label={L("انشر على إنستغرام")} title={L("انشر على إنستغرام")} onClick={() => (s.linked ? setOpen(true) : (window.location.href = `/api/instagram/connect?next=${encodeURIComponent(here())}`))} className="btn min-h-[42px] gap-1.5 border border-line px-3 py-2 text-[13px] text-navy-900"><IgGlyph size={17} />{L("انشر")}</button>
     {open && <div role="dialog" aria-modal="true" className="fixed inset-0 z-[90] grid place-items-center bg-black/55 p-4" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
       <div className="card relative max-h-[90dvh] w-full max-w-lg overflow-auto p-4">
         <button type="button" aria-label={L("إغلاق")} onClick={() => setOpen(false)} className="absolute end-3 top-3 text-[18px] text-subtle">✕</button>
-        <IgPublish jobId={jobId} story={story} startOpen />
+        <IgPublish jobId={jobId} story={story} startOpen onSent={follow} />
       </div>
     </div>}
   </>;
+}
+
+/** the small note after «انشر الحين»: sending… → published (open it) / not published (why), with «تم» and a way to «حالة النشر» */
+function IgNote({ st, msg, link, onClose }: { st: string; msg?: string; link?: string | null; onClose: () => void }) {
+  return (
+    <div role="status" className={`flex flex-wrap items-center gap-2 rounded-full border px-4 py-2 text-[13.5px] font-semibold ${st === "done" ? "border-emerald-600/30 bg-emerald-50 text-emerald-800" : st === "failed" ? "border-red-300 bg-red-50 text-red-800" : "border-line bg-tint text-navy-900"}`}>
+      {st === "sending" && <span className="size-3.5 animate-spin rounded-full border-2 border-navy-700/30 border-t-navy-700" />}
+      <IgGlyph size={15} />
+      <span>{st === "sending" ? L("جاري النشر…") : st === "done" ? L("✓ تم النشر") : msg}</span>
+      {st === "done" && link && <a href={link} target="_blank" rel="noreferrer" className="underline">{L("افتحه")}</a>}
+      <a href="/app/published" className="text-navy-700 underline">{L("حالة النشر")}</a>
+      {st !== "sending" && <button type="button" onClick={onClose} className="rounded-full bg-white/70 px-2.5 py-0.5 text-[12.5px]">{L("تم")}</button>}
+    </div>
+  );
 }

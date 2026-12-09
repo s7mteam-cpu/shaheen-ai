@@ -12,9 +12,17 @@ function target(el: Element): el is HTMLTextAreaElement | HTMLInputElement {
   return false;
 }
 
+// each box has ONE counter: remembered per box, and put back right under it when React moved things around (it was showing twice)
+const mine = new WeakMap<Element, HTMLElement>();
 function paint(el: HTMLTextAreaElement | HTMLInputElement) {
   const max = el.maxLength, n = el.value.length;
-  let box = el.nextElementSibling as HTMLElement | null;
+  let box = mine.get(el) ?? null;
+  if (box && box.isConnected && el.nextElementSibling !== box) el.insertAdjacentElement("afterend", box);
+  if (!box || !box.isConnected) {
+    const near = el.nextElementSibling as HTMLElement | null;
+    box = near?.dataset.cc === "1" ? near : null;
+  }
+  if (box) mine.set(el, box);
   if (!box || box.dataset.cc !== "1") {
     box = document.createElement("div");
     box.dataset.cc = "1";
@@ -24,6 +32,7 @@ function paint(el: HTMLTextAreaElement | HTMLInputElement) {
     // «سجّل بصوتك»: the long boxes (descriptions) can be spoken instead of typed; a box can opt out with data-novoice
     if (el instanceof HTMLTextAreaElement && el.dataset.novoice === undefined) box.append(...voiceButtons(el));
     el.insertAdjacentElement("afterend", box);
+    mine.set(el, box);
   }
   const count = box.querySelector<HTMLElement>("[data-n]") ?? box;
   const txt = `${n.toLocaleString("en")} / ${max.toLocaleString("en")}`;

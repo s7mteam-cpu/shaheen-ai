@@ -19,7 +19,8 @@ export async function POST(req: Request) {
   const { data: job } = await admin.from("jobs").select("id,status,output").eq("id", jobId).eq("user_id", user.id).maybeSingle();
   if (!job || job.status !== "done") return NextResponse.json({ error: "التصميم مو جاهز للنشر." }, { status: 400 });
   if (!(await tokenFor(user.id))) return NextResponse.json({ error: "اربط حساب إنستغرام أولاً.", link: true }, { status: 400 });
-  const kind = b.kind === "story" ? "story" : "feed";
+  // where it goes: «منشور» (a video goes as a reel), «ستوري», or both (two sends)
+  const kind = b.kind === "story" ? "story" : b.kind === "both" ? "both" : "feed";
   const caption = kind === "story" ? "" : String(b.caption ?? "").replace(/\u0000/g, "").trim().slice(0, 2200); // a story has no caption and no hashtags
   if (tagsIn(caption).length > MAX_TAGS) return NextResponse.json({ error: `إنستغرام يسمح بـ${MAX_TAGS} هاشتاقات بس. احذف ${tagsIn(caption).length - MAX_TAGS} منها.` }, { status: 400 });
   if (caption) { const bad = await guardContent(user.id, { text: caption }, "ig-caption"); if (bad) return bad; }
@@ -27,12 +28,14 @@ export async function POST(req: Request) {
   const since = new Date(Date.now() - 24 * 3600_000).toISOString();
   const { count } = await admin.from("ig_posts").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", since);
   if ((count ?? 0) >= 25) return NextResponse.json({ error: "وصلت حد النشر لهذا اليوم. جرّب بكرة." }, { status: 429 });
-  const { data: busy } = await admin.from("ig_posts").select("id").eq("user_id", user.id).eq("job_id", jobId).in("status", ["queued", "running"]).limit(1);
-  if (busy?.length) return NextResponse.json({ id: busy[0].id });
-  const { data: row, error } = await admin.from("ig_posts").insert({ user_id: user.id, job_id: jobId, caption, ai: b.ai === true, kind }).select("id").single();
-  if (error || !row) return NextResponse.json({ error: "تعذّر إرسال الطلب. (ملف SQL الخاص بالتحديث 290)" }, { status: 500 });
+  const { data: busy } = await admin.from("ig_posts").select("id").eq("user_id", user.id).eq("job_id", jobId).in("status", ["queued", "running"]);
+  if (busy?.length) return NextResponse.json({ id: busy[0].id, ids: busy.map((x) => x.id) });
+  const rowsIn = (kind === "both" ? ["feed", "story"] : [kind]).map((k) => ({ user_id: user.id, job_id: jobId, caption: k === "story" ? "" : caption, ai: b.ai === true, kind: k }));
+  const { data: rows, error } = await admin.from("ig_posts").insert(rowsIn).select("id");
+  if (error || !rows?.length) return NextResponse.json({ error: "تعذّر إرسال الطلب. (ملف SQL الخاص بالتحديث 290)" }, { status: 500 });
+  const row = rows[0];
   // the video worker sends it (worker/igpublish.mjs): a reel can take minutes, longer than a website request may live
-  return NextResponse.json({ id: row.id });
+  return NextResponse.json({ id: row.id, ids: rows.map((x) => x.id) });
 }
 
 export async function GET(req: Request) {
