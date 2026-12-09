@@ -1,4 +1,5 @@
 "use client";
+import { ExportPanel } from "@/components/app/ExportPanel";
 import { StudioIcon } from "@/components/app/StudioIcon";
 import { L } from "@/lib/i18n/ui";
 import { useRouter } from "next/navigation";
@@ -513,6 +514,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
           </div>
         ) : <p className="text-[12px] leading-6 text-[var(--st-muted)]">{L("من تبويب «العناصر» فعّل التحريك، ثم اضغط أي عنصر بالمعاينة لتكبّره أو تصغّره أو تحذفه.")}</p>}
         {pages.length > 1 && <div className="mt-1 flex flex-col gap-1.5 border-t border-[var(--st-line)] pt-3"><span className="text-[12px] font-bold text-[var(--st-muted)]">{L("المقاطع")}</span><div className="flex flex-wrap gap-1.5">{pages.map((p, i) => <button key={i} type="button" onClick={() => seek(p.a + 0.05)} className={`rounded-lg border px-2.5 py-1 text-[12px] ${i === idx ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] font-semibold text-[var(--st-gold)]" : "border-[var(--st-line)] text-[var(--st-muted)]"}`}>{L("مقطع")} {i + 1} · <span dir="ltr">{mmss(p.a)}</span></button>)}</div></div>}
+        <details className="mt-auto rounded-xl border border-[var(--st-line)] p-2"><summary className="cursor-pointer text-[12.5px] font-bold">📐 {L("صدّر بمقاس أو جودة ثانية (ببلاش)")}</summary><div className="mt-2"><ExportPanel jobId={jobId} seconds={data.seconds ?? 0} /></div></details>
       </aside>
     </div>
     <div className="shrink-0"><FxTimeline total={seconds} t={t} playing={playing} onToggle={toggle} onSeek={seek} rows={tlRows} picked={picked} onPick={tlPick} onMove={tlMove} onDelete={tlDelete} onPlayItem={(_, id) => { const x = sfx?.[Number(id)]; if (x) play1(sfxUrl(x)); }} /></div>

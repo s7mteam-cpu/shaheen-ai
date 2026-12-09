@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
+import { ExportPanel } from "@/components/app/ExportPanel";
 import { StudioIcon } from "@/components/app/StudioIcon";
 import { L, LT } from "@/lib/i18n/ui";
 import { RetentionNote } from "@/components/app/RetentionNote";
@@ -578,6 +579,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
           <details className="mt-auto rounded-xl border border-[var(--st-line)] p-2"><summary className="cursor-pointer text-[12px] font-semibold text-[var(--st-muted)]">⬇ {L("تنزيل الفيديو والملف")}</summary><div className="mt-2 flex flex-col gap-2">
             <p className="text-[11px] text-[var(--st-muted)]">{balance < cost ? L("رصيدك ما يكفي للتعديل.") : L("الفيديو المعدّل يستغرق من 7 إلى 10 دقائق، ويضاف لأعمالك والأصلي يبقى.")}</p>
             <a href={data.downloadUrl} download className="btn btn-gold px-4 py-2 text-center text-[13px]">⬇ {L("نزّل الفيديو الجاهز")}</a>
+<details className="rounded-xl border border-[var(--st-line,#D8DEE8)] p-2"><summary className="cursor-pointer text-[12.5px] font-bold">📐 {L("صدّر بمقاس أو جودة ثانية (ببلاش)")}</summary><div className="mt-2"><ExportPanel jobId={jobId} seconds={seconds} /></div></details>
             <Link href={newHref} className="btn btn-outline px-4 py-2 text-center text-[13px]">{L("تصميم جديد")}</Link>
             <RetentionNote />
             <details className="rounded-xl border border-[var(--st-line)] p-2 text-[12px]"><summary className="cursor-pointer font-semibold text-[var(--st-muted)]">{L("الفيديو المرسوم (آخر نسخة محفوظة)")}</summary><video src={data.videoUrl} controls playsInline className="mx-auto mt-2 max-h-[40vh] w-full rounded-xl bg-black" /></details>

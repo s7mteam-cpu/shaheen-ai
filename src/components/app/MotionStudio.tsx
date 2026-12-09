@@ -1,4 +1,5 @@
 "use client";
+import { ExportPanel } from "@/components/app/ExportPanel";
 import { StudioIcon } from "@/components/app/StudioIcon";
 import { L, LT } from "@/lib/i18n/ui";
 import { RetentionNote } from "@/components/app/RetentionNote";
@@ -111,6 +112,7 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
           <>
             <h2 className="text-[22px] font-bold text-emerald-900">{L("✓ الفيديو جاهز")}</h2>
             <video src={render.url} controls playsInline className="max-h-[60vh] w-full rounded-2xl bg-black" />
+<details className="rounded-xl border border-[var(--st-line,#D8DEE8)] p-2"><summary className="cursor-pointer text-[12.5px] font-bold">📐 {L("صدّر بمقاس أو جودة ثانية (ببلاش)")}</summary><div className="mt-2"><ExportPanel jobId={jobId} seconds={0} /></div></details>
             <a href={render.url} download className="btn btn-gold w-full py-3.5">{L("⬇️ تحميل الفيديو")}</a>
             <RetentionNote />
           </>

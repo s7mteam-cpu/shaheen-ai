@@ -99,6 +99,46 @@ export async function POST(req: Request) {
     if (!won?.length) return NextResponse.json({ error: "التصميم قيد الرسم، لحظات." }, { status: 409 });
     return NextResponse.json({ jobId: src.id, cost: 0 });
   }
+  // ---- «🔄 غيّر الصورة» (278): a new AI picture for a finished design (its photo, or one carousel slide's background), by the customer's description.
+  //      One price (the unified AI picture price); nothing is charged if the drawing fails. The design is then drawn again with it (free), with his saved edits. ----
+  if (src && b.newPhoto !== undefined) {
+    const inp = (src.input ?? {}) as Record<string, unknown> & { post?: { htmlPath?: string; photoPath?: string; bgPaths?: string[] }; aspect?: string; idea?: string; edits?: unknown; colors?: { bg?: string; accent?: string } | null; slides?: number };
+    const np = (b.newPhoto ?? {}) as { desc?: unknown; slide?: unknown };
+    const own = (p?: string | null) => !!p && p.startsWith(`${user.id}/`) && !p.includes("..");
+    const slide = Math.round(Number(np.slide) || 0); // 0 = the design's photo; 1… = that carousel slide's background
+    const bgs = Array.isArray(inp.post?.bgPaths) ? inp.post!.bgPaths! : [];
+    const isBg = slide >= 1 && slide <= 8 && own(bgs[slide - 1]);
+    if (!isBg && !own(inp.post?.photoPath)) return NextResponse.json({ error: "هذا التصميم ما فيه صورة بالذكاء الاصطناعي نغيّرها." }, { status: 400 });
+    const desc = clean(np.desc, 3000);
+    if (desc) { const bad = await guardContent(user.id, { idea: desc }, "free-post-photo"); if (bad) return bad; }
+    const { data: imgTool } = await admin.from("tools").select("is_enabled").eq("id", "image").maybeSingle();
+    if (!imgTool?.is_enabled) return NextResponse.json({ error: "صور الذكاء الاصطناعي متوقفة حالياً." }, { status: 400 });
+    const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+    const { count } = await admin.from("jobs").select("id", { count: "exact", head: true }).eq("user_id", user.id).in("tool_id", TOOLS).gte("updated_at", since).not("input->>photoChanges", "is", null);
+    if ((Number((inp as { photoChanges?: number }).photoChanges) || 0) >= 20 || (count ?? 0) >= DAILY) return NextResponse.json({ error: "وصلت حد تغيير الصور لهذا اليوم. جرّب بكرة." }, { status: 429 });
+    const cost = Math.max(0, (await extraPricing()).ai_image_cost);
+    const { data: prof } = await admin.from("profiles").select("credits").eq("id", user.id).maybeSingle();
+    if ((prof?.credits ?? 0) < cost) return NextResponse.json({ error: "رصيدك ما يكفي." }, { status: 402 });
+    setUsageCtx({ jobId: src.id, userId: user.id, toolId: src.tool_id });
+    const about = desc || String(inp.idea ?? "").slice(0, 400);
+    const asp = String(inp.aspect ?? "4:5");
+    let path: string;
+    try {
+      if (isBg) {
+        const cc = inp.colors;
+        path = await drawBackground(user.id, src.id, about, asp, slide - 1, Math.max(slide, Number(inp.slides) || bgs.length || 5), cc?.bg && cc?.accent ? `in the colours ${cc.bg} and ${cc.accent}` : "in refined deep colours");
+      } else path = await drawPhoto(user.id, src.id, about, asp);
+    } catch (e) { console.error("free-post new photo", e); return NextResponse.json({ error: "ما قدرنا نرسم الصورة الحين، وما انخصم شي. جرّب مرة ثانية." }, { status: 502 }); }
+    const post = { ...(inp.post ?? {}), ...(isBg ? { bgPaths: bgs.map((x, i) => (i === slide - 1 ? path : x)) } : { photoPath: path }) };
+    // claimed only while it is «done»: the design is drawn again (free) with the new picture and the edits he saved
+    const { data: won } = await admin.from("jobs").update({ status: "queued", progress: 0, error: null, input: { ...inp, post, mode: "restyle", prevEdits: inp.edits ?? null, ...(b.apply !== undefined ? { edits: cleanEdits(b.apply, user.id) } : {}), photoChanges: (Number((inp as { photoChanges?: number }).photoChanges) || 0) + 1 }, updated_at: new Date().toISOString() }).eq("id", src.id).eq("status", "done").select("id");
+    if (!won?.length) return NextResponse.json({ error: "التصميم قيد الرسم، لحظات." }, { status: 409 });
+    if (cost > 0) {
+      const { error: payErr } = await admin.rpc("spend_credits", { p_user: user.id, p_amount: cost, p_job: src.id });
+      if (payErr) console.error("free-post new photo charge", payErr.message);
+    }
+    return NextResponse.json({ jobId: src.id, cost });
+  }
   const toolId = src ? src.tool_id : TOOLS.includes(String(b.tool)) ? String(b.tool) : "free-post";
   const { data: tool } = await admin.from("tools").select("credit_cost,edit_cost,is_enabled").eq("id", toolId).maybeSingle();
   if (!tool) return NextResponse.json({ error: "الأداة مو مضافة بعد (ملف SQL الخاص بالتحديث v235)." }, { status: 400 });
@@ -227,6 +267,8 @@ export async function GET(req: Request) {
   const logoUrl = lp ? (await admin.storage.from("uploads").createSignedUrl(lp, 60 * 60 * 3)).data?.signedUrl ?? "" : "";
   return NextResponse.json({
     status: "done", title: job.title, aspect: inp.aspect ?? "4:5", editCost: tool?.edit_cost ?? 3,
+    // «🔄 غيّر الصورة»: the design has an AI picture (or carousel backgrounds) the customer can change, and the price of one picture
+    bgSlides: ((inp.post as { bgPaths?: string[] } | undefined)?.bgPaths ?? []).filter((x) => mine(x)).length, photoCost: Math.max(0, (await extraPricing()).ai_image_cost),
     slides: Math.min(8, Math.max(1, Math.round(Number(inp.slides) || 1))), htmlUrl, pdfUrl, photoUrl, savesLeft: Math.max(0, MAX_SAVES - (Number(inp.saves) || 0)),
     edits: ed ? { texts: ed.texts ?? {}, hex: ed.hex ?? {}, font: ed.font ?? null, els: ed.els ?? [] } : null,
     logo: lp && logoUrl ? { path: lp, url: logoUrl, box: ed?.logo?.box ?? { x: 0.14, y: 0.09, w: 0.18 }, per: ed?.logo?.per ?? {} } : null,

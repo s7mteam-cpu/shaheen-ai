@@ -14,7 +14,7 @@ import { RetentionNote } from "@/components/app/RetentionNote";
 
 type El = { hide?: boolean; s: number; x: number; y: number };
 export type PostData = {
-  status: "done"; title: string; aspect: string; editCost: number; slides: number; htmlUrl: string; pdfUrl?: string; photoUrl?: string; savesLeft: number;
+  status: "done"; title: string; aspect: string; editCost: number; slides: number; htmlUrl: string; pdfUrl?: string; photoUrl?: string; savesLeft: number; bgSlides?: number; photoCost?: number;
   images: { url: string; download: string }[];
   edits: { texts: Record<string, string>; hex: Record<string, string>; font: string | null; els: ({ sel: string } & El)[] } | null;
   logo: { path: string; url: string; box: LogoBox; per?: Record<string, LogoBox & { off?: boolean }> } | null;
@@ -72,6 +72,7 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
   const [fontCss, setFontCss] = useState<Record<string, string>>({});
   const [instruction, setInstruction] = useState("");
   const [busy, setBusy] = useState(false);
+  const [photoDesc, setPhotoDesc] = useState("");
   const [error, setError] = useState("");
   const [dirty, setDirty] = useState(false);
   const touch = () => setDirty(true);
@@ -329,6 +330,14 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
               <p className="text-[12.5px] leading-6 text-subtle">{L("اسحب الإطار الذهبي المنقّط اللي حول الشعار داخل المعاينة لتغيير مكانه، واسحب زاويته لتكبيره. يشتغل دائماً، حتى وزر تحريك العناصر شغال. الشعار يظهر بنفس المكان بكل الشرائح.")}</p>
             </> : <p className="text-[12.5px] text-subtle">{L("PNG بخلفية شفافة يطلع أحلى.")}</p>}
           </section>
+          {(data.photoUrl || (data.bgSlides ?? 0) > 0) && <section className="card flex flex-col gap-3 p-5">
+            {/* «🔄 غيّر الصورة» (278): a new AI picture by his description; the design is drawn again with it and with his current edits */}
+            <Sub>{L("🖼️ صورة الذكاء الاصطناعي")}</Sub>
+            <p className="text-[13px] leading-6 text-subtle">{(data.bgSlides ?? 0) > 0 && !data.photoUrl ? L(`ما عجبتك خلفية الشريحة ${slide}؟ اوصف شو تبي وتنرسم من جديد بنفس التصميم.`) : L("ما عجبتك الصورة؟ اوصف شو تبي فيها (أو اتركها فاضية لنسخة ثانية) وتنرسم من جديد بنفس التصميم.")}</p>
+            <textarea value={photoDesc} onChange={(e) => setPhotoDesc(e.target.value)} maxLength={3000} rows={3} className="field" placeholder={L("مثال: صورة قريبة لفنجان قهوة عربية على طاولة خشب بإضاءة دافئة")} />
+            <button type="button" disabled={busy || balance < (data.photoCost ?? 14)} onClick={() => post({ from: jobId, newPhoto: { desc: photoDesc, slide: !data.photoUrl && (data.bgSlides ?? 0) > 0 ? slide : 0 }, apply: { texts: vals, hex, font, els: elList, logo: logo ? { on: true, path: logo.path, box: logo.box, ...(logo.per ? { per: logo.per } : {}) } : { on: false } } })} className="btn btn-gold self-start px-5 py-2.5 disabled:opacity-50">{LT(`🔄 غيّر الصورة (${data.photoCost ?? 14} ريشة)`, `🔄 Change the picture (${data.photoCost ?? 14} credits)`)}</button>
+            {balance < (data.photoCost ?? 14) && <p className="text-[12.5px] text-subtle">{L("رصيدك ما يكفي.")}</p>}
+          </section>}
           <section className="card flex flex-col gap-3 p-5">
             <Sub>{L("عدّل بالكلام (بالذكاء الاصطناعي)")}</Sub>
             <p className="text-[13px] leading-6 text-subtle">{L("للتغييرات الكبيرة اللي ما تنعمل باليد (غيّر التكوين، أضف رسمة، خل الأسلوب أفخم). يطلع تصميم جديد والأصلي يبقى.")}</p>

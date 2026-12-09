@@ -2348,6 +2348,59 @@ async function recoverStale(minutes) {
     }
   }
 }
+/** «صدّر بمقاس وجودة» (278): a finished video of any video tool, again at another size (9:16, 1:1, 4:5, 16:9) and quality (720p, 1080p, 4K).
+ *  fill = cut to fill the new frame from the middle; fit = the whole picture over a soft blurred copy of itself. Free for the customer; the
+ *  requests wait in the job's own output (output.exports, output.exportq), so no new table is needed. A file past the storage limit is made again
+ *  at the bitrate that fits, so it is always delivered (a long 4K video comes out lighter). */
+const EXPORT_LIMIT = Math.max(20, Number(process.env.UPLOAD_VIDEO_MB) || 50) * 1024 * 1024 * 0.95;
+async function exportJob(job0) {
+  const { data: won } = await db.from("jobs").update({ output: { ...(job0.output ?? {}), exportq: "running" } }).eq("id", job0.id).eq("output->>exportq", "true").select("id");
+  if (!won?.length) return;
+  const own = (p) => typeof p === "string" && p.startsWith(`${job0.user_id}/`) && !p.includes("..");
+  const fresh = async () => ((await db.from("jobs").select("output").eq("id", job0.id).maybeSingle()).data?.output ?? {});
+  const setOne = async (id, patch) => { const o = await fresh(); const ex = (o.exports ?? []).map((e) => (e.id === id ? { ...e, ...patch } : e)); await db.from("jobs").update({ output: { ...o, exports: ex } }).eq("id", job0.id); };
+  const workDir = join(here, ".free"); await mkdir(workDir, { recursive: true });
+  for (;;) {
+    const out = await fresh();
+    const e = (out.exports ?? []).find((x) => x.status === "queued");
+    if (!e) { await db.from("jobs").update({ output: { ...out, exportq: "false" } }).eq("id", job0.id); return; }
+    await setOne(e.id, { status: "running" });
+    const src = (out.files ?? []).find((f) => own(f?.path) && /\.mp4$/i.test(f.path));
+    const inF = join(workDir, `ex-${job0.id}-${e.id}.in.mp4`), outF = join(workDir, `ex-${job0.id}-${e.id}.mp4`);
+    try {
+      if (!src) throw new Error("no video");
+      const d = await db.storage.from("results").download(src.path); if (d.error) throw new Error(d.error.message);
+      await writeFile(inF, Buffer.from(await d.data.arrayBuffer()));
+      const info = await probe(inF);
+      const [aw, ah] = String(e.aspect).split(":").map(Number);
+      const short = [720, 1080, 2160].includes(Number(e.res)) ? Number(e.res) : 1080;
+      const W = aw >= ah ? Math.round((short * aw) / ah / 2) * 2 : short, H = aw >= ah ? short : Math.round((short * ah) / aw / 2) * 2;
+      const same = Math.abs(info.width / info.height - W / H) < 0.01;
+      const graph = same || e.fit !== "fit"
+        ? `[0:v]scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H},setsar=1,format=yuv420p[v]`
+        : `[0:v]split[a][b];[a]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=luma_radius=${Math.round(Math.min(W, H) / 20)}:luma_power=2,eq=brightness=-0.08:saturation=0.9[bg];[b]scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=lanczos[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,format=yuv420p[v]`;
+      const enc = (extra) => ff(["-i", inF, "-filter_complex", graph, "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", ...extra, "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", outF]);
+      await enc(["-crf", short >= 2160 ? "21" : "19"]);
+      let bytes = (await readFile(outF)).length, light = false;
+      if (bytes > EXPORT_LIMIT && info.duration > 0) {
+        const kbps = Math.max(300, Math.floor((EXPORT_LIMIT * 8) / info.duration / 1000) - 200);
+        await enc(["-b:v", `${kbps}k`, "-maxrate", `${kbps}k`, "-bufsize", `${kbps * 2}k`]);
+        bytes = (await readFile(outF)).length; light = true;
+      }
+      const dest = `${dirname(src.path)}/export-${e.id}.mp4`;
+      const up = await db.storage.from("results").upload(dest, await readFile(outF), { contentType: "video/mp4", upsert: true });
+      if (up.error) throw new Error(`upload: ${up.error.message}`);
+      await setOne(e.id, { status: "done", path: dest, bytes, w: W, h: H, light, up: short > Math.min(info.width, info.height) + 8 });
+      console.log("export done", job0.id, e.id, `${W}x${H}`, bytes, light ? "light" : "");
+    } catch (err) {
+      console.error("export failed", job0.id, e.id, err?.message ?? err);
+      await setOne(e.id, { status: "failed" });
+    } finally { await rm(inF, { force: true }); await rm(outF, { force: true }); }
+  }
+}
+// an export cut off by a restart goes back in line
+{ const { data: st } = await db.from("jobs").select("id,output").eq("output->>exportq", "running").limit(50);
+  for (const j of st ?? []) await db.from("jobs").update({ output: { ...j.output, exportq: "true", exports: (j.output.exports ?? []).map((e) => (e.status === "running" ? { ...e, status: "queued" } : e)) } }).eq("id", j.id); }
 await recoverStale(3); // interrupted jobs stop updating; a job another instance is still rendering keeps updated_at fresh
 setInterval(() => recoverStale(15).catch(() => {}), 60_000);
 
@@ -2358,6 +2411,9 @@ for (;;) {
   const { data: frees } = await db.from("jobs").select("id,user_id,tool_id,input,output,created_at").eq("tool_id", "free-motion").eq("status", "queued").order("created_at").limit(1);
   const { data: posts } = await db.from("jobs").select("id,user_id,tool_id,input,output,created_at").in("tool_id", POST_TOOLS).eq("status", "queued").order("created_at").limit(1);
   const { data: fxs } = await db.from("jobs").select("id,user_id,tool_id,input,created_at").eq("tool_id", "free-montage").eq("status", "queued").order("created_at").limit(1);
+  // «صدّر بمقاس وجودة» (278): a few seconds of ffmpeg each, so they go first
+  const { data: exps } = await db.from("jobs").select("id,user_id,tool_id,output").eq("output->>exportq", "true").limit(1);
+  if (exps?.[0]) { setUsageJob(exps[0]); await exportJob(exps[0]).catch((e) => console.error("export", e?.message ?? e)); continue; }
   // Website captures and designs are quick: they go first so customers don't wait behind long videos.
   const job = sites?.[0] ?? designs?.[0] ?? posts?.[0] ?? frees?.[0] ?? fxs?.[0] ?? jobs?.[0];
   if (!job) { await sleep(4000); continue; }
