@@ -14,6 +14,6 @@ export async function GET(req: Request) {
   if (url.searchParams.get("error")) return to("cancel");
   const code = url.searchParams.get("code");
   if (!state || !code || url.searchParams.get("state") !== state) return to("bad");
-  try { await linkAccount(user.id, code); return to("ok"); }
+  try { const r = await linkAccount(user.id, code); return to(r.pick ? "pick" : "ok"); }
   catch (e) { console.error("ig link", e); return to(String((e as Error)?.message) === "NO_IG_ACCOUNT" ? "noacc" : "fail"); }
 }

@@ -3,11 +3,11 @@ import { L } from "@/lib/i18n/ui";
 import { useEffect, useRef, useState } from "react";
 import { MAX_TAGS, tagsIn } from "@/lib/hashtags";
 
-type Link = { ready: boolean; linked: boolean; username?: string | null };
+type Link = { ready: boolean; linked: boolean; username?: string | null; pick?: boolean; accounts?: { id: string; username: string | null; taken: boolean }[] };
 // one request for the whole page (many work cards ask the same thing)
 let cache: Promise<Link> | null = null;
 const fetchLink = (fresh = false) => {
-  if (!cache || fresh) cache = fetch("/api/instagram").then((r) => r.json()).then((d) => ({ ready: !!d.ready, linked: !!d.linked, username: d.username ?? null })).catch(() => ({ ready: false, linked: false }));
+  if (!cache || fresh) cache = fetch("/api/instagram").then((r) => r.json()).then((d) => ({ ready: !!d.ready, linked: !!d.linked, username: d.username ?? null, pick: !!d.pick, accounts: Array.isArray(d.accounts) ? d.accounts : [] })).catch(() => ({ ready: false, linked: false }));
   return cache;
 };
 function useIgLink() {
@@ -34,13 +34,29 @@ export function IgLinkCard() {
   // back from Instagram: ?ig=ok / cancel / bad / fail
   const [back, setBack] = useState("");
   useEffect(() => { try { setBack(new URLSearchParams(window.location.search).get("ig") ?? ""); } catch {} }, []);
+  const [chosen, setChosen] = useState("");
+  const [pickErr, setPickErr] = useState("");
   if (!s?.ready) return null;
-  const note = back === "ok" ? ["ok", "تم ربط حسابك بنجاح ✓"] : back === "cancel" ? ["no", "ألغيت الربط من صفحة إنستغرام."] : back === "noacc" ? ["no", "ما اخترت حساب إنستغرام وقت الربط. اضغط «اربط» مرة ثانية واختار حسابك."] : back === "bad" || back === "fail" ? ["no", "ما زبط الربط. تأكد إن حسابك احترافي (أعمال أو صانع محتوى) وجرّب مرة ثانية."] : null;
+  const note = back === "pick" && s.pick ? ["ok", "خطوة أخيرة: اختار حساب إنستغرام هالعميل من القائمة."] : back === "ok" ? ["ok", "تم ربط حسابك بنجاح ✓"] : back === "cancel" ? ["no", "ألغيت الربط من صفحة إنستغرام."] : back === "noacc" ? ["no", "ما اخترت حساب إنستغرام وقت الربط. اضغط «اربط» مرة ثانية واختار حسابك."] : back === "bad" || back === "fail" ? ["no", "ما زبط الربط. تأكد إن حسابك احترافي (أعمال أو صانع محتوى) وجرّب مرة ثانية."] : null;
   return (
     <section id="instagram" className="card flex flex-col gap-3 p-6">
       <h2 className="text-[18px] font-bold text-navy-900">📸 {L("حساب إنستغرام")}</h2>
       {note && <p role="status" className={`rounded-xl px-3 py-2 text-[14px] font-semibold ${note[0] === "ok" ? "border border-emerald-600/30 bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{L(note[1])}</p>}
-      {s.linked ? <>
+      {s.pick ? <>
+        <p className="text-[14px] leading-7 text-muted">{L("اختار حساب إنستغرام صاحب هذا الحساب بشاهين بالضبط. المنشورات بتنزل عليه هو.")}</p>
+        <div className="flex flex-col gap-2">{(s.accounts ?? []).map((a) => (
+          <label key={a.id} className={`flex items-center gap-3 rounded-xl border p-3 ${a.taken ? "opacity-50" : "cursor-pointer"} ${chosen === a.id ? "border-gold-500 bg-gold-500/5" : "border-line"}`}>
+            <input type="radio" name="igpick" disabled={a.taken} checked={chosen === a.id} onChange={() => setChosen(a.id)} className="size-4" />
+            <span dir="ltr" className="font-semibold">@{a.username ?? a.id}</span>
+            {a.taken && <span className="text-[12.5px] text-subtle">{L("(مربوط بعميل ثاني)")}</span>}
+          </label>
+        ))}</div>
+        {pickErr && <p role="alert" className="text-[13px] text-red-700">{pickErr}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={!chosen || busy} className="btn btn-gold px-5 py-2.5 disabled:opacity-50" onClick={async () => { setBusy(true); setPickErr(""); const r = await fetch("/api/instagram", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pick: chosen }) }).catch(() => null); const d = r ? await r.json().catch(() => ({})) : {}; setBusy(false); if (!r?.ok) { setPickErr(L(d.error || "ما زبط.")); return; } setBack("ok"); load(); }}>{L("اربط هذا الحساب")}</button>
+          <button type="button" disabled={busy} className="btn btn-outline px-5 py-2.5" onClick={async () => { setBusy(true); await fetch("/api/instagram", { method: "DELETE" }).catch(() => null); setBusy(false); load(); }}>{L("إلغاء الربط")}</button>
+        </div>
+      </> : s.linked ? <>
         <p className="text-[14px] text-muted">{L("حسابك مربوط")}: <b dir="ltr">@{s.username}</b>. {L("تقدر تنشر تصاميمك وفيديوهاتك عليه مباشرة من زر «انشر على إنستغرام».")}</p>
         <button type="button" disabled={busy} className="btn btn-outline w-fit px-5 py-2.5" onClick={async () => { if (!window.confirm(L("تفك ربط حساب إنستغرام؟"))) return; setBusy(true); await fetch("/api/instagram", { method: "DELETE" }).catch(() => null); setBusy(false); load(); }}>{L("فك الربط")}</button>
       </> : <>
@@ -77,6 +93,7 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent }: {
   useEffect(() => { if (open && !caption && !asStory) write(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const nTags = tagsIn(caption).length;
   if (!s?.ready) return null;
+  if (!s.linked && s.pick) return <a href="/app/brand" className="btn btn-outline w-fit gap-2 px-4 py-2 text-[14px]"><IgGlyph />{L("اختار حساب إنستغرام من «هويتي» عشان تنشر")}</a>;
   if (!s.linked) return <a href={`/api/instagram/connect?next=${encodeURIComponent(here())}`} className="btn btn-outline w-fit gap-2 px-4 py-2 text-[14px]"><IgGlyph />{L("اربط إنستغرام للنشر المباشر")}</a>;
   const poll = (ids: string[]) => {
     timer.current = setTimeout(async () => {

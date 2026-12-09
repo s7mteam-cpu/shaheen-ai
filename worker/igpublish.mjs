@@ -31,6 +31,10 @@ export async function igPublishJob(db, ff, row) {
   try {
     const { data: acc } = await db.from("ig_accounts").select("ig_user_id,token_enc,token_exp").eq("user_id", row.user_id).maybeSingle();
     if (!acc || (acc.token_exp && new Date(acc.token_exp).getTime() < Date.now())) throw new Error("NOT_LINKED");
+    // (301) never to an account that is not picked yet, or that is also on another customer: it might not be his
+    if (!acc.ig_user_id) throw new Error("NOT_LINKED");
+    const { data: twin } = await db.from("ig_accounts").select("user_id").eq("ig_user_id", acc.ig_user_id).neq("user_id", row.user_id).limit(1);
+    if (twin?.length) throw new Error("NOT_LINKED");
     const token = unseal(acc.token_enc), igId = acc.ig_user_id;
     const { data: job } = await db.from("jobs").select("id,output,status").eq("id", row.job_id).eq("user_id", row.user_id).maybeSingle();
     if (!job || job.status !== "done") throw new Error("NO_DESIGN");

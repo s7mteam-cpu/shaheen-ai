@@ -45,26 +45,57 @@ async function igJson(res: Response) {
   return d;
 }
 
-/** code → his Business Integration System User token (its life is set by our configuration: «never» ends) → the Instagram account he shared; saved encrypted */
+/** every Instagram account his login shares with us. All the accounts of ONE business portfolio come back together (one token per portfolio),
+ *  so the account of THIS customer is never guessed: one account = it; several = he picks it on «هويتي» (301). */
+export async function sharedAccounts(token: string) {
+  const out: { id: string; username: string | null }[] = [];
+  let url: string | null = `${GRAPH}/me/assigned_instagram_accounts?${new URLSearchParams({ fields: "id,username", limit: "100", access_token: token })}`;
+  for (let i = 0; url && i < 5; i++) {
+    const d = await igJson(await fetch(url));
+    for (const a of Array.isArray(d?.data) ? d.data : []) if (a?.id) out.push({ id: String(a.id), username: a.username ?? null });
+    url = typeof d?.paging?.next === "string" && d.paging.next.startsWith("https://graph.facebook.com/") ? d.paging.next : null;
+  }
+  for (const a of out) if (!a.username) { try { a.username = (await igJson(await fetch(`${GRAPH}/${a.id}?${new URLSearchParams({ fields: "username", access_token: token })}`))).username ?? null; } catch {} }
+  return out;
+}
+
+/** is this Instagram account already linked to ANOTHER Shaheen account? (one Instagram account = one customer) */
+export async function takenBy(igId: string, userId: string) {
+  const { data } = await createAdminClient().from("ig_accounts").select("user_id").eq("ig_user_id", igId).neq("user_id", userId).limit(1);
+  return !!data?.length;
+}
+
+/** code → the token (its life is set by our configuration) → saved encrypted; the account: the only one shared, else left for him to pick */
 export async function linkAccount(userId: string, code: string) {
   const tok = await igJson(await fetch(`${GRAPH}/oauth/access_token?${new URLSearchParams({ client_id: process.env.IG_APP_ID!, client_secret: process.env.IG_APP_SECRET!, redirect_uri: REDIRECT, code })}`));
   if (!tok?.access_token) throw new Error("no token");
-  const list = await igJson(await fetch(`${GRAPH}/me/assigned_instagram_accounts?${new URLSearchParams({ fields: "id,username", access_token: tok.access_token })}`));
-  const acc = (Array.isArray(list?.data) ? list.data : [])[0];
-  if (!acc?.id) throw new Error("NO_IG_ACCOUNT");
-  let username: string | null = acc.username ?? null;
-  if (!username) { try { username = (await igJson(await fetch(`${GRAPH}/${acc.id}?${new URLSearchParams({ fields: "username", access_token: tok.access_token })}`))).username ?? null; } catch {} }
+  const list = await sharedAccounts(tok.access_token);
+  if (!list.length) throw new Error("NO_IG_ACCOUNT");
+  const one = list.length === 1 && !(await takenBy(list[0].id, userId)) ? list[0] : null;
   const exp = Number(tok.expires_in) > 0 ? new Date(Date.now() + Number(tok.expires_in) * 1000).toISOString() : null;
-  const { error } = await createAdminClient().from("ig_accounts").upsert({ user_id: userId, ig_user_id: String(acc.id), username, token_enc: seal(tok.access_token), token_exp: exp, refreshed_at: new Date().toISOString() });
+  const { error } = await createAdminClient().from("ig_accounts").upsert({ user_id: userId, ig_user_id: one ? one.id : "", username: one ? one.username : null, token_enc: seal(tok.access_token), token_exp: exp, refreshed_at: new Date().toISOString() });
   if (error) throw new Error(error.message);
-  return { username };
+  return { pick: !one };
 }
 
-/** his token and account (a token that has an end date and passed it = linked no more: he links again) */
+/** «اختار حساب هالعميل»: only an account his own token shares, and not one linked to another customer */
+export async function pickAccount(userId: string, igId: string) {
+  const { data } = await createAdminClient().from("ig_accounts").select("token_enc,token_exp").eq("user_id", userId).maybeSingle();
+  if (!data) throw new Error("NOT_LINKED");
+  const acc = (await sharedAccounts(unseal(data.token_enc))).find((a) => a.id === igId);
+  if (!acc) throw new Error("NOT_SHARED");
+  if (await takenBy(acc.id, userId)) throw new Error("TAKEN");
+  const { error } = await createAdminClient().from("ig_accounts").update({ ig_user_id: acc.id, username: acc.username }).eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  return acc;
+}
+
+/** his token and account; none when he has not picked one yet, or when the same Instagram account is on another customer too (nothing is ever sent then) */
 export async function tokenFor(userId: string) {
   const { data } = await createAdminClient().from("ig_accounts").select("ig_user_id,username,token_enc,token_exp").eq("user_id", userId).maybeSingle();
-  if (!data) return null;
+  if (!data || !data.ig_user_id) return null;
   if (data.token_exp && new Date(data.token_exp).getTime() < Date.now()) return null;
+  if (await takenBy(data.ig_user_id, userId)) return null;
   return { token: unseal(data.token_enc), igId: data.ig_user_id as string, username: data.username as string | null };
 }
 
