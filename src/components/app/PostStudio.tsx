@@ -15,7 +15,7 @@ import { RetentionNote } from "@/components/app/RetentionNote";
 
 type El = { hide?: boolean; s: number; x: number; y: number; f?: string };
 export type PostData = {
-  status: "done"; title: string; aspect: string; editCost: number; slides: number; htmlUrl: string; pdfUrl?: string; photoUrl?: string; savesLeft: number; bgSlides?: number; photoCost?: number; photoBack?: { photo: boolean; bg: boolean[] };
+  status: "done"; title: string; aspect: string; editCost: number; slides: number; htmlUrl: string; pdfUrl?: string; photoUrl?: string; savesLeft: number; bgSlides?: number; photoCost?: number; photoBack?: { photo: boolean; bg: boolean[]; ph?: boolean[] }; slidePics?: ("ph" | "bg" | "")[]; bgUrls?: string[]; phUrls?: string[];
   images: { url: string; download: string }[];
   edits: { texts: Record<string, string>; hex: Record<string, string>; font: string | null; els: ({ sel: string } & El)[]; adds?: PostAdd[]; photoPos?: { x: number; y: number } | null } | null;
   logo: { path: string; url: string; box: LogoBox; per?: Record<string, LogoBox & { off?: boolean }> } | null;
@@ -212,6 +212,15 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
   // live page: every edit rebuilds it after a short pause
   // the design's picture is put into the preview only (the saved page keeps an empty mark)
   const [photoData, setPhotoData] = useState<string | null>(null);
+  const [slideShots, setSlideShots] = useState<Record<string, string>>({});
+  const shotKey = JSON.stringify([data.bgUrls ?? [], data.phUrls ?? []]);
+  useEffect(() => {
+    let dead = false;
+    const all = [...(data.bgUrls ?? []).map((u, i) => [`bg${i + 1}`, u]), ...(data.phUrls ?? []).map((u, i) => [`ph${i + 1}`, u])].filter(([, u]) => !!u);
+    Promise.all(all.map(([k, u]) => fetch(u).then((r) => (r.ok ? r.blob() : Promise.reject())).then((bl) => new Promise<[string, string]>((ok, no) => { const fr = new FileReader(); fr.onload = () => ok([k, String(fr.result)]); fr.onerror = no; fr.readAsDataURL(bl); })).catch(() => null)))
+      .then((got) => { if (!dead) setSlideShots(Object.fromEntries(got.filter((x): x is [string, string] => !!x))); });
+    return () => { dead = true; };
+  }, [shotKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const photoUrl = data.photoUrl;
   useEffect(() => {
     if (!photoUrl) return;
@@ -229,13 +238,13 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
         p = applyPostAdds(p, adds);
         p = applyPhotoPos(p, photoPos);
         p = applyLogo(p, logo && logoSrc && !logoOff ? { src: logoSrc, ...logoBox } : null);
-        p = injectShots(p, photoData ? { photo: photoData } : null);
+        p = injectShots(p, photoData || Object.keys(slideShots).length ? { ...(photoData ? { photo: photoData } : {}), ...slideShots } : null);
         const extra = [font, ...elFonts].map((f) => (fontCss[f] ? `<style>${fontCss[f]}</style>` : "")).join("") + slideCss(slide, PW, PH);
         setDoc(/<\/head>/i.test(p) ? p.replace(/<\/head>/i, extra + "</head>") : extra + p); setRev((x) => x + 1);
       } catch { setError(L("تعذّر تطبيق التعديل")); }
     }, 180);
     return () => clearTimeout(id);
-  }, [raw, vals, hex, font, logo, logoSrc, fontCss, elList, slide, PW, PH, photoData, elFonts, adds, photoPos]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [raw, vals, hex, font, logo, logoSrc, fontCss, elList, slide, PW, PH, photoData, elFonts, adds, photoPos, slideShots]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (doc) setPages((p) => [...p.filter((x) => x.rev === front), { rev, html: withClock(doc, 0, false, 1) }].slice(-2)); }, [doc, rev]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = (r: number, el: HTMLIFrameElement | null) => { if (r === (front || pages[0]?.rev)) iframe.current = el ?? iframe.current; };
   const ready = (r: number, el: HTMLIFrameElement) => { if (r < front) return; iframe.current = el; setFront(r); setPages((p) => p.filter((x) => x.rev >= r)); setTimeout(() => sendPickRef.current(), 0); };
@@ -277,11 +286,15 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
   }
   const applyNow = () => ({ texts: vals, hex, font, els: elList, adds, photoPos, logo: logo ? { on: true, path: logo.path, box: logo.box, ...(logo.per ? { per: logo.per } : {}) } : { on: false } });
   const save = () => post({ from: jobId, apply: applyNow() }, "save");
-  const photoSlide = !data.photoUrl && (data.bgSlides ?? 0) > 0 ? slide : 0;
+  // the picture of the slide on screen: a picture inside the design (ph), a full background (bg), or the design's one photo (posts, and the cover of older carousels)
+  const here = data.slidePics?.[slide - 1] ?? "";
+  const target: { slot: "ph" | "bg" | "photo"; slide: number } | null = here === "ph" ? { slot: "ph", slide } : here === "bg" ? { slot: "bg", slide } : data.photoUrl && (data.slides === 1 || slide === 1) ? { slot: "photo", slide: 0 } : null;
+  const photoSlide = target?.slide ?? 0;
+  const canBack = !!target && (target.slot === "photo" ? data.photoBack?.photo : target.slot === "bg" ? data.photoBack?.bg?.[slide - 1] : data.photoBack?.ph?.[slide - 1]);
   const [upBusy, setUpBusy] = useState(false);
   async function ownPhoto(f: File) {
     setUpBusy(true); setError("");
-    try { const u = await uploadImage(f); await post({ from: jobId, newPhoto: { upload: u.path, slide: photoSlide }, apply: applyNow() }, "upload"); }
+    try { const u = await uploadImage(f); await post({ from: jobId, newPhoto: { upload: u.path, slide: photoSlide, slot: target?.slot }, apply: applyNow() }, "upload"); }
     catch (e) { setError(e instanceof Error ? e.message : "ما نجح رفع الصورة."); }
     finally { setUpBusy(false); }
   }
@@ -435,16 +448,16 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
               <p className="text-[12.5px] leading-6 text-subtle">{L("اسحب الإطار الذهبي المنقّط اللي حول الشعار داخل المعاينة لتغيير مكانه، واسحب زاويته لتكبيره. يشتغل دائماً، حتى وزر تحريك العناصر شغال. الشعار يظهر بنفس المكان بكل الشرائح.")}</p>
             </> : <p className="text-[12.5px] text-subtle">{L("PNG بخلفية شفافة يطلع أحلى.")}</p>}
           </section>
-          {(data.photoUrl || (data.bgSlides ?? 0) > 0) && <section className="card flex flex-col gap-3 p-5">
+          {target && <section className="card flex flex-col gap-3 p-5">
             {/* «🔄 غيّر الصورة» (278): a new AI picture by his description; the design is drawn again with it and with his current edits */}
             <Sub>{L("🖼️ صورة الذكاء الاصطناعي")}</Sub>
-            <p className="text-[13px] leading-6 text-subtle">{(data.bgSlides ?? 0) > 0 && !data.photoUrl ? L(`ما عجبتك خلفية الشريحة ${slide}؟ اوصف شو تبي وتنرسم من جديد بنفس التصميم.`) : L("ما عجبتك الصورة؟ اوصف شو تبي فيها (أو اتركها فاضية لنسخة ثانية) وتنرسم من جديد بنفس التصميم.")}</p>
+            <p className="text-[13px] leading-6 text-subtle">{target.slot === "bg" ? L(`ما عجبتك خلفية الشريحة ${slide}؟ اوصف شو تبي وتنرسم من جديد بنفس التصميم.`) : L("ما عجبتك الصورة؟ اوصف شو تبي فيها (أو اتركها فاضية لنسخة ثانية) وتنرسم من جديد بنفس التصميم.")}</p>
             <textarea value={photoDesc} onChange={(e) => setPhotoDesc(e.target.value)} maxLength={3000} rows={3} className="field" placeholder={L("مثال: صورة قريبة لفنجان قهوة عربية على طاولة خشب بإضاءة دافئة")} />
-            <div className="flex flex-wrap items-center gap-2"><button type="button" disabled={locked || balance < (data.photoCost ?? 14)} onClick={() => post({ from: jobId, newPhoto: { desc: photoDesc, slide: photoSlide }, apply: applyNow() }, "photo")} className="btn btn-gold self-start px-5 py-2.5 disabled:opacity-50">{LT(`🔄 غيّر الصورة (${data.photoCost ?? 14} ريشة)`, `🔄 Change the picture (${data.photoCost ?? 14} credits)`)}</button>
+            <div className="flex flex-wrap items-center gap-2"><button type="button" disabled={locked || balance < (data.photoCost ?? 14)} onClick={() => post({ from: jobId, newPhoto: { desc: photoDesc, slide: photoSlide, slot: target.slot }, apply: applyNow() }, "photo")} className="btn btn-gold self-start px-5 py-2.5 disabled:opacity-50">{LT(`🔄 غيّر الصورة (${data.photoCost ?? 14} ريشة)`, `🔄 Change the picture (${data.photoCost ?? 14} credits)`)}</button>
               <label className={`btn btn-outline px-5 py-2.5 ${locked ? "pointer-events-none opacity-50" : "cursor-pointer"}`}>{upBusy ? L("جاري الرفع…") : L("📷 ارفع صورتك (مجاناً)")}
                 <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={locked} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setPhotoFile(f); }} /></label>
-              {(photoSlide === 0 ? data.photoBack?.photo : data.photoBack?.bg?.[photoSlide - 1]) && <button type="button" disabled={locked} className="btn btn-outline px-5 py-2.5 disabled:opacity-50" onClick={() => post({ from: jobId, newPhoto: { restore: true, slide: photoSlide }, apply: applyNow() }, "restore")}>{L("↩️ رجّع الصورة الأصلية")}</button>}</div>
-            {photoSlide === 0 && <div className="flex flex-col gap-1.5 rounded-xl border border-line p-3">
+              {canBack && <button type="button" disabled={locked} className="btn btn-outline px-5 py-2.5 disabled:opacity-50" onClick={() => post({ from: jobId, newPhoto: { restore: true, slide: photoSlide, slot: target.slot }, apply: applyNow() }, "restore")}>{L("↩️ رجّع الصورة الأصلية")}</button>}</div>
+            {target.slot === "photo" && <div className="flex flex-col gap-1.5 rounded-xl border border-line p-3">
               <span className="text-[13px] font-semibold text-navy-900">{L("أي جزء من الصورة يبين")}</span>
               <label className="flex items-center gap-2 text-[12.5px] text-subtle">{L("يمين / يسار")}<input type="range" min={0} max={100} value={photoPos.x} onChange={(e) => { setPhotoPos((p) => ({ ...p, x: Number(e.target.value) })); touch(); }} className="flex-1" /></label>
               <label className="flex items-center gap-2 text-[12.5px] text-subtle">{L("فوق / تحت")}<input type="range" min={0} max={100} value={photoPos.y} onChange={(e) => { setPhotoPos((p) => ({ ...p, y: Number(e.target.value) })); touch(); }} className="flex-1" /></label>

@@ -2189,11 +2189,26 @@ async function postJob(job) {
         if (buf.length > 2000 && buf.length < 2_500_000) { bgShots[`bg${i + 1}`] = `data:image/jpeg;base64,${buf.toString("base64")}`; bgPaths[i] = p; }
       }
     } catch (e) { console.error("post backgrounds skipped", job.id, e?.message ?? e); }
+    // «صورة لكل شريحة» (carousel, 286): an AI picture inside the design of the slides he chose (ph1…ph8), his own files, kept for the studio
+    const phShots = {}; const phPaths = [];
+    try {
+      const pl = edit || restyle ? from.post?.phPaths : inp.phSrc;
+      if (Array.isArray(pl)) for (const [i, p] of pl.slice(0, 8).entries()) {
+        phPaths[i] = "";
+        if (!own(p)) continue;
+        const d = await db.storage.from("results").download(p); if (d.error) continue;
+        const inF = join(workDir, `ph-${job.id}-${i}.in`), outF = join(workDir, `ph-${job.id}-${i}.jpg`);
+        await writeFile(inF, Buffer.from(await d.data.arrayBuffer()));
+        await ff(["-i", inF, "-vf", "scale='min(1400,iw)':-2", "-frames:v", "1", "-q:v", "4", outF]);
+        const buf = await readFile(outF); await rm(inF, { force: true }); await rm(outF, { force: true });
+        if (buf.length > 2000 && buf.length < 2_500_000) { phShots[`ph${i + 1}`] = `data:image/jpeg;base64,${buf.toString("base64")}`; phPaths[i] = p; }
+      }
+    } catch (e) { console.error("post slide photos skipped", job.id, e?.message ?? e); }
     /** draws every slide; returns the PNGs, or a reason when a slide came out empty */
     // the logo's own place on each slide / side when the customer set one in the studio (otherwise the shared place)
     const logoAt = (i) => { if (!logo) return null; const p = lg0?.per?.[String(i)]; if (!p) return logo; if (p.off === true) return null; return { src: logo.src, x: c01(p.x, logoBox.x, 0.03, 0.97), y: c01(p.y, logoBox.y, 0.03, 0.97), w: c01(p.w, logoBox.w, 0.06, 0.7) }; };
     const draw = async (html) => {
-      const bare = injectShots(applyLogo(html, null), photo || Object.keys(bgShots).length ? { ...(photo ? { photo } : {}), ...bgShots } : null);
+      const bare = injectShots(applyLogo(html, null), photo || Object.keys(bgShots).length || Object.keys(phShots).length ? { ...(photo ? { photo } : {}), ...bgShots, ...phShots } : null);
       const withLogo = perSlideLogo(bare, logoAt, n); // for the PDF: the logo sits inside every slide at that slide's place
       const shots = []; let blank = 0;
       for (let i = 1; i <= n; i++) {
@@ -2223,7 +2238,7 @@ async function postJob(job) {
         // the writing is one long request: the bar keeps moving slowly so the customer sees it is alive
         let shown = p0; const creep = setInterval(() => { if (shown < p0 + 34) { shown += 2; stage(shown); } }, 9000);
         let raw = "";
-        try { raw = edit ? await editPost({ html: before, instruction: String(inp.instruction ?? ""), n, W: cw, H: ch, retry }) : await writePost({ idea, n, W: cw, H: ch, brand: from.brand?.name, contact: from.brand?.contact, instagram: from.brand?.instagram, identity, retry, kind: POST_KIND[job.tool_id], skill: skillNote(joinTeam(await skillFor(job.tool_id), inp.team_brief)), photo: !!photo, bgN: Object.keys(bgShots).length, style: styleIn, refs, seed: job.id }); }
+        try { raw = edit ? await editPost({ html: before, instruction: String(inp.instruction ?? ""), n, W: cw, H: ch, retry }) : await writePost({ idea, n, W: cw, H: ch, brand: from.brand?.name, contact: from.brand?.contact, instagram: from.brand?.instagram, identity, retry, kind: POST_KIND[job.tool_id], skill: skillNote(joinTeam(await skillFor(job.tool_id), inp.team_brief)), photo: !!photo, bgN: Object.keys(bgShots).length, picks: { ph: Object.keys(phShots).map((k) => Number(k.slice(2))).sort((a, b) => a - b), bg: Object.keys(bgShots).map((k) => Number(k.slice(2))).sort((a, b) => a - b) }, style: styleIn, refs, seed: job.id }); }
         catch (e) { if (attempt === 2) throw e; retry = e?.cut ? CUT_NOTE : `The last answer was not a usable page (${String(e?.message ?? e).slice(0, 120)}). Return the full HTML page in one html block.`; continue; }
         finally { clearInterval(creep); }
         // SECURITY: scripts and event handlers are removed first, then the page is checked BEFORE anything opens it
@@ -2304,7 +2319,7 @@ async function postJob(job) {
       const upH = await db.storage.from("results").upload(htmlPath, Buffer.from(page), { contentType: "text/plain", upsert: true });
       if (upH.error) throw new Error(`upload: ${upH.error.message}`);
       // an edit by words is a new design: it carries its parent's settings, and starts with no studio edits (they are already inside the new page)
-      await db.from("jobs").update({ status: "done", progress: 100, error: null, output: { files }, input: { ...inp, ...(edit ? { idea, aspect, slides: n, colors: from.colors ?? null, font: from.font ?? null, logoPath: from.logoPath ?? null, brand: from.brand ?? null, edits: from.edits?.logo ? { logo: from.edits.logo } : null } : {}), mode: "done", post: { htmlPath, ...(photoPath ? { photoPath } : {}), ...(Object.keys(bgShots).length ? { bgPaths } : {}) } }, updated_at: now() }).eq("id", job.id);
+      await db.from("jobs").update({ status: "done", progress: 100, error: null, output: { files }, input: { ...inp, ...(edit ? { idea, aspect, slides: n, colors: from.colors ?? null, font: from.font ?? null, logoPath: from.logoPath ?? null, brand: from.brand ?? null, edits: from.edits?.logo ? { logo: from.edits.logo } : null } : {}), mode: "done", post: { htmlPath, ...(photoPath ? { photoPath } : {}), ...(Object.keys(bgShots).length ? { bgPaths } : {}), ...(Object.keys(phShots).length ? { phPaths } : {}) } }, updated_at: now() }).eq("id", job.id);
     }
     console.log("post drawn", job.id, n, inp.mode);
   } catch (e) {

@@ -104,23 +104,28 @@ export async function POST(req: Request) {
   // ---- «🔄 غيّر الصورة» (278): a new AI picture for a finished design (its photo, or one carousel slide's background), by the customer's description.
   //      One price (the unified AI picture price); nothing is charged if the drawing fails. The design is then drawn again with it (free), with his saved edits. ----
   if (src && b.newPhoto !== undefined) {
-    const inp = (src.input ?? {}) as Record<string, unknown> & { post?: { htmlPath?: string; photoPath?: string; bgPaths?: string[] }; aspect?: string; idea?: string; edits?: unknown; colors?: { bg?: string; accent?: string } | null; slides?: number };
-    const np = (b.newPhoto ?? {}) as { desc?: unknown; slide?: unknown; upload?: unknown; restore?: unknown };
+    const inp = (src.input ?? {}) as Record<string, unknown> & { post?: { htmlPath?: string; photoPath?: string; bgPaths?: string[]; phPaths?: string[] }; aspect?: string; idea?: string; edits?: unknown; colors?: { bg?: string; accent?: string } | null; slides?: number };
+    const np = (b.newPhoto ?? {}) as { desc?: unknown; slide?: unknown; upload?: unknown; restore?: unknown; slot?: unknown };
     if (b.apply !== undefined) { const e0 = cleanEdits(b.apply, user.id); const bad = await guardContent(user.id, { text: [...Object.values(e0.texts), ...(e0.adds ?? []).map((x) => x.text)].join(" ") }, "free-post-studio"); if (bad) return bad; }
     const own = (p?: string | null) => !!p && p.startsWith(`${user.id}/`) && !p.includes("..");
-    const slide = Math.round(Number(np.slide) || 0); // 0 = the design's photo; 1… = that carousel slide's background
+    const slide = Math.round(Number(np.slide) || 0); // 0 = the design's photo; 1… = that carousel slide's picture (slot "ph") or background (slot "bg")
     const bgs = Array.isArray(inp.post?.bgPaths) ? inp.post!.bgPaths! : [];
-    const isBg = slide >= 1 && slide <= 8 && own(bgs[slide - 1]);
-    if (!isBg && !own(inp.post?.photoPath)) return NextResponse.json({ error: "هذا التصميم ما فيه صورة بالذكاء الاصطناعي نغيّرها." }, { status: 400 });
-    const orig = { origPhoto: (inp as { origPhoto?: string | null }).origPhoto ?? inp.post?.photoPath ?? null, origBg: (inp as { origBg?: string[] }).origBg ?? bgs };
+    const phs = Array.isArray(inp.post?.phPaths) ? inp.post!.phPaths! : [];
+    const inRange = slide >= 1 && slide <= 8;
+    const isPh = inRange && np.slot === "ph" && own(phs[slide - 1]);
+    const isBg = !isPh && inRange && np.slot !== "ph" && own(bgs[slide - 1]);
+    if (!isBg && !isPh && !own(inp.post?.photoPath)) return NextResponse.json({ error: "هذا التصميم ما فيه صورة بالذكاء الاصطناعي نغيّرها." }, { status: 400 });
+    const orig = { origPhoto: (inp as { origPhoto?: string | null }).origPhoto ?? inp.post?.photoPath ?? null, origBg: (inp as { origBg?: string[] }).origBg ?? bgs, origPh: (inp as { origPh?: string[] }).origPh ?? phs };
+    const nowAt = isPh ? phs[slide - 1] : isBg ? bgs[slide - 1] : inp.post?.photoPath;
+    const put = (path: string) => ({ ...(inp.post ?? {}), ...(isPh ? { phPaths: phs.map((x, i) => (i === slide - 1 ? path : x)) } : isBg ? { bgPaths: bgs.map((x, i) => (i === slide - 1 ? path : x)) } : { photoPath: path }) });
     const newEdits = { ...(b.apply !== undefined ? { edits: cleanEdits(b.apply, user.id) } : {}), saves: (Number((inp as { saves?: number }).saves) || 0) + 1 };
     if ((np.restore === true || np.upload !== undefined) && (Number((inp as { saves?: number }).saves) || 0) >= MAX_SAVES) return NextResponse.json({ error: "وصلت حد الحفظ لهذا التصميم. سوِّ تصميم جديد أو عدّل بالكلام." }, { status: 429 });
     // «↩️ رجّع الصورة الأصلية» (free): the picture the design was first made with
     if (np.restore === true) {
-      const back = isBg ? orig.origBg[slide - 1] : orig.origPhoto;
+      const back = isPh ? orig.origPh[slide - 1] : isBg ? orig.origBg[slide - 1] : orig.origPhoto;
       if (!own(back)) return NextResponse.json({ error: "ما لقينا الصورة الأصلية." }, { status: 404 });
-      if (back === (isBg ? bgs[slide - 1] : inp.post?.photoPath)) return NextResponse.json({ error: "هذي هي الصورة الأصلية أصلاً." }, { status: 400 });
-      const post = { ...(inp.post ?? {}), ...(isBg ? { bgPaths: bgs.map((x, i) => (i === slide - 1 ? back! : x)) } : { photoPath: back! }) };
+      if (back === nowAt) return NextResponse.json({ error: "هذي هي الصورة الأصلية أصلاً." }, { status: 400 });
+      const post = put(back!);
       const { data: won } = await admin.from("jobs").update({ status: "queued", progress: 0, error: null, input: { ...inp, ...orig, post, mode: "restyle", prevEdits: inp.edits ?? null, prevPost: inp.post ?? null, photoCharge: 0, ...newEdits }, updated_at: new Date().toISOString() }).eq("id", src.id).eq("status", "done").select("id");
       if (!won?.length) return NextResponse.json({ error: "التصميم قيد الرسم، لحظات." }, { status: 409 });
       return NextResponse.json({ jobId: src.id, cost: 0 });
@@ -136,7 +141,7 @@ export async function POST(req: Request) {
       if (!kind || buf.length > 15_000_000) return NextResponse.json({ error: "الصورة لازم تكون PNG أو JPG أو WEBP وأقل من 15 ميغا." }, { status: 400 });
       const dest = `${user.id}/${src.id}/own-${crypto.randomUUID()}.${kind}`;
       if ((await admin.storage.from("results").upload(dest, buf, { contentType: d.data.type })).error) return NextResponse.json({ error: "ما قدرنا نحفظ الصورة. جرّب مرة ثانية." }, { status: 502 });
-      const post = { ...(inp.post ?? {}), ...(isBg ? { bgPaths: bgs.map((x, i) => (i === slide - 1 ? dest : x)) } : { photoPath: dest }) };
+      const post = put(dest);
       const { data: won } = await admin.from("jobs").update({ status: "queued", progress: 0, error: null, input: { ...inp, ...orig, post, mode: "restyle", prevEdits: inp.edits ?? null, prevPost: inp.post ?? null, photoCharge: 0, ...newEdits }, updated_at: new Date().toISOString() }).eq("id", src.id).eq("status", "done").select("id");
       if (!won?.length) return NextResponse.json({ error: "التصميم قيد الرسم، لحظات." }, { status: 409 });
       return NextResponse.json({ jobId: src.id, cost: 0 });
@@ -159,9 +164,9 @@ export async function POST(req: Request) {
       if (isBg) {
         const cc = inp.colors;
         path = await drawBackground(user.id, src.id, about, asp, slide - 1, Math.max(slide, Number(inp.slides) || bgs.length || 5), cc?.bg && cc?.accent ? `in the colours ${cc.bg} and ${cc.accent}` : "in refined deep colours");
-      } else path = await drawPhoto(user.id, src.id, about, asp);
+      } else path = await drawPhoto(user.id, src.id, isPh ? `${about} (picture for slide ${slide} of a carousel)` : about, asp);
     } catch (e) { console.error("free-post new photo", e); return NextResponse.json({ error: "ما قدرنا نرسم الصورة الحين، وما انخصم شي. جرّب مرة ثانية." }, { status: 502 }); }
-    const post = { ...(inp.post ?? {}), ...(isBg ? { bgPaths: bgs.map((x, i) => (i === slide - 1 ? path : x)) } : { photoPath: path }) };
+    const post = put(path);
     // claimed only while it is «done»: the design is drawn again (free) with the new picture and the edits he saved
     const { data: won } = await admin.from("jobs").update({ status: "queued", progress: 0, error: null, input: { ...inp, ...orig, post, mode: "restyle", prevEdits: inp.edits ?? null, prevPost: inp.post ?? null, photoCharge: cost, ...(b.apply !== undefined ? { edits: cleanEdits(b.apply, user.id) } : {}), photoChanges: (Number((inp as { photoChanges?: number }).photoChanges) || 0) + 1 }, updated_at: new Date().toISOString() }).eq("id", src.id).eq("status", "done").select("id");
     if (!won?.length) return NextResponse.json({ error: "التصميم قيد الرسم، لحظات." }, { status: 409 });
@@ -235,7 +240,31 @@ export async function POST(req: Request) {
       newId = crypto.randomUUID();
       setUsageCtx({ jobId: newId, userId: user.id, toolId });
       try { input.photoSrc = { bucket: "results", path: await drawPhoto(user.id, newId, desc || idea.slice(0, 400), aspect) }; }
-      catch (e) { console.error("free-post photo", e); return NextResponse.json({ error: "ما قدرنا نرسم الصورة الحين، وما انخصم شي. جرّب مرة ثانية أو ارفع صورتك." }, { status: 502 }); }    } else if (toolId === "free-carousel" && b.photo === "bg") {
+      catch (e) { console.error("free-post photo", e); return NextResponse.json({ error: "ما قدرنا نرسم الصورة الحين، وما انخصم شي. جرّب مرة ثانية أو ارفع صورتك." }, { status: 502 }); }    } else if (toolId === "free-carousel" && b.photo === "slides" && Array.isArray(b.slidePics)) {
+      // «صور الشرائح» (286): for each slide he chose, a picture inside the design (ph) or a full background (bg); one price each; nothing is charged if any fails
+      const nS = Number(input.slides) || 5;
+      const picks = Array.from({ length: nS }, (_, i) => { const v = (b.slidePics as unknown[])[i]; return v === "ph" || v === "bg" ? v : ""; });
+      const nPics = picks.filter(Boolean).length;
+      if (nPics) {
+        const desc = clean(b.photoDesc, 400);
+        if (desc) { const bad = await guardContent(user.id, { idea: desc }, "free-post-photo"); if (bad) return bad; }
+        const { data: imgTool } = await admin.from("tools").select("is_enabled").eq("id", "image").maybeSingle();
+        if (!imgTool?.is_enabled) return NextResponse.json({ error: "صور الذكاء الاصطناعي متوقفة حالياً. جرّب بدون صور." }, { status: 400 });
+        cost += Math.max(0, (await extraPricing()).ai_image_cost) * nPics;
+        const { data: prof } = await admin.from("profiles").select("credits").eq("id", user.id).maybeSingle();
+        if ((prof?.credits ?? 0) < cost) return NextResponse.json({ error: "رصيدك ما يكفي." }, { status: 402 });
+        newId = crypto.randomUUID();
+        setUsageCtx({ jobId: newId, userId: user.id, toolId });
+        const cc = input.colors as { bg?: string; accent?: string } | null;
+        const colorsTxt = cc?.bg && cc?.accent ? `in the colours ${cc.bg} and ${cc.accent}` : "in refined deep colours";
+        const about = desc || idea.slice(0, 400);
+        try {
+          const paths = await Promise.all(picks.map((k, i) => (k === "ph" ? drawPhoto(user.id, newId!, `${about} (picture for slide ${i + 1} of ${nS} of a carousel)`, aspect) : k === "bg" ? drawBackground(user.id, newId!, about, aspect, i, nS, colorsTxt) : Promise.resolve(""))));
+          if (picks.includes("ph")) input.phSrc = paths.map((x, i) => (picks[i] === "ph" ? x : ""));
+          if (picks.includes("bg")) input.bgSrc = paths.map((x, i) => (picks[i] === "bg" ? x : ""));
+        } catch (e) { console.error("free-post slide pictures", e); return NextResponse.json({ error: "ما قدرنا نرسم الصور الحين، وما انخصم شي. جرّب مرة ثانية أو بدون صور." }, { status: 502 }); }
+      }
+    } else if (toolId === "free-carousel" && b.photo === "bg") {
       // «خلفيات كاملة بالذكاء الاصطناعي»: one background per slide, one price each; nothing is charged if any of them fails
       const desc = clean(b.photoDesc, 400);
       if (desc) { const bad = await guardContent(user.id, { idea: desc }, "free-post-photo"); if (bad) return bad; }
@@ -298,11 +327,18 @@ export async function GET(req: Request) {
   const lp = ed?.logo ? (ed.logo.on && mine(ed.logo.path) ? ed.logo.path! : "") : mine(inp.logoPath) ? inp.logoPath! : "";
   const php = (inp.post as { photoPath?: string } | undefined)?.photoPath;
   const photoUrl = mine(php) ? (await admin.storage.from("results").createSignedUrl(php!, 60 * 60 * 3)).data?.signedUrl ?? "" : "";
+  // the carousel's own pictures, so the studio preview shows them (backgrounds bgN, pictures inside the design phN)
+  const signList = async (l?: string[]) => Promise.all((l ?? []).slice(0, 8).map(async (x) => (mine(x) ? (await admin.storage.from("results").createSignedUrl(x, 60 * 60 * 3)).data?.signedUrl ?? "" : "")));
+  const pst = (inp.post ?? {}) as { bgPaths?: string[]; phPaths?: string[] };
+  const [bgUrls, phUrls] = await Promise.all([signList(pst.bgPaths), signList(pst.phPaths)]);
   const logoUrl = lp ? (await admin.storage.from("uploads").createSignedUrl(lp, 60 * 60 * 3)).data?.signedUrl ?? "" : "";
   return NextResponse.json({
     status: "done", title: job.title, aspect: inp.aspect ?? "4:5", editCost: tool?.edit_cost ?? 3, redrawFailed: (job as { error?: string | null }).error === "RESTYLE_FAILED",
     // «🔄 غيّر الصورة»: the design has an AI picture (or carousel backgrounds) the customer can change, and the price of one picture
-    photoBack: (() => { const o = inp as { origPhoto?: string | null; origBg?: string[]; post?: { photoPath?: string; bgPaths?: string[] } }; const bp = o.post?.bgPaths ?? []; return { photo: !!o.origPhoto && mine(o.origPhoto) && o.origPhoto !== o.post?.photoPath, bg: (o.origBg ?? []).map((x, i) => !!x && mine(x) && x !== bp[i]) }; })(),
+    photoBack: (() => { const o = inp as { origPhoto?: string | null; origBg?: string[]; origPh?: string[]; post?: { photoPath?: string; bgPaths?: string[]; phPaths?: string[] } }; const bp = o.post?.bgPaths ?? [], pp = o.post?.phPaths ?? []; return { photo: !!o.origPhoto && mine(o.origPhoto) && o.origPhoto !== o.post?.photoPath, bg: (o.origBg ?? []).map((x, i) => !!x && mine(x) && x !== bp[i]), ph: (o.origPh ?? []).map((x, i) => !!x && mine(x) && x !== pp[i]) }; })(),
+    bgUrls, phUrls,
+    // «صورة لكل شريحة»: what each slide carries (a picture inside the design, a full background, or none)
+    slidePics: Array.from({ length: Math.min(8, Math.max(1, Math.round(Number(inp.slides) || 1))) }, (_, i) => (mine(((inp.post as { phPaths?: string[] } | undefined)?.phPaths ?? [])[i]) ? "ph" : mine(((inp.post as { bgPaths?: string[] } | undefined)?.bgPaths ?? [])[i]) ? "bg" : "")),
     bgSlides: ((inp.post as { bgPaths?: string[] } | undefined)?.bgPaths ?? []).filter((x) => mine(x)).length, photoCost: Math.max(0, (await extraPricing()).ai_image_cost),
     slides: Math.min(8, Math.max(1, Math.round(Number(inp.slides) || 1))), htmlUrl, pdfUrl, photoUrl, savesLeft: Math.max(0, MAX_SAVES - (Number(inp.saves) || 0)),
     edits: ed ? { texts: ed.texts ?? {}, hex: ed.hex ?? {}, font: ed.font ?? null, els: ed.els ?? [], adds: ed.adds ?? [], photoPos: ed.photoPos ?? null } : null,

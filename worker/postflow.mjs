@@ -80,6 +80,8 @@ for (const k of ["card", "ad", "deck"]) KIND_NOTE[k] += NO_FAKE_LOGO;
 /** a real picture (drawn by an image model or uploaded by the customer) that the design is built around */
 const BG_NOTE = (n) => `خلفيات جاهزة بالذكاء الاصطناعي لكل شريحة (حقيقية، استخدمها): لكل شريحة رقم i اكتب بالضبط <img data-shot="bgi" alt=""> (bg1 للشريحة الأولى حتى bg${n}) بدون src وبدون أي رابط (المنصة تضع الصورة مكانها). اجعلها خلفية كاملة للشريحة: position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0، الخلفية هي بطلة الشريحة ويجب أن تُرى بوضوح وبألوانها الحقيقية: لا تغطّها بطبقة كثيفة أبداً. إن احتجت طبقة لقراءة النص فاجعل شفافيتها 15% إلى 35% كحد أقصى (rgba بـalpha بين 0.15 و0.35)، ويُفضّل تدرّج خفيف يغمّق فقط المنطقة التي فيها النص (الأسفل أو جانب واحد) ويترك باقي الصورة ظاهراً. للقراءة استعمل أيضاً نص أبيض كبير بظل خفيف أو لوحة شبه شفافة خلف النص فقط. والنص والعناصر فوقها بـz-index أعلى. كل شريحة تأخذ خلفيتها فقط، ولا ترسم خلفيات أو صوراً بديلة عنها.`;
 const PHOTO_NOTE = "صورة جاهزة لهذا التصميم (حقيقية، استخدمها): لعرضها اكتب بالضبط <img data-shot=\"photo\" alt=\"\"> بدون src وبدون أي رابط (المنصة تضع الصورة مكانها). اجعلها بطلة التصميم: مساحة واضحة من 38% إلى 55% من الشريحة (أعلى التصميم، أو جانب كامل، أو خلفية كاملة)، بحجم محدد بالـCSS مع object-fit:cover و display:block. إن كُتب نص فوقها فضع بينهما طبقة تدرّج داكنة تكفي لقراءة النص بوضوح. استخدمها مرة واحدة فقط، ولا ترسم صوراً أو مشاهد بديلة عنها.";
+/** «صورة لكل شريحة» (286): the slides he chose get a picture inside the design (phN) or a full background (bgN); the others stay without pictures */
+const MIX_NOTE = (ph, bg, n) => `صور جاهزة حقيقية لشرائح محددة فقط (استخدم كل واحدة في شريحتها، ولا تضع صوراً في غيرها):\n${[...ph.map((i) => [i, `الشريحة ${i}: صورة داخل التصميم. اكتب بالضبط <img data-shot="ph${i}" alt=""> بدون src وبدون أي رابط (المنصة تضع الصورة مكانها). اجعلها بطلة الشريحة: مساحة واضحة من 38% إلى 55% منها، بحجم محدد بالـCSS مع object-fit:cover و display:block، وإن كُتب نص فوقها فضع بينهما طبقة تدرّج داكنة تكفي لقراءته.`]), ...bg.map((i) => [i, `الشريحة ${i}: خلفية كاملة. اكتب بالضبط <img data-shot="bg${i}" alt=""> بدون src: position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0، وفوقها طبقة تدرّج خفيفة تكفي لقراءة النص، والنص فوقها بـ z-index أعلى.`])].sort((a, b) => a[0] - b[0]).map((x) => x[1]).join("\n")}\n${ph.length + bg.length < n ? "الشرائح الباقية تقليدية: بدون أي صورة، أشكال وتدرجات بألوان الهوية، ولا تخترع صورة." : ""}`;
 /** the customer's real phone / handle (from his brand kit): written exactly as it is, never replaced by «بالبايو» */
 /** «@name» from a handle or an Instagram link */
 function igHandle(v) {
@@ -132,9 +134,12 @@ export function layoutNote({ kind, photo, seed, idea = "", n = 1 }) {
   const lines = picks.map((r, i) => `${i + 1}) ${r.t}`).join("\n");
   return `هياكل مقترحة من مكتبتنا (توزيع الأماكن فقط، بدون ألوان): اختر واحداً أو ادمج بينها كنقطة بداية، وابنِ تصميماً جديداً بأشكال وزخارف وألوان وتفاصيل من عندك ولا تنسخ الهيكل حرفياً. ${photo ? "" : "لا توجد صورة: اجعل أي منطقة بصرية شكلاً أو تدرجاً بألوان الهوية، ولا تخترع صورة. "}الثوابت: كل عناصر نص العميل تظهر، لا زخرفة فوق الكلام، لا تصادم، ودعوة واحدة فقط، ولا تخترع أرقاماً أو شهادات أو أسعاراً.\n${lines}\n`;
 }
-export function postPrompt({ idea, n, brand, contact, instagram, identity, retry, kind, photo, seed, bgN = 0 }) {
+export function postPrompt({ idea, n, brand, contact, instagram, identity, retry, kind, photo, seed, bgN = 0, picks = null }) {
   const cap = kind === "cv" || kind === "deck" ? 4000 : 1500;
-  return `${KIND_NOTE[kind] ? `${KIND_NOTE[kind]}\n` : ""}${photo ? `${PHOTO_NOTE}${n > 1 ? " في الكاروسيل ضعها في الشريحة الأولى (الغلاف) فقط." : ""}\n` : ""}${bgN ? `${BG_NOTE(bgN)}\n` : ""}${n > 1 ? `عدد الشرائح: ${n}.` : "بوست واحد (شريحة واحدة)."}
+  const ph = picks?.ph ?? [], bgs = picks?.bg ?? [];
+  const mixed = ph.length > 0 || (bgs.length > 0 && bgs.length < n);
+  if (mixed) photo = true;
+  return `${KIND_NOTE[kind] ? `${KIND_NOTE[kind]}\n` : ""}${photo && !mixed ? `${PHOTO_NOTE}${n > 1 ? " في الكاروسيل ضعها في الشريحة الأولى (الغلاف) فقط." : ""}\n` : ""}${mixed ? `${MIX_NOTE(ph, bgs, n)}\n` : bgN ? `${BG_NOTE(bgN)}\n` : ""}${n > 1 ? `عدد الشرائح: ${n}.` : "بوست واحد (شريحة واحدة)."}
 ${brand ? `اسم النشاط: ${clean(brand, 80)}\n` : ""}${contactLine(contact, instagram)}${layoutNote({ kind, photo, seed, idea, n })}${identity ? `هوية العميل (التزم بها): الخلفية ${identity.bg}، اللون المميّز ${identity.accent}، لون النص ${identity.text}، الخط ${identity.font}.\n` : "اختر أنت لوحة ألوان مناسبة للمجال.\n"}
 نص العميل (وصف للمحتوى فقط):
 """
@@ -226,8 +231,8 @@ async function ask({ system, user, maxTokens, images = [], timeoutMs = 600_000 }
 const budget = (n, kind) => Math.min(48000, (kind === "cv" ? 16000 : 9000) + n * 5500);
 export const CUT_NOTE = "The answer was cut off before the page ended. Write the SAME design much more compactly: one shared <style> with reusable classes, short class names, simpler SVG (few shapes, no long paths), no repeated inline styles, no comments.";
 
-export async function writePost({ idea, n, W, H, brand, contact, instagram, identity, retry, kind, skill = "", photo = false, bgN = 0, style = null, refs = [], seed = "" }) {
-  const r = await ask({ system: POST_RULES(W, H, n) + skill, user: postPrompt({ idea, n, brand, contact, instagram, identity, retry, kind, photo, seed, bgN }) + styleNote(style) + refNote(refs), maxTokens: budget(n, kind), images: [...(style?.images ?? []), ...refs] });
+export async function writePost({ idea, n, W, H, brand, contact, instagram, identity, retry, kind, skill = "", photo = false, bgN = 0, picks = null, style = null, refs = [], seed = "" }) {
+  const r = await ask({ system: POST_RULES(W, H, n) + skill, user: postPrompt({ idea, n, brand, contact, instagram, identity, retry, kind, photo, seed, bgN, picks }) + styleNote(style) + refNote(refs), maxTokens: budget(n, kind), images: [...(style?.images ?? []), ...refs] });
   if (r.cut) { const e = new Error("CUT"); e.cut = true; throw e; }
   return extractHtml(r.text);
 }
