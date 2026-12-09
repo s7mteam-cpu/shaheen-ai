@@ -62,22 +62,42 @@ export function brandLooks(colors: string[] | undefined | null) {
   return [all[0], ...rest.slice(0, 3)];
 }
 
-/** (289) put one look onto the colours a page uses, when the page does not name its colours: the first (most used) colour is the background,
- *  the readable ones on it are the text, the most colourful one is the accent, the ones close to the background are cards; others keep their colour
- *  unless they would vanish on the new background. Returns old → new. */
+/** (289, rewritten 302) put one look onto the colours a page uses, when the page does not name its colours. Every colour keeps its ROLE:
+ *  - the first (most used) colour is the background → the look's background;
+ *  - colours close to the background (gradient stops, glows, cards) → shades of the NEW background, moved the same way
+ *    (toward the text side or away from it) and by about the same amount, so a gradient stays a gradient and nothing of the old background is left;
+ *  - plain colours far from the background (titles, body text, lines) → the look's text colour, the quieter ones a little softer;
+ *  - colourful ones (highlights, buttons, icons) → the look's accent (the most colourful) or a shade of it.
+ *  Returns old → new (applied in one pass, so a new colour is never changed again). */
 export function lookMap(pageColors: string[], look: DColors): Record<string, string> {
   const cs = pageColors.filter((c) => /^#[0-9a-f]{6}$/i.test(c));
   if (!cs.length) return {};
   const bg0 = cs[0];
   const out: Record<string, string> = { [bg0]: look.bg };
   const rest = cs.slice(1);
-  const acc = [...rest].filter((c) => sat(c) >= 0.25 && ratio(c, bg0) >= 1.3).sort((a, b) => sat(b) - sat(a))[0];
+  const b0 = lum(bg0);
+  const colourful = (c: string) => sat(c) >= 0.25 && ratio(c, bg0) >= 1.3;
+  const acc = [...rest].filter(colourful).sort((a, b) => sat(b) - sat(a))[0];
+  // the old text colour: the plain colour furthest from the background
+  const plain = rest.filter((c) => !colourful(c));
+  const ink0 = [...plain].sort((a, b) => ratio(b, bg0) - ratio(a, bg0))[0];
+  const inkSide = ink0 ? Math.sign(lum(ink0) - b0) || (b0 < 0.5 ? 1 : -1) : (b0 < 0.5 ? 1 : -1); // +1: text is lighter than the background
+  const span = ink0 ? Math.abs(lum(ink0) - b0) || 0.5 : 0.5;
+  const nb = lum(look.bg);
+  const away = nb < 0.5 ? "#000000" : "#FFFFFF"; // further from the new text
   for (const c of rest) {
-    if (c === acc) out[c] = look.accent;
-    else if (ratio(c, bg0) < 1.35) out[c] = look.soft;
-    else if (ratio(c, bg0) >= 3 && sat(c) < 0.25) out[c] = look.ink;
-    else if (sat(c) >= 0.25) out[c] = ratio(c, look.bg) >= 1.4 ? c : look.accent;
-    else out[c] = ratio(c, look.bg) >= 1.6 ? c : mix(look.ink, look.bg, 0.35);
+    if (c === acc) { out[c] = look.accent; continue; }
+    if (colourful(c)) { out[c] = ratio(c, bg0) >= 2.2 ? mix(look.accent, look.ink, 0.18) : mix(look.bg, look.accent, 0.35); continue; }
+    const d = lum(c) - b0;
+    if (ratio(c, bg0) < 1.6) {
+      // background family: the same small step, on the new background
+      const t = Math.min(0.32, Math.abs(d) * 1.6 + 0.03);
+      out[c] = Math.sign(d) === inkSide ? mix(look.bg, look.ink, t * 0.6) : mix(look.bg, away, t);
+      continue;
+    }
+    // text family: how far it was toward the text colour (1 = the main text), never weaker than readable
+    const pos = Math.max(0.55, Math.min(1, Math.abs(d) / span));
+    out[c] = pos >= 0.92 ? look.ink : mix(look.bg, look.ink, pos);
   }
   return out;
 }

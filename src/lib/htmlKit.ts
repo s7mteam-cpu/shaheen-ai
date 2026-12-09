@@ -59,7 +59,10 @@ export function applyEdits(html: string, { texts = {}, hex = {} }: { texts?: Rec
     out = out.replace(ATTR_RE, (all: string, name: string, _q: string, d?: string, sq?: string) => { const v = dec(d ?? sq ?? "").replace(/\s+/g, " ").trim(); return map.has(v) ? `${name}="${enc(map.get(v)).replace(/"/g, "&quot;")}"` : all; });
     out = out.replace(SCRIPT_RE, (all: string, body: string) => all.replace(body, body.replace(STR_RE, (lit: string, q: string, inner: string) => { const v = unesc(inner); return map.has(v) ? q + escq(map.get(v), q) + q : lit; })));
   }
-  for (const [from, to] of Object.entries(hex)) if (/^#[0-9a-f]{6}$/i.test(from) && /^#[0-9a-f]{6}$/i.test(to) && from.toLowerCase() !== to.toLowerCase()) out = out.replace(new RegExp(from, "gi"), to);
+  // (302) all colours in ONE pass: a colour that was just changed is never changed again (old → new → newer broke the looks)
+  const hx = new Map<string, string>();
+  for (const [from, to] of Object.entries(hex)) if (/^#[0-9a-f]{6}$/i.test(from) && /^#[0-9a-f]{6}$/i.test(to) && from.toLowerCase() !== to.toLowerCase()) hx.set(from.toLowerCase(), to);
+  if (hx.size) out = out.replace(new RegExp(`(?:${[...hx.keys()].join("|")})`, "gi"), (m: string) => hx.get(m.toLowerCase()) ?? m);
   return out;
 }
 
