@@ -1,4 +1,5 @@
 "use client";
+import { cleanTags } from "@/lib/hashtags";
 import { L, LT } from "@/lib/i18n/ui";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -13,7 +14,7 @@ import { IdentityAnalyse } from "./IdentityAnalyse";
 import type { InstaRead } from "@/lib/plan";
 import { ARAB_DIALECTS, DIALECT_COOKIE } from "@/lib/countries";
 
-export function BrandForm({ initial }: { initial: { business_name: string; logo_url: string | null; logo_preview: string | null; colors: string[]; handle?: string | null; font?: string | null; website?: string | null; instagram?: string | null; style_note?: string | null; style_video?: string | null; refs?: { path: string; url: string }[]; insta?: InstaRead | null; industry?: string; dialect?: string; industry2?: string; about?: string; cv_text?: string } }) {
+export function BrandForm({ initial }: { initial: { hashtags?: string[]; business_name: string; logo_url: string | null; logo_preview: string | null; colors: string[]; handle?: string | null; font?: string | null; website?: string | null; instagram?: string | null; style_note?: string | null; style_video?: string | null; refs?: { path: string; url: string }[]; insta?: InstaRead | null; industry?: string; dialect?: string; industry2?: string; about?: string; cv_text?: string } }) {
   const [name, setName] = useState(initial.business_name);
   const [logo, setLogo] = useState(initial.logo_url);
   const [preview, setPreview] = useState(initial.logo_preview);
@@ -30,6 +31,7 @@ export function BrandForm({ initial }: { initial: { business_name: string; logo_
   const [msg, setMsg] = useState("");
   const [website, setWebsite] = useState(initial.website ?? "");
   const [instagram, setInstagram] = useState(initial.instagram ?? "");
+  const [tags, setTags] = useState(initial.hashtags?.join(" ") ?? "");
   const [refs, setRefs] = useState(initial.refs ?? []);
   const [note, setNote] = useState(initial.style_note ?? "");
   const [video, setVideo] = useState<string | null>(initial.style_video ?? null);
@@ -75,7 +77,7 @@ export function BrandForm({ initial }: { initial: { business_name: string; logo_
   /** saves the identity; returns the reason when it did not save */
   async function persist(): Promise<string | null> {
     const field = industry || (fieldText.trim() ? `${CUSTOM_FIELD}${fieldText.trim()}` : "");
-    const r = await saveBrand({ business_name: name, logo_url: logo, colors, handle, font, website, instagram, style_refs: refs.map((x) => x.path), style_note: note, style_video: video, industry: field, dialect, industry2, about, cv_text: cvText });
+    const r = await saveBrand({ business_name: name, logo_url: logo, colors, handle, font, website, instagram, style_refs: refs.map((x) => x.path), style_note: note, style_video: video, industry: field, dialect, hashtags: cleanTags(tags), industry2, about, cv_text: cvText });
     if (r.ok) document.cookie = dialect ? `${DIALECT_COOKIE}=${dialect}; path=/; max-age=31536000; samesite=lax` : `${DIALECT_COOKIE}=; path=/; max-age=0; samesite=lax`;
     return r.ok ? null : L(("error" in r && r.error) || "تعذّر الحفظ.");
   }
@@ -106,6 +108,9 @@ export function BrandForm({ initial }: { initial: { business_name: string; logo_
           <label className="flex flex-col gap-1.5"><span className="text-[14px] font-semibold">{L("موقعك الإلكتروني")}</span><input dir="ltr" value={website} onChange={(e) => setWebsite(e.target.value)} maxLength={200} className="field" placeholder="example.com" /></label>
           <label className="flex flex-col gap-1.5"><span className="text-[14px] font-semibold">{L("حسابك على إنستغرام")}</span><input dir="ltr" value={instagram} onChange={(e) => setInstagram(e.target.value)} maxLength={120} className="field" placeholder={L("@yourbrand أو رابط الحساب")} /></label>
         </div>
+        <label className="flex flex-col gap-1.5"><span className="text-[14px] font-semibold">{L("هاشتاقاتي")} <span className="font-normal text-subtle">{L("(لحد 5، تنحط أول شي تحت بوستاتك وريلزك)")}</span></span>
+          <input value={tags} onChange={(e) => setTags(e.target.value)} maxLength={220} className="field" dir="auto" placeholder={L("مثال: #شاهين #الكويت #تسويق")} />
+          <span className="text-[12px] text-subtle">{cleanTags(tags).length ? `${cleanTags(tags).join(" ")} · ${cleanTags(tags).length}/5` : L("إنستغرام يسمح بـ5 هاشتاقات بس بكل منشور.")}</span></label>
         <label className="flex flex-col gap-1.5"><span className="text-[14px] font-semibold">{L("رقم الهاتف")} <span className="font-normal text-subtle">{L("(يطلع بنهاية الفيديوهات والتصاميم)")}</span></span><input id="bh" value={handle} onChange={(e) => setHandle(e.target.value)} maxLength={60} className="field" dir="auto" placeholder={L("مثال: 9999 9999")} /></label>
         <p className="text-[12px] text-subtle">{L("شاهين يقرا موقعك عشان يفهم نشاطك، ويحط حسابك بالتصاميم إذا ما كتبت رقم تواصل.")}</p>
       </div>

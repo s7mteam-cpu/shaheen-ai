@@ -1,4 +1,5 @@
 "use server";
+import { cleanTags } from "@/lib/hashtags";
 import { assignFieldIdentity } from "@/lib/server/assignIdentity";
 import { guardContent } from "@/lib/server/moderation";
 import { cleanColors, cleanFormats, PLAN_FORMATS, type PlanPrefs } from "@/lib/plan";
@@ -10,7 +11,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export async function saveBrand(data: { business_name: string; logo_url: string | null; colors: string[]; handle?: string; font?: string; website?: string; instagram?: string; style_refs?: string[]; style_note?: string; dialect?: string; industry2?: string; about?: string; cv_text?: string; style_video?: string | null; industry?: string }) {
+export async function saveBrand(data: { business_name: string; logo_url: string | null; colors: string[]; handle?: string; font?: string; website?: string; instagram?: string; style_refs?: string[]; style_note?: string; dialect?: string; hashtags?: string[]; industry2?: string; about?: string; cv_text?: string; style_video?: string | null; industry?: string }) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "" };
@@ -41,6 +42,8 @@ export async function saveBrand(data: { business_name: string; logo_url: string 
   if (error) ({ error } = await supabase.from("brand_kits").upsert({ ...base, ...ind, ...about })); // before SQL 0067 is run: the rest of the identity still saves
   // «لهجة المحتوى»: every post, video and design of this customer is written in it; empty = Standard Arabic
   if (!error && typeof data.dialect === "string" && (data.dialect === "" || ARAB_DIALECTS.some((x) => x[0] === data.dialect))) await mergePrefs({ dialect: data.dialect });
+  // «هاشتاقاتي» (292): up to 5 of his own tags, put first under his posts and reels (never on stories)
+  if (!error && Array.isArray(data.hashtags)) { const tags = cleanTags(data.hashtags); if (!tags.length || !(await guardContent(user.id, { text: tags.join(" ") }, "my-tags"))) await mergePrefs({ hashtags: tags }); }
   // «مجال ثاني» (optional): a field of the library, or his own words; empty clears it
   if (!error && typeof data.industry2 === "string") {
     const own2 = customField(data.industry2);
