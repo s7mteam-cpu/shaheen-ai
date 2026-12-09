@@ -1,4 +1,5 @@
 "use client";
+import { IgPublish } from "@/components/app/Instagram";
 import { ExportPanel } from "@/components/app/ExportPanel";
 import { StudioIcon } from "@/components/app/StudioIcon";
 import { L, LT } from "@/lib/i18n/ui";
@@ -132,7 +133,7 @@ export function QuranStudio({ costPer30, balance }: { costPer30: number; balance
             <h2 className="text-[22px] font-bold text-emerald-900">{L("✓ الفيديو جاهز")}</h2>
             <video src={job.url} controls playsInline className="max-h-[60vh] w-full rounded-2xl bg-black" />
             <a href={job.url} download className="btn btn-gold w-full py-3.5">{L("⬇️ تحميل الفيديو")}</a>
-            <details className="w-full rounded-xl border border-line p-2 text-start"><summary className="cursor-pointer text-[12.5px] font-bold">📐 {L("صدّر بمقاس أو جودة ثانية (ببلاش)")}</summary><div className="mt-2"><ExportPanel jobId={job.id} /></div></details>
+            <details className="w-full rounded-xl border border-line p-2 text-start"><summary className="cursor-pointer text-[12.5px] font-bold">📐 {L("صدّر بمقاس أو جودة ثانية (ببلاش)")}</summary><div className="mt-2"><ExportPanel jobId={job.id} /></div></details><div className="mt-2"><IgPublish jobId={job.id} /></div>
             <RetentionNote />
             <button type="button" onClick={() => setJob(null)} className="btn border border-line bg-white px-6 py-3">{L("فيديو قرآني جديد")}</button>
           </>

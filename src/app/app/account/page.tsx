@@ -1,4 +1,5 @@
 import { AppLockToggle } from "@/components/app/AppLockToggle";
+import { IgLinkCard } from "@/components/app/Instagram";
 import { getMoney } from "@/lib/server/money";
 import { CurrencyToggle } from "@/components/CurrencyToggle";
 import Link from "next/link";
@@ -208,6 +209,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             <label htmlFor="instagram" className="label">{T("حساب إنستغرام (لاقتراح أفكار تناسبك)", "Instagram account (for tailored ideas)")}</label><input id="instagram" name="instagram" defaultValue={profile?.instagram ?? ""} dir="ltr" placeholder="@account" className={`field ${align}`} />
             <button className="btn btn-primary self-start px-6 py-2.5">{T("حفظ التغييرات", "Save changes")}</button>
           </form>
+          {!imp && <IgLinkCard />}
           <AppLockToggle />
           {!imp && <PasswordForm />}
           {!imp && profile?.role !== "admin" && <DeleteAccount />}

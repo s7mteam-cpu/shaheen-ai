@@ -1,0 +1,19 @@
+import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { requireUser } from "@/lib/server/auth";
+import { linkAccount } from "@/lib/server/instagram";
+
+/** Instagram sends the customer back here with a one-time code: checked against the state cookie, then exchanged on the server for his token */
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const jar = await cookies();
+  const [state, back = "/app/account"] = String(jar.get("ig_state")?.value ?? "").split("|");
+  const to = (q: string) => { const r = NextResponse.redirect(new URL(`${back.startsWith("/app/") ? back : "/app/account"}${back.includes("?") ? "&" : "?"}ig=${q}`, url.origin)); r.cookies.delete({ name: "ig_state", path: "/api/instagram" }); return r; };
+  const user = await requireUser();
+  if (!user) return NextResponse.redirect(new URL("/login", url.origin));
+  if (url.searchParams.get("error")) return to("cancel");
+  const code = url.searchParams.get("code");
+  if (!state || !code || url.searchParams.get("state") !== state) return to("bad");
+  try { await linkAccount(user.id, code, `${url.origin}/api/instagram/callback`); return to("ok"); }
+  catch (e) { console.error("ig link", e); return to("fail"); }
+}

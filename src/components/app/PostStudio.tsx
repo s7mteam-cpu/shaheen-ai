@@ -13,6 +13,7 @@ import { brandLooks } from "@/design/brandVariants";
 import { LookCard } from "./LookCard";
 import { lum, mix } from "@/design/spec";
 import { RetentionNote } from "@/components/app/RetentionNote";
+import { IgPublish } from "@/components/app/Instagram";
 
 type El = { hide?: boolean; s: number; x: number; y: number; f?: string };
 export type PostData = {
@@ -491,6 +492,7 @@ export function PostStudio({ jobId, data, balance, onQueued, onNew, brandColors 
             </figure>
           ))}
         </div>
+        <IgPublish jobId={jobId} story={data.aspect === "9:16"} />
         <RetentionNote />
       </section>
     </div>
