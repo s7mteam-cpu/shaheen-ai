@@ -8,6 +8,7 @@ import { PlanBoard } from "@/components/app/PlanBoard";
 import { getL } from "@/lib/server/lang";
 import { FORMAT_TOOL_ID, PLAN_FORMATS, SITE_FORMATS, type Analysis, type Plan, type PlanPrefs } from "@/lib/plan";
 import { voiceDialects } from "@/lib/voiceMatch";
+import { extraPricing } from "@/lib/server/pricing";
 
 export async function generateMetadata() { return { title: (await getL())("خطة المحتوى") }; }
 
@@ -33,7 +34,7 @@ export default async function PlanPage() {
       </div>
       {tool && !tool.is_enabled ? <p className="card max-w-2xl p-5 text-[15px] text-muted" role="status">⏳ {L(pickToolMsg((siteContent as unknown as Record<string, unknown>).tool_msgs, "brand-plan"))}</p> : (
       <PlanIntro seen={!!(kit?.plan_prefs as { introSeen?: boolean } | null)?.introSeen} content={intro}>
-        <PlanBoard voices={siteContent.voices.items} identityName={idName} plan={(kit?.content_plan ?? null) as Plan | null} analysis={(kit?.analysis ?? null) as Analysis | null} cost={tool?.credit_cost ?? 4} weekCostPrice={tool?.edit_cost || 2} prefs={(kit?.plan_prefs as PlanPrefs | null) ?? {}} dialects={vd ? [...vd] : null} auto={!!kit?.auto_weekly} unit={{ post: price("post"), carousel: price("carousel"), reel: price("motion-video"), scenes: price("real-scenes"), ad: price("ad-design"), creative: price("free-motion"), anim: price("anim-video"), site: price("site-video"), fsite: price("site-free"), image: price("image"), fpost: price("free-post"), fcarousel: price("free-carousel"), fad: price("free-ad") }} website={String(kit?.website ?? "")} available={PLAN_FORMATS.filter((f) => tl?.find((t) => t.id === FORMAT_TOOL_ID[f])?.is_enabled && (!SITE_FORMATS.includes(f) || !!kit?.website))} />
+        <PlanBoard voices={siteContent.voices.items} identityName={idName} plan={(kit?.content_plan ?? null) as Plan | null} analysis={(kit?.analysis ?? null) as Analysis | null} cost={tool?.credit_cost ?? 4} weekCostPrice={tool?.edit_cost || 2} prefs={(kit?.plan_prefs as PlanPrefs | null) ?? {}} dialects={vd ? [...vd] : null} auto={!!kit?.auto_weekly} unit={{ post: price("post"), carousel: price("carousel"), reel: price("motion-video"), scenes: price("real-scenes"), ad: price("ad-design"), creative: price("free-motion"), anim: price("anim-video"), site: price("site-video"), fsite: price("site-free"), image: price("image"), fpost: price("free-post"), fcarousel: price("free-carousel"), fad: price("free-ad"), pic: (await extraPricing()).ai_image_cost }} website={String(kit?.website ?? "")} available={PLAN_FORMATS.filter((f) => tl?.find((t) => t.id === FORMAT_TOOL_ID[f])?.is_enabled && (!SITE_FORMATS.includes(f) || !!kit?.website))} />
       </PlanIntro>
       )}
     </div>

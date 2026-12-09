@@ -220,6 +220,10 @@ export async function POST(req: Request) {
       brand: { name: clean(kit?.business_name, 60), contact: clean(kit?.handle, 60), instagram: clean(kit?.instagram, 120) }, // contact = his phone / handle from the brand kit, written into the design as it is
       // «ألوان هالتصميم» (287): his identity as saved (0), or one nearby look of the same brand, worked out here from his own brand kit
       ...((() => {
+        // (302) the content plan's own colours («لون أختاره»): checked hex only; his logo, name and contact still come from his kit
+        const own = (b.colors ?? null) as { bg?: unknown; accent?: unknown; ink?: unknown; soft?: unknown } | null;
+        const hx = (v: unknown) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : "");
+        if (own && hx(own.bg) && hx(own.accent) && hx(own.ink)) return { colors: cleanColors({ bg: hx(own.bg), accent: hx(own.accent), text: hx(own.ink) }), helpers: hx(own.soft) ? { soft: hx(own.soft) } : {} };
         if (cols.length < 2) return { colors: null, helpers: null };
         const vi = Math.round(Number(b.variant) || 0);
         const v = vi > 0 ? brandLooks(cols)[vi] : undefined;

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { L, LT } from "@/lib/i18n/ui";
 import { clearPlan, savePlan, savePlanPrefs, setAutoWeekly, tagPlanJob } from "@/app/app/brand/actions";
-import { FORMAT_LABEL, FORMAT_TOOL, cleanFormats, PLAN_FORMATS, SITE_FORMATS, itemRequest, type PlanFormat, type Analysis, type Plan, type PlanColors, type PlanItem, type PlanPrefs } from "@/lib/plan";
+import { FORMAT_LABEL, FORMAT_TOOL, cleanFormats, planPics, PLAN_FORMATS, SITE_FORMATS, itemRequest, type PlanFormat, type Analysis, type Plan, type PlanColors, type PlanItem, type PlanPrefs } from "@/lib/plan";
 import { PALETTES, lum, onColor } from "@/design/spec";
 import { ARAB_DIALECTS } from "@/lib/countries";
 import { TONES, VOICE_TYPES, typeToGA, type VoiceItem } from "@/lib/voiceMatch";
@@ -11,7 +11,7 @@ import { VoicePick } from "@/components/app/VoicePick";
 
 const FORMAT_ICON: Record<string, string> = { post: "🖼️", reel: "🎬", carousel: "🗂️", scenes: "🎥", ad: "📣", anim: "🖍️", site: "🌐", fsite: "🌐", image: "🖼️", fpost: "🖼️", fcarousel: "🗂️", fad: "📣", creative: "✨" };
 
-export function PlanBoard({ identityName, plan: p0, analysis: a0, cost, weekCostPrice, prefs: prefs0, voices = [], dialects: availD, unit, auto: auto0, website = "", available = ["post", "carousel", "reel"] }: { voices?: VoiceItem[]; weekCostPrice: number; prefs: PlanPrefs; dialects: string[] | null; identityName: string | null; plan: Plan | null; analysis: Analysis | null; cost: number; auto: boolean; unit: { post: number; carousel: number; reel: number; scenes: number; ad: number; creative: number; anim: number; site: number; fsite: number; image: number; fpost: number; fcarousel: number; fad: number }; available?: PlanFormat[]; website?: string }) {
+export function PlanBoard({ identityName, plan: p0, analysis: a0, cost, weekCostPrice, prefs: prefs0, voices = [], dialects: availD, unit, auto: auto0, website = "", available = ["post", "carousel", "reel"] }: { voices?: VoiceItem[]; weekCostPrice: number; prefs: PlanPrefs; dialects: string[] | null; identityName: string | null; plan: Plan | null; analysis: Analysis | null; cost: number; auto: boolean; unit: { post: number; carousel: number; reel: number; scenes: number; ad: number; creative: number; anim: number; site: number; fsite: number; image: number; fpost: number; fcarousel: number; fad: number; pic?: number }; available?: PlanFormat[]; website?: string }) {
   const [plan, setPlan] = useState<Plan | null>(p0);
   const [analysis, setAnalysis] = useState<Analysis | null>(a0);
   const [busy, setBusy] = useState(false);
@@ -43,7 +43,8 @@ export function PlanBoard({ identityName, plan: p0, analysis: a0, cost, weekCost
   const sameColors = (a?: PlanColors | null, b?: PlanColors) => !!a && !!b && a.bg === b.bg && a.accent === b.accent && a.ink === b.ink;
   const isWeek = plan?.scope === "week";
   async function pickBg(v: "shapes" | "ai") { await setPref({ carouselBg: v }); }
-  const itemCost = (x: PlanItem) => (x.format === "post" ? unit.post : x.format === "carousel" ? unit.carousel * CAROUSEL_SLIDES : x.format === "scenes" ? unit.scenes : x.format === "ad" ? unit.ad : x.format === "creative" ? unit.creative * 2 : x.format === "anim" ? unit.anim * 2 : x.format === "site" ? unit.site * 2 : x.format === "fsite" ? unit.fsite * 2 : x.format === "image" ? unit.image : x.format === "fpost" ? unit.fpost : x.format === "fad" ? unit.fad : x.format === "fcarousel" ? unit.fcarousel * CAROUSEL_SLIDES : unit.reel * 2);
+  const itemCost = (x: PlanItem) => planPics(x.format, prefs, CAROUSEL_SLIDES) * (unit.pic ?? 0) + baseCost(x);
+  const baseCost = (x: PlanItem) => (x.format === "post" ? unit.post : x.format === "carousel" ? unit.carousel * CAROUSEL_SLIDES : x.format === "scenes" ? unit.scenes : x.format === "ad" ? unit.ad : x.format === "creative" ? unit.creative * 2 : x.format === "anim" ? unit.anim * 2 : x.format === "site" ? unit.site * 2 : x.format === "fsite" ? unit.fsite * 2 : x.format === "image" ? unit.image : x.format === "fpost" ? unit.fpost : x.format === "fad" ? unit.fad : x.format === "fcarousel" ? unit.fcarousel * CAROUSEL_SLIDES : unit.reel * 2);
   const weekTodo = plan ? plan.items.map((x, i) => [x, i] as const).filter(([x]) => x.week === week && !x.job) : [];
   const weekCost = weekTodo.reduce((n, [x]) => n + itemCost(x), 0);
 
@@ -206,12 +207,22 @@ export function PlanBoard({ identityName, plan: p0, analysis: a0, cost, weekCost
               <span className="text-[13.5px] leading-6 text-muted">{L("كل سبت الساعة 9 الصبح (بتوقيت الكويت) نجهّز لك منشورات الأسبوع الثلاثة ويوصلك إشعار، وتلقاها بقسم «منشوراتك جاهزة للنشر». وإذا خطتك أسبوعية أو خلصت خطتك الشهرية، شاهين يكتب خطة الأسبوع الجديد لحاله على «تركيز هالفترة» (بسعر خطة الأسبوع). ننسحب الريش وقت التجهيز بس، وإذا رصيدك ما يكفي نوقف ونرسل لك إشعار.")} {LT(`التكلفة التقريبية للأسبوع: ${plan.items.filter((x) => x.week === 1).reduce((n, x) => n + itemCost(x), 0)} ريشة`, `About ${plan.items.filter((x) => x.week === 1).reduce((n, x) => n + itemCost(x), 0)} feathers per week`)}</span></span>
           </label>
           <details className="card group p-4"><summary className="flex cursor-pointer list-none items-center justify-between font-bold text-navy-900">🧩 {L("أنواع المنشورات (للخطة الجديدة)")}<span className="transition group-open:rotate-180">▾</span></summary><div className="mt-3">{kinds}</div></details>
-          <details className="card group p-4"><summary className="flex cursor-pointer list-none items-center justify-between font-bold text-navy-900">🖼️ {L("خلفيات الكاروسيل")}<span className="transition group-open:rotate-180">▾</span></summary><div className="mt-3 flex flex-wrap items-center gap-2 text-[14px]">
-            <button type="button" aria-pressed={bg === "shapes"} onClick={() => pickBg("shapes")} className={chip(bg === "shapes")}>{L("زخارف مصمّمة")}</button>
-            <button type="button" aria-pressed={bg === "ai"} onClick={() => pickBg("ai")} className={chip(bg === "ai")}>{L("بالذكاء الاصطناعي ✨")}</button></div></details>
           <details className="card group p-4">
-            <summary className="flex cursor-pointer list-none items-center justify-between font-bold text-navy-900">🎨 {L("ألوان البوستات والكاروسيل")}<span className="transition group-open:rotate-180">▾</span></summary>
-            <div className="mt-3 flex flex-col gap-3">
+            <summary className="flex cursor-pointer list-none items-center justify-between font-bold text-navy-900">🎨 {L("شكل منشورات الخطة")}<span className="transition group-open:rotate-180">▾</span></summary>
+            <div className="mt-3 flex flex-col gap-4 text-[14px]">
+              <p className="text-[13px] text-subtle">{L("ينطبق على «جهّزه لي» و«جهّز أسبوع» والتجهيز التلقائي كل سبت.")} {(unit.pic ?? 0) > 0 && LT(`كل صورة بالذكاء الاصطناعي ${unit.pic} ريشة، وتنحسب بسعر كل منشور.`, `Each AI picture is ${unit.pic} feathers, added to each post's price.`)}</p>
+              <div className="flex flex-col gap-2"><b>🖼️ {L("صورة بالذكاء الاصطناعي مع البوست والإعلان")}</b>
+                <div className="flex flex-wrap gap-2">{([[false, "بدون صورة"], [true, "مع صورة"]] as [boolean, string][]).map(([v, l]) => <button key={l} type="button" aria-pressed={!!prefs.postPic === v} onClick={() => setPref({ postPic: v })} className={chip(!!prefs.postPic === v)}>{L(l)}{v && (unit.pic ?? 0) > 0 ? ` (+${unit.pic})` : ""}</button>)}</div></div>
+              <div className="flex flex-col gap-2"><b>🗂️ {L("صور بالذكاء الاصطناعي بالكاروسيل")}</b>
+                <div className="flex flex-wrap gap-2">{([[0, "بدون صور"], [1, "الشريحة الأولى"], [2, "الأولى والثانية"], [99, "كل الشرائح"]] as [number, string][]).map(([v, l]) => { const on = (Number(prefs.carPics) || 0) === v; const n = Math.min(CAROUSEL_SLIDES, v); return <button key={v} type="button" aria-pressed={on} onClick={() => setPref({ carPics: v })} className={chip(on)}>{L(l)}{n > 0 && (unit.pic ?? 0) > 0 ? ` (+${n * (unit.pic ?? 0)})` : ""}</button>; })}</div></div>
+              <div className="flex flex-col gap-2"><b>🌌 {L("خلفيات الكاروسيل الجاهز")}</b>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" aria-pressed={bg === "shapes"} onClick={() => pickBg("shapes")} className={chip(bg === "shapes")}>{L("زخارف مصمّمة")}</button>
+                  <button type="button" aria-pressed={bg === "ai"} onClick={() => pickBg("ai")} className={chip(bg === "ai")}>{L("بالذكاء الاصطناعي ✨")}</button></div></div>
+              <div className="flex flex-col gap-2"><b>🏷️ {L("الشعار على التصاميم")}</b>
+                <div className="flex flex-wrap gap-2">{([[true, "مع شعاري"], [false, "بدون شعار"]] as [boolean, string][]).map(([v, l]) => <button key={l} type="button" aria-pressed={(prefs.useLogo !== false) === v} onClick={() => setPref({ useLogo: v })} className={chip((prefs.useLogo !== false) === v)}>{L(l)}</button>)}</div></div>
+              <div className="flex flex-col gap-2"><b>🎨 {L("الألوان")}</b>
+              <div className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-2">
               <button type="button" aria-pressed={!prefs.postColors} onClick={() => setPref({ postColors: null })} className={chip(!prefs.postColors)}>{L("ألوان هويتي (تلقائي)")}</button>
               {PALETTES.map((p) => (
@@ -226,7 +237,9 @@ export function PlanBoard({ identityName, plan: p0, analysis: a0, cost, weekCost
               <label className="flex items-center gap-2">{L("اللون المميز")}<input type="color" value={custom.accent} onChange={(e) => pickCustom(custom.bg, e.target.value)} className="h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0" /></label>
             </div>
             <span className="text-[13px] text-subtle">{L("يطبَّق على المنشورات اللي تجهّزها من هنا (وعلى التجهيز التلقائي). وتقدر تغيّر أي لون بعدها داخل استوديو التصميم.")}</span>
-          </div></details>
+          </div>
+              </div>
+            </div></details>
           <details className="card group p-4">
             <summary className="flex cursor-pointer list-none items-center justify-between font-bold text-navy-900">🎙️ {L("اللهجة والتعليق الصوتي")}<span className="transition group-open:rotate-180">▾</span></summary>
             <div className="mt-3 flex flex-col gap-3">

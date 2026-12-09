@@ -2,7 +2,8 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runAsUser } from "@/lib/server/auth";
 import { makePlan } from "@/lib/server/makePlan";
-import { FORMAT_LABEL, FORMAT_TOOL_ID, SITE_FORMATS, itemRequest, planStartISO, planWeekOf, type Plan, type PlanItem, type PlanPrefs } from "@/lib/plan";
+import { extraPricing } from "@/lib/server/pricing";
+import { FORMAT_LABEL, FORMAT_TOOL_ID, SITE_FORMATS, itemRequest, planPics, planStartISO, planWeekOf, type Plan, type PlanItem, type PlanPrefs } from "@/lib/plan";
 import { POST as designPOST } from "@/app/api/design/[action]/route";
 import { POST as lessonPOST } from "@/app/api/lesson/route";
 import { POST as jobsPOST } from "@/app/api/jobs/route";
@@ -64,7 +65,8 @@ export async function runWeekly(budgetMs = 240_000) {
   const admin = createAdminClient();
   const { data: tl } = await admin.from("tools").select("id,credit_cost").in("id", Object.values(FORMAT_TOOL_ID));
   const price = (id: string) => tl?.find((t) => t.id === id)?.credit_cost ?? 1;
-  const cost = (x: PlanItem) => (x.format === "post" ? price("post") : x.format === "carousel" ? price("carousel") * CAROUSEL_SLIDES : x.format === "scenes" ? price("real-scenes") : x.format === "ad" ? price("ad-design") : x.format === "creative" ? price("free-motion") * 2 : x.format === "image" ? price("image") : x.format === "anim" ? price("anim-video") * 2 : x.format === "fpost" ? price("free-post") : x.format === "fad" ? price("free-ad") : x.format === "fcarousel" ? price("free-carousel") * CAROUSEL_SLIDES : price("motion-video") * 2);
+  const aiPic = (await extraPricing()).ai_image_cost;
+  const base = (x: PlanItem) => (x.format === "post" ? price("post") : x.format === "carousel" ? price("carousel") * CAROUSEL_SLIDES : x.format === "scenes" ? price("real-scenes") : x.format === "ad" ? price("ad-design") : x.format === "creative" ? price("free-motion") * 2 : x.format === "image" ? price("image") : x.format === "anim" ? price("anim-video") * 2 : x.format === "fpost" ? price("free-post") : x.format === "fad" ? price("free-ad") : x.format === "fcarousel" ? price("free-carousel") * CAROUSEL_SLIDES : price("motion-video") * 2);
   const { data: kits } = await admin.from("brand_kits").select("user_id,content_plan,auto_state,plan_prefs").eq("auto_weekly", true);
   const out = { users: kits?.length ?? 0, prepared: 0, skipped: 0 };
 
@@ -97,6 +99,8 @@ export async function runWeekly(budgetMs = 240_000) {
     if (!todo.length) { out.skipped++; continue; }
     if (state.lock && Date.now() - state.lock < 12 * 60_000) { out.skipped++; continue; }
 
+    const prefs = (k.plan_prefs as PlanPrefs | null) ?? null;
+    const cost = (x: PlanItem) => base(x) + planPics(x.format, prefs, CAROUSEL_SLIDES) * aiPic; // with the AI pictures he chose
     const need = todo.reduce((n, [x]) => n + cost(x), 0);
     const { data: prof } = await admin.from("profiles").select("credits").eq("id", k.user_id).maybeSingle();
     if ((prof?.credits ?? 0) < need) {

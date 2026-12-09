@@ -17,6 +17,9 @@ export type PlanPrefs = {
   vgender?: "m" | "f" | "";
   vage?: "young" | "adult" | "senior" | "";
   tone?: string;
+  postPic?: boolean;                // (302) «شكل منشورات الخطة»: an AI picture with every post / ad (default no)
+  carPics?: number;                 // AI pictures on the first N slides of a carousel: 0 none (default), 1, 2, or 99 = all
+  useLogo?: boolean;                // his logo on the designs (default yes)
   focus?: string;                   // (302) what he wants this week/month to be about: offers, dates, events, a service to push (his own words)
   formats?: PlanFormat[];           // which kinds of posts the plan is made of (empty/undefined = post, carousel and reel as before)
 };
@@ -37,6 +40,12 @@ export const cleanColors = (c: unknown): PlanColors | null => {
   const o = (c ?? {}) as Record<string, unknown>;
   return ["bg", "ink", "accent", "soft"].every((k) => typeof o[k] === "string" && HEX.test(o[k] as string)) ? { bg: o.bg as string, ink: o.ink as string, accent: o.accent as string, soft: o.soft as string } : null;
 };
+/** (302) how many AI pictures one slot gets from «شكل منشورات الخطة» (each one costs the AI-picture price) */
+export function planPics(format: PlanFormat, prefs: PlanPrefs | null | undefined, slides: number): number {
+  if (format === "post" || format === "ad" || format === "fpost" || format === "fad") return prefs?.postPic ? 1 : 0;
+  if (format === "carousel" || format === "fcarousel") return Math.min(slides, Math.max(0, Math.round(Number(prefs?.carPics) || 0)));
+  return 0;
+}
 /** The request that prepares one slot with the normal tools. */
 export function itemRequest(x: PlanItem, prefs: PlanPrefs | null | undefined, slides: number): { url: string; body: Record<string, unknown> } {
   const dialect = prefs?.dialect || "kuwaiti";
@@ -54,7 +63,10 @@ export function itemRequest(x: PlanItem, prefs: PlanPrefs | null | undefined, sl
     return { url: "/api/free-motion", body: { idea: x.prompt, aspect: "9:16", seconds: 30, dialect, voiceover: prefs?.voiceover !== false, animTool: true, anim: style, ...(prefs?.voice ? { voice: prefs.voice } : {}) } };
   }
   if (x.format === "fpost" || x.format === "fcarousel" || x.format === "fad") {
-    return { url: "/api/free-post", body: { tool: FORMAT_TOOL[x.format], idea: x.prompt, aspect: "4:5", slides } };
+    const pics = planPics(x.format, prefs, slides);
+    const own = cleanColors(prefs?.postColors);
+    const photo = pics === 0 ? {} : x.format === "fcarousel" ? { photo: "slides", slidePics: Array.from({ length: slides }, (_, i) => (i < pics ? "ph" : "")) } : { photo: "ai" };
+    return { url: "/api/free-post", body: { tool: FORMAT_TOOL[x.format], idea: x.prompt, aspect: "4:5", slides, useLogo: prefs?.useLogo !== false, ...photo, ...(own ? { colors: own } : {}) } };
   }
   if (x.format === "creative") {
     return { url: "/api/free-motion", body: { idea: x.prompt, aspect: "9:16", seconds: 30, dialect, voiceover: prefs?.voiceover !== false, ...(prefs?.voice ? { voice: prefs.voice } : {}) } };
@@ -68,7 +80,9 @@ export function itemRequest(x: PlanItem, prefs: PlanPrefs | null | undefined, sl
     return { url: "/api/lesson", body: { mode: "motion", topic: x.prompt, caption: x.caption, seconds: 30, aspect: "9:16", dialect, voiceover, drawings: true, drawLevel: "few", ...(prefs?.voice ? { voice: prefs.voice } : {}), ...(prefs?.vgender ? { vgender: prefs.vgender } : {}), ...(prefs?.vage ? { vage: prefs.vage } : {}), ...(prefs?.tone ? { tone: prefs.tone } : {}) } };
   }
   const colors = cleanColors(prefs?.postColors);
-  return { url: "/api/design/start", body: { tool: FORMAT_TOOL[x.format], info: x.prompt, count: x.format === "carousel" ? slides : 1, bgMode: x.format === "carousel" ? (prefs?.carouselBg ?? "shapes") : undefined, aspect: "4:5", dialect, photos: [], useBrand: true, aiImages: x.format === "carousel" && prefs?.carouselBg === "ai", ...(colors ? { colors } : {}) } };
+  const pics = planPics(x.format, prefs, slides);
+  const pic = x.format === "carousel" ? { aiImages: pics > 0, aiSlides: pics } : { aiImages: pics > 0 }; // exactly the pictures he chose, so the price is the one he saw
+  return { url: "/api/design/start", body: { tool: FORMAT_TOOL[x.format], info: x.prompt, count: x.format === "carousel" ? slides : 1, bgMode: x.format === "carousel" ? (prefs?.carouselBg ?? "shapes") : undefined, aspect: "4:5", dialect, photos: [], useBrand: true, useLogo: prefs?.useLogo !== false, ...pic, ...(colors ? { colors } : {}) } };
 }
 /** best posting times in the Gulf */
 export const TIMES = ["12:30 ظهراً", "4:30 عصراً", "11:00 مساءً"] as const;

@@ -119,7 +119,7 @@ note (صندوق مميّز بخلفية وإطار، للشهادات والض�
 
 type Body = {
   tool?: string; info?: string; count?: number; aspect?: DAspect; dialect?: string; photos?: string[]; person?: string;
-  useBrand?: boolean; colors?: { bg: string; ink: string; accent: string; soft: string }; bgMode?: "shapes" | "ai"; aiImages?: boolean; imgStyle?: string; n?: number; industry?: string; ref?: DImg | null; likeWork?: string; jobId?: string; spec?: DesignSpec; instruction?: string; index?: number; prompt?: string;
+  useBrand?: boolean; colors?: { bg: string; ink: string; accent: string; soft: string }; bgMode?: "shapes" | "ai"; aiImages?: boolean; aiSlides?: number; useLogo?: boolean; imgStyle?: string; n?: number; industry?: string; ref?: DImg | null; likeWork?: string; jobId?: string; spec?: DesignSpec; instruction?: string; index?: number; prompt?: string;
 };
 type Raw = Partial<DesignSpec> & Record<string, unknown> & { slides?: (Record<string, unknown> & { photo?: unknown; person?: Record<string, unknown> | null })[] };
 
@@ -285,6 +285,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
         // the customer ticked «صورة واقعية بالذكاء الاصطناعي»: it is a promise, not a hint: the first slide of a post gets a picture even when the topic is not visual
         if (body.aiImages === true && (kind === "post" || kind === "ads") && !photos.length && i === 0 && !s.imagePrompt) s = { ...s, photo: "ai" as never, imagePrompt: `Realistic professional photo that suits: ${String(s.title ?? "").slice(0, 120)}. ${ind?.photo ?? ""}` };
         if (body.aiImages === true && (kind === "post" || kind === "ads") && !photos.length && i === 0 && s.imagePrompt && String(s.photo ?? "") !== "ai") s = { ...s, photo: "ai" as never };
+        // (302) the content plan's «صور الكاروسيل»: an AI picture on exactly the first N slides (1, 2 or all) and none on the others, so the price is known before
+        const aiN = kind === "carousel" && !photos.length && Number.isFinite(Number(body.aiSlides)) ? Math.max(0, Math.min(8, Math.round(Number(body.aiSlides)))) : -1;
+        if (aiN >= 0) s = i < aiN ? { ...s, photo: "ai" as never, imagePrompt: s.imagePrompt || `Realistic professional photo that suits: ${String(s.title ?? "").slice(0, 120)}. ${ind?.photo ?? ""}` } : { ...s, photo: null as never, imagePrompt: undefined as never };
         const ref = String(s.photo ?? "");
         const m = ref.match(/^(upload|scene):(\d+)$/);
         const up = m ? ups[Number(m[2])] : undefined;
@@ -297,7 +300,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
         return slide;
       });
       if (kind === "post" && !raw.slides.length) throw new Error("no slides");
-      const brand = { name: (raw.brand as { name?: string })?.name || kit?.business_name || undefined, handle: kit?.handle || kit?.instagram || (raw.brand as { handle?: string })?.handle || undefined, logo: kit?.logo_url ? { path: kit.logo_url, bucket: "uploads" as const, url: "" } : null, showLogo: true };
+      const brand = { name: (raw.brand as { name?: string })?.name || kit?.business_name || undefined, handle: kit?.handle || kit?.instagram || (raw.brand as { handle?: string })?.handle || undefined, logo: kit?.logo_url && body.useLogo !== false ? { path: kit.logo_url, bucket: "uploads" as const, url: "" } : null, showLogo: body.useLogo !== false };
       let spec = safeColors(normaliseDesign({ ...raw, ...(cleanColors(body.colors) ? { colors: cleanColors(body.colors) as NonNullable<ReturnType<typeof cleanColors>> } : {}), brand, aspect, deco: raw.deco ?? dpick?.pick.deco, frame: ((raw as { frame?: string }).frame ?? dpick?.pick.frame) as DesignSpec["frame"], industry: ind?.id }, { kind, aspect }));
       // the reviewer: before anything is shown, repeated facts are removed (a name that is both kicker and presenter, a price that is also the big number, a body that repeats the title)
       spec = { ...spec, slides: spec.slides.map((sl) => {
