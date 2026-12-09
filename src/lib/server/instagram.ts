@@ -3,11 +3,16 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, 
 import sharp from "sharp";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/** «انشر على إنستغرام» (290): Instagram API with Instagram Login (Business Login for Instagram). Every call to Instagram happens here, on the server.
- *  The settings (Railway): IG_APP_ID, IG_APP_SECRET (from the Meta app), and optional IG_TOKEN_KEY (otherwise the key comes from IG_APP_SECRET). */
-export const IG_SCOPES = ["instagram_business_basic", "instagram_business_content_publish"];
-const GRAPH = "https://graph.instagram.com/v26.0";
-export const igReady = () => !!process.env.IG_APP_ID && !!process.env.IG_APP_SECRET;
+/** «انشر على إنستغرام» (290, 297): the Instagram API with Unified Login (Meta's setup for new apps): Facebook Login for Business with a
+ *  configuration (config_id); the customer logs in with Instagram or Facebook, picks his business portfolio and his Instagram account, and we get
+ *  one Business Integration System User token for it. Every call happens here, on the server, at graph.facebook.com.
+ *  The settings (Railway): IG_APP_ID = the Meta App ID, IG_APP_SECRET = the App secret (App settings → Basic), IG_CONFIG_ID = the configuration id
+ *  (API setup with Unified login → configuration), optional IG_TOKEN_KEY (otherwise the key comes from IG_APP_SECRET). */
+export const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.shaheen-kw.com").replace(/\/$/, "");
+export const REDIRECT = `${SITE}/api/instagram/callback`; // the one URL registered in the Meta configuration
+const GRAPH = "https://graph.facebook.com/v26.0";
+export const igReady = () => !!process.env.IG_APP_ID && !!process.env.IG_APP_SECRET && !!process.env.IG_CONFIG_ID;
+export const loginUrl = (state: string) => `https://www.facebook.com/v26.0/dialog/oauth?${new URLSearchParams({ client_id: process.env.IG_APP_ID!, config_id: process.env.IG_CONFIG_ID!, redirect_uri: REDIRECT, response_type: "code", override_default_response_type: "true", state })}`;
 
 // ---------- the token is kept encrypted ----------
 const key = () => createHash("sha256").update(process.env.IG_TOKEN_KEY || `ig:${process.env.IG_APP_SECRET ?? ""}`).digest();
@@ -40,36 +45,27 @@ async function igJson(res: Response) {
   return d;
 }
 
-/** code → short token → long-lived token (about 60 days) → his account id and name; saved encrypted */
-export async function linkAccount(userId: string, code: string, redirectUri: string) {
-  const form = new URLSearchParams({ client_id: process.env.IG_APP_ID!, client_secret: process.env.IG_APP_SECRET!, grant_type: "authorization_code", redirect_uri: redirectUri, code: code.replace(/#_$/, "") });
-  const short = await igJson(await fetch("https://api.instagram.com/oauth/access_token", { method: "POST", body: form }));
-  const s0 = Array.isArray(short?.data) ? short.data[0] : short;
-  if (!s0?.access_token) throw new Error("no token");
-  const long = await igJson(await fetch(`https://graph.instagram.com/access_token?${new URLSearchParams({ grant_type: "ig_exchange_token", client_secret: process.env.IG_APP_SECRET!, access_token: s0.access_token })}`));
-  const me = await igJson(await fetch(`${GRAPH}/me?${new URLSearchParams({ fields: "user_id,username,account_type", access_token: long.access_token })}`));
-  const exp = new Date(Date.now() + (Number(long.expires_in) || 5_184_000) * 1000).toISOString();
-  const { error } = await createAdminClient().from("ig_accounts").upsert({ user_id: userId, ig_user_id: String(me.user_id ?? s0.user_id), username: me.username ?? null, token_enc: seal(long.access_token), token_exp: exp, refreshed_at: new Date().toISOString() });
+/** code → his Business Integration System User token (its life is set by our configuration: «never» ends) → the Instagram account he shared; saved encrypted */
+export async function linkAccount(userId: string, code: string) {
+  const tok = await igJson(await fetch(`${GRAPH}/oauth/access_token?${new URLSearchParams({ client_id: process.env.IG_APP_ID!, client_secret: process.env.IG_APP_SECRET!, redirect_uri: REDIRECT, code })}`));
+  if (!tok?.access_token) throw new Error("no token");
+  const list = await igJson(await fetch(`${GRAPH}/me/assigned_instagram_accounts?${new URLSearchParams({ fields: "id,username", access_token: tok.access_token })}`));
+  const acc = (Array.isArray(list?.data) ? list.data : [])[0];
+  if (!acc?.id) throw new Error("NO_IG_ACCOUNT");
+  let username: string | null = acc.username ?? null;
+  if (!username) { try { username = (await igJson(await fetch(`${GRAPH}/${acc.id}?${new URLSearchParams({ fields: "username", access_token: tok.access_token })}`))).username ?? null; } catch {} }
+  const exp = Number(tok.expires_in) > 0 ? new Date(Date.now() + Number(tok.expires_in) * 1000).toISOString() : null;
+  const { error } = await createAdminClient().from("ig_accounts").upsert({ user_id: userId, ig_user_id: String(acc.id), username, token_enc: seal(tok.access_token), token_exp: exp, refreshed_at: new Date().toISOString() });
   if (error) throw new Error(error.message);
-  return { username: me.username as string | undefined };
+  return { username };
 }
 
-/** his token, refreshed when it is more than a day old and ends within 20 days (a token not refreshed for 60 days can never be refreshed) */
+/** his token and account (a token that has an end date and passed it = linked no more: he links again) */
 export async function tokenFor(userId: string) {
-  const admin = createAdminClient();
-  const { data } = await admin.from("ig_accounts").select("ig_user_id,username,token_enc,token_exp,refreshed_at").eq("user_id", userId).maybeSingle();
+  const { data } = await createAdminClient().from("ig_accounts").select("ig_user_id,username,token_enc,token_exp").eq("user_id", userId).maybeSingle();
   if (!data) return null;
-  let token = unseal(data.token_enc);
-  const exp = data.token_exp ? new Date(data.token_exp).getTime() : 0;
-  if (exp && exp < Date.now()) return null;
-  if (Date.now() - new Date(data.refreshed_at).getTime() > 86_400_000 && exp - Date.now() < 20 * 86_400_000) {
-    try {
-      const r = await igJson(await fetch(`https://graph.instagram.com/refresh_access_token?${new URLSearchParams({ grant_type: "ig_refresh_token", access_token: token })}`));
-      token = r.access_token;
-      await admin.from("ig_accounts").update({ token_enc: seal(token), token_exp: new Date(Date.now() + (Number(r.expires_in) || 5_184_000) * 1000).toISOString(), refreshed_at: new Date().toISOString() }).eq("user_id", userId);
-    } catch (e) { console.error("ig refresh", e); }
-  }
-  return { token, igId: data.ig_user_id as string, username: data.username as string | null };
+  if (data.token_exp && new Date(data.token_exp).getTime() < Date.now()) return null;
+  return { token: unseal(data.token_enc), igId: data.ig_user_id as string, username: data.username as string | null };
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));

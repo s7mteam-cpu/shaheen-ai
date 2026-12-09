@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { requireUser } from "@/lib/server/auth";
 import { linkAccount } from "@/lib/server/instagram";
 
-/** Instagram sends the customer back here with a one-time code: checked against the state cookie, then exchanged on the server for his token */
+/** Meta sends the customer back here with a one-time code: checked against the state cookie, then exchanged on the server for his token */
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const jar = await cookies();
@@ -14,6 +14,6 @@ export async function GET(req: Request) {
   if (url.searchParams.get("error")) return to("cancel");
   const code = url.searchParams.get("code");
   if (!state || !code || url.searchParams.get("state") !== state) return to("bad");
-  try { await linkAccount(user.id, code, `${url.origin}/api/instagram/callback`); return to("ok"); }
-  catch (e) { console.error("ig link", e); return to("fail"); }
+  try { await linkAccount(user.id, code); return to("ok"); }
+  catch (e) { console.error("ig link", e); return to(String((e as Error)?.message) === "NO_IG_ACCOUNT" ? "noacc" : "fail"); }
 }

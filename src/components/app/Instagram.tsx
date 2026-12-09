@@ -35,7 +35,7 @@ export function IgLinkCard() {
   const [back, setBack] = useState("");
   useEffect(() => { try { setBack(new URLSearchParams(window.location.search).get("ig") ?? ""); } catch {} }, []);
   if (!s?.ready) return null;
-  const note = back === "ok" ? ["ok", "تم ربط حسابك بنجاح ✓"] : back === "cancel" ? ["no", "ألغيت الربط من صفحة إنستغرام."] : back === "bad" || back === "fail" ? ["no", "ما زبط الربط. تأكد إن حسابك احترافي (أعمال أو صانع محتوى) وجرّب مرة ثانية."] : null;
+  const note = back === "ok" ? ["ok", "تم ربط حسابك بنجاح ✓"] : back === "cancel" ? ["no", "ألغيت الربط من صفحة إنستغرام."] : back === "noacc" ? ["no", "ما اخترت حساب إنستغرام وقت الربط. اضغط «اربط» مرة ثانية واختار حسابك."] : back === "bad" || back === "fail" ? ["no", "ما زبط الربط. تأكد إن حسابك احترافي (أعمال أو صانع محتوى) وجرّب مرة ثانية."] : null;
   return (
     <section id="instagram" className="card flex flex-col gap-3 p-6">
       <h2 className="text-[18px] font-bold text-navy-900">📸 {L("حساب إنستغرام")}</h2>
@@ -44,7 +44,7 @@ export function IgLinkCard() {
         <p className="text-[14px] text-muted">{L("حسابك مربوط")}: <b dir="ltr">@{s.username}</b>. {L("تقدر تنشر تصاميمك وفيديوهاتك عليه مباشرة من زر «انشر على إنستغرام».")}</p>
         <button type="button" disabled={busy} className="btn btn-outline w-fit px-5 py-2.5" onClick={async () => { if (!window.confirm(L("تفك ربط حساب إنستغرام؟"))) return; setBusy(true); await fetch("/api/instagram", { method: "DELETE" }).catch(() => null); setBusy(false); load(); }}>{L("فك الربط")}</button>
       </> : <>
-        <p className="text-[14px] leading-7 text-muted">{L("اربط حسابك مرة وحدة، وبعدها تنشر أي تصميم أو فيديو على إنستغرام بضغطة. الحساب لازم يكون احترافي (أعمال أو صانع محتوى). الدخول يصير بصفحة إنستغرام نفسها، وما نشوف كلمة السر أبداً.")}</p>
+        <p className="text-[14px] leading-7 text-muted">{L("اربط حسابك مرة وحدة، وبعدها تنشر أي تصميم أو فيديو على إنستغرام بضغطة. الحساب لازم يكون احترافي (أعمال أو صانع محتوى). الدخول يصير بصفحة ميتا نفسها (بحساب إنستغرام أو فيسبوك)، وما نشوف كلمة السر أبداً.")}</p>
         <a href={`/api/instagram/connect?next=${encodeURIComponent(here())}`} className="btn btn-gold w-fit px-5 py-2.5">{L("📸 اربط إنستغرام")}</a>
       </>}
     </section>
