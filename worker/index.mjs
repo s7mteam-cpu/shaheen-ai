@@ -1010,6 +1010,32 @@ async function addSfx({ video, sfx, seconds, out }) {
   await ff([...args, "-filter_complex", `${parts.join(";")};${labs.join("")}amix=inputs=${labs.length}:duration=first:normalize=0:dropout_transition=0,alimiter=limit=0.97[a]`, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-t", String(seconds), out]);
   return out;
 }
+// (322) «جدولة النشر»: a scheduled send whose time came goes into the queue (or, «بموافقتي», waits for his approval with a notice).
+// The work itself may still be in the making: it is waited for up to 6 hours, then the send is given up with the reason.
+// Checked at most once a minute; nothing happens before SQL 0076 (the query just fails).
+let igDueAt = 0;
+async function igDue() {
+  if (Date.now() - igDueAt < 60_000) return;
+  igDueAt = Date.now();
+  const { data: due, error } = await db.from("ig_posts").select("id,user_id,job_id,needs_ok,scheduled_at").eq("status", "scheduled").lte("scheduled_at", now()).order("scheduled_at").limit(20);
+  if (error || !due?.length) return;
+  for (const p of due) {
+    const { data: job } = await db.from("jobs").select("status,title").eq("id", p.job_id).maybeSingle();
+    const late = Date.now() - new Date(p.scheduled_at).getTime() > 6 * 3600_000;
+    if (!job || job.status === "failed" || (job.status !== "done" && late)) {
+      await db.from("ig_posts").update({ status: "failed", error: !job ? "انحذف التصميم قبل موعد النشر." : "التصميم ما جهز بوقت النشر.", updated_at: now() }).eq("id", p.id).eq("status", "scheduled");
+      continue;
+    }
+    if (job.status !== "done") continue; // still being made: next minute
+    if (p.needs_ok) {
+      const { data: won } = await db.from("ig_posts").update({ status: "waiting", updated_at: now() }).eq("id", p.id).eq("status", "scheduled").select("id");
+      if (won?.length) await db.from("notifications").insert({ user_id: p.user_id, kind: "info", title: "📸 منشورك جاهز ينزل على إنستغرام", body: `«${String(job.title ?? "تصميم").slice(0, 60)}» وصل موعده. وافق عليه عشان ينتشر.`, link: "/app/published" }).then(() => null, () => null);
+    } else {
+      await db.from("ig_posts").update({ status: "queued", updated_at: now() }).eq("id", p.id).eq("status", "scheduled");
+    }
+  }
+}
+
 async function mixAv({ video, voice, music, seconds, out, sfx = [] }) {
   const args = ["-i", video, "-i", voice]; if (music) args.push("-i", music);
   // «مؤثرات صوتية»: a quiet whoosh when a scene starts and a ding on the last one, from public/sfx (missing files are skipped)
@@ -2515,6 +2541,7 @@ for (;;) {
   if (exps?.[0]) { setUsageJob(exps[0]); await exportJob(exps[0]).catch((e) => console.error("export", e?.message ?? e)); continue; }
   // «انشر على إنستغرام» (298): a send waits for Instagram, not for our machine, so it goes before the long jobs (only when the table exists: SQL 0075)
   if (process.env.IG_APP_SECRET) {
+    await igDue().catch((e) => console.error("ig schedule", e?.message ?? e)); // (322) scheduled sends whose time came
     const { data: igs } = await db.from("ig_posts").select("id,user_id,job_id,caption,ai,kind").eq("status", "queued").order("created_at").limit(1);
     if (igs?.[0]) { await igPublishJob(db, ff, igs[0]).catch((e) => console.error("ig", e?.message ?? e)); continue; }
   }

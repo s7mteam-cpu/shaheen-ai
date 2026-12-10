@@ -17,6 +17,7 @@ export type PlanPrefs = {
   vgender?: "m" | "f" | "";
   vage?: "young" | "adult" | "senior" | "";
   tone?: string;
+  igMode?: "" | "ask" | "auto";     // (322) plan posts on Instagram: "" = he publishes himself, "ask" = at its time he is told and approves, "auto" = it goes by itself at its time
   animStyle?: string;               // (320) «ستايل الأنيميشن» of the plan: "" / "auto" = Shaheen picks the one that fits each topic, or one style id for all
   postPic?: boolean;                // (302) «شكل منشورات الخطة»: an AI picture with every post / ad (default no)
   carPics?: number;                 // AI pictures on the first N slides of a carousel: 0 none (default), 1, 2, or 99 = all
@@ -88,6 +89,21 @@ export function itemRequest(x: PlanItem, prefs: PlanPrefs | null | undefined, sl
 }
 /** best posting times in the Gulf */
 export const TIMES = ["12:30 ظهراً", "4:30 عصراً", "11:00 مساءً"] as const;
+/** (322) the moment a plan post goes out on Instagram: its day and time, Kuwait time (UTC+3). null = not a valid day. */
+export function planAtISO(date: string, time?: string): string | null {
+  // the plan writes days as «D/M»: the year is the one that puts that day nearest to today
+  const dm = /^(\d{1,2})\/(\d{1,2})$/.exec(date);
+  if (dm) {
+    const y0 = new Date().getUTCFullYear(), now = Date.now();
+    const y = [y0 - 1, y0, y0 + 1].sort((a, b) => Math.abs(Date.UTC(a, +dm[2] - 1, +dm[1]) - now) - Math.abs(Date.UTC(b, +dm[2] - 1, +dm[1]) - now))[0];
+    date = `${y}-${dm[2].padStart(2, "0")}-${dm[1].padStart(2, "0")}`;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const m = /(\d{1,2}):(\d{2})/.exec(time ?? "") ?? ["", "12", "30"];
+  let h = Math.min(23, Number(m[1])); const mi = Math.min(59, Number(m[2]));
+  if (/(عصر|مساء|ليل)/.test(time ?? "") && h < 12) h += 12;
+  return `${date}T${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}:00+03:00`;
+}
 const DEFAULT_TIME: Record<string, string> = { post: TIMES[0], carousel: TIMES[1], reel: TIMES[2], ad: TIMES[0], anim: TIMES[2], site: TIMES[2], fsite: TIMES[2], image: TIMES[0], fpost: TIMES[0], fcarousel: TIMES[1], fad: TIMES[0], creative: TIMES[2], scenes: TIMES[2] };
 
 export const FORMAT_LABEL: Record<string, string> = { post: "بوست", reel: "ريلز موشن", carousel: "كاروسيل", ad: "إعلان", anim: "ريلز أنيميشن", site: "ريلز فيديو من موقعي", fpost: "بوست مبتكر", fcarousel: "كاروسيل مبتكر", fad: "إعلان مبتكر", creative: "ريلز موشن مبتكر", fsite: "ريلز فيديو مبتكر من موقعي", scenes: "مشاهد واقعية", image: "صورة لحالها (بدون تصميم)" }; // (318) not the picture inside a post: that is «🎨 شكل منشورات الخطة» ← «مع صورة»

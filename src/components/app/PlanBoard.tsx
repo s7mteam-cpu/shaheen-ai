@@ -67,7 +67,7 @@ export function PlanBoard({ identityName, plan: p0, analysis: a0, cost, weekCost
       const jid: string | undefined = d.jobId ?? d.id;
       if (!r.ok || !jid || d.status === "failed") { setState((m) => ({ ...m, [i]: d.error || "تعذّر التجهيز." })); return base; }
       d.jobId = jid;
-      await tagPlanJob(d.jobId, { week: x.week, day: x.day, date: x.date, format: x.format });
+      await tagPlanJob(d.jobId, { week: x.week, day: x.day, date: x.date, format: x.format }, { time: x.time, caption: x.caption });
       const next = { ...base, items: base.items.map((y, j) => (j === i ? { ...y, job: d.jobId as string } : y)) };
       setPlan(next); await savePlan(next.items, next.month);
       setState((m) => ({ ...m, [i]: "" }));
@@ -216,6 +216,9 @@ export function PlanBoard({ identityName, plan: p0, analysis: a0, cost, weekCost
                 <div className="flex flex-wrap gap-2">{([[false, "بدون صورة"], [true, "مع صورة"]] as [boolean, string][]).map(([v, l]) => <button key={l} type="button" aria-pressed={!!prefs.postPic === v} onClick={() => setPref({ postPic: v })} className={chip(!!prefs.postPic === v)}>{L(l)}{v && (unit.pic ?? 0) > 0 ? ` (+${unit.pic})` : ""}</button>)}</div></div>
               <div className="flex flex-col gap-2"><b>🗂️ {L("صور بالذكاء الاصطناعي بالكاروسيل")}</b>
                 <div className="flex flex-wrap gap-2">{([[0, "بدون صور"], [1, "الشريحة الأولى"], [2, "الأولى والثانية"], [99, "كل الشرائح"]] as [number, string][]).map(([v, l]) => { const on = (Number(prefs.carPics) || 0) === v; const n = Math.min(CAROUSEL_SLIDES, v); return <button key={v} type="button" aria-pressed={on} onClick={() => setPref({ carPics: v })} className={chip(on)}>{L(l)}{n > 0 && (unit.pic ?? 0) > 0 ? ` (+${n * (unit.pic ?? 0)})` : ""}</button>; })}</div></div>
+              <div className="flex flex-col gap-2"><b>📸 {L("النشر على إنستغرام")}</b>
+                <span className="text-[13px] text-subtle">{L("لما يجهز منشور من الخطة، شاهين يجدوله على يومه ووقته (بتوقيت الكويت). لازم يكون حسابك مربوط.")}</span>
+                <div className="flex flex-wrap gap-2">{([["", "أنا بنشر بنفسي"], ["ask", "بموافقتي: يوصلني إشعار"], ["auto", "ينشر لحاله بالموعد"]] as ["" | "ask" | "auto", string][]).map(([v, l]) => <button key={l} type="button" aria-pressed={(prefs.igMode ?? "") === v} onClick={() => setPref({ igMode: v })} className={chip((prefs.igMode ?? "") === v)}>{L(l)}</button>)}</div></div>
               <div className="flex flex-col gap-2"><b>🎞️ {L("ستايل الأنيميشن")}</b>
                 <span className="text-[13px] text-subtle">{L("لريلز الأنيميشن بالخطة: شاهين يختار الأنسب لكل موضوع، أو اختر ستايل واحد لكل منشوراتك.")}</span>
                 <select value={prefs.animStyle && prefs.animStyle !== "auto" ? prefs.animStyle : ""} onChange={(e) => setPref({ animStyle: e.target.value })} className="field max-w-[340px] bg-white" aria-label={L("ستايل الأنيميشن")}>

@@ -12,7 +12,8 @@ import { FREE_FONTS, cleanColors, cleanContact } from "@/lib/server/freeMotion";
 import { getFreeEngine } from "@/lib/server/freeEngine";
 import { guessIndustry } from "@/lib/server/guessIndustry";
 import { industryById } from "@/design/industries";
-import { DIALECT_NAME, pickVoice, typeToGA, type VoiceItem } from "@/lib/voiceMatch";
+import { DIALECT_NAME, pickVoice, typeToGA, withTone, type VoiceItem } from "@/lib/voiceMatch";
+const TONE_IDS = ["calm", "energetic", "happy", "confident", "formal", "warm"]; // (322) «نبرة الصوت» (auto = the voice as registered)
 
 /** a clip box the designer placed (fractions of the screen), checked before it reaches the studio */
 const boxOf = (v: unknown) => { const o = (v ?? {}) as { x?: unknown; y?: unknown; w?: unknown; h?: unknown }; const x = Number(o.x), y = Number(o.y), w = Number(o.w), h = Number(o.h); return [x, y, w, h].every(Number.isFinite) && w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= 1.001 && y + h <= 1.001 ? { x, y, w, h } : null; };
@@ -64,12 +65,13 @@ async function gemEdit(userId: string, b: Record<string, unknown>) {
     if (typeof vb.dialect === "string" && vb.dialect in DIALECT_NAME) dialectIn = vb.dialect;
     const vt = typeof vb.vtype === "string" && vb.vtype !== "keep" ? vb.vtype : "";
     const pickedId = typeof vb.voice === "string" ? vb.voice : "";
-    if (dialectIn || vt || pickedId) {
+    if (dialectIn || vt || pickedId || TONE_IDS.includes(String(vb.tone))) {
       const { data: vc } = await admin.from("site_content").select("value").eq("key", "voices").maybeSingle();
       const voices = ((vc?.value as { items?: VoiceItem[] })?.items ?? []);
       const { gender, age } = typeToGA(vt || "auto");
       const v = (pickedId && voices.find((x) => x.id === pickedId)) || pickVoice(voices, { dialect: dialectIn ?? String((src!.input as { dialect?: string }).dialect ?? "kuwaiti"), gender, age });
-      if (v) voiceIn = { id: v.id, ...(v.model ? { model: v.model } : {}), ...(v.settings ? { settings: v.settings } : {}) };
+      const tn = TONE_IDS.includes(String(vb.tone)) ? String(vb.tone) : "";
+      if (v) voiceIn = { id: v.id, ...(v.model ? { model: v.model } : {}), ...(tn ? { settings: withTone(v.settings, tn) } : v.settings ? { settings: v.settings } : {}) };
     }
     voiceEdit = { mode: "regen", sentences, rewrite: vb.rewrite === true && !translateTo, ...(translateTo ? { translateTo } : {}) };
   }
@@ -138,7 +140,8 @@ export async function POST(req: Request) {
     const ga = typeToGA(String(b.vtype ?? "auto"));
     const gender = ["m", "f"].includes(String(b.vgender)) ? String(b.vgender) : ga.gender, age = ["young", "adult", "senior"].includes(String(b.vage)) ? String(b.vage) : ga.age;
     const v = voices.some((x) => x.id === b.voice) ? voices.find((x) => x.id === b.voice) : pickVoice(voices, { dialect, gender, age });
-    if (v) voice = { id: v.id, ...(v.model ? { model: v.model } : {}), ...(v.settings ? { settings: v.settings } : {}) };
+    const tn = TONE_IDS.includes(String(b.tone)) ? String(b.tone) : "";
+    if (v) voice = { id: v.id, ...(v.model ? { model: v.model } : {}), ...(tn ? { settings: withTone(v.settings, tn) } : v.settings ? { settings: v.settings } : {}) };
   }
   // the admin's switch: new designs may run on the Gemini engine (similar/edit requests of old designs stay classic)
   const eng = from ? null : await getFreeEngine();

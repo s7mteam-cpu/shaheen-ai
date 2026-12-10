@@ -3,7 +3,8 @@ import { cleanTags } from "@/lib/hashtags";
 import { ANIM_IDS } from "@/lib/animStyles";
 import { assignFieldIdentity } from "@/lib/server/assignIdentity";
 import { guardContent } from "@/lib/server/moderation";
-import { cleanColors, cleanFormats, PLAN_FORMATS, type PlanPrefs } from "@/lib/plan";
+import { cleanColors, cleanFormats, PLAN_FORMATS, type PlanItem, type PlanPrefs } from "@/lib/plan";
+import { schedulePlanItem } from "@/lib/server/igSchedule";
 import { logEvent } from "@/lib/server/events";
 import { LIB_FONT_IDS } from "@/lib/fonts";
 import { industryById, customField, CUSTOM_FIELD } from "@/design/industries";
@@ -111,7 +112,7 @@ export async function savePlan(items: { week: number; day: string; date: string;
 }
 
 /** Marks a made work as «جاهز للنشر» with its slot (day, date, format) so it shows under that filter in أعمالي. */
-export async function tagPlanJob(jobId: string, plan: { week: number; day: string; date: string; format: string }) {
+export async function tagPlanJob(jobId: string, plan: { week: number; day: string; date: string; format: string }, post?: { time?: string; caption?: string }) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user || !/^[0-9a-f-]{36}$/.test(jobId)) return { ok: false };
@@ -120,6 +121,11 @@ export async function tagPlanJob(jobId: string, plan: { week: number; day: strin
   if (!job) return { ok: false };
   const tag = { week: Number(plan.week) || 1, day: String(plan.day).slice(0, 12), date: String(plan.date).slice(0, 8), format: (PLAN_FORMATS as string[]).includes(plan.format) ? plan.format : "post" };
   const { error } = await admin.from("jobs").update({ input: { ...((job.input as object) ?? {}), plan: tag } }).eq("id", jobId);
+  // (322) «النشر على إنستغرام» in the plan settings: it is scheduled for its own day and time
+  if (!error && post) {
+    const { data: kit } = await admin.from("brand_kits").select("plan_prefs").eq("user_id", user.id).maybeSingle();
+    await schedulePlanItem(user.id, jobId, { date: tag.date, time: typeof post.time === "string" ? post.time.slice(0, 20) : undefined, format: tag.format as PlanItem["format"], caption: typeof post.caption === "string" ? post.caption : "" }, kit?.plan_prefs as PlanPrefs | null);
+  }
   revalidatePath("/app/works");
   return { ok: !error };
 }
@@ -144,6 +150,7 @@ export async function savePlanPrefs(p: Partial<PlanPrefs>) {
   if (p.vage === "young" || p.vage === "adult" || p.vage === "senior" || p.vage === "") patch.vage = p.vage;
   if (Array.isArray(p.formats)) patch.formats = cleanFormats(p.formats);
   if (typeof p.tone === "string" && /^[a-z]{0,12}$/.test(p.tone)) patch.tone = p.tone;
+  if (p.igMode === "" || p.igMode === "ask" || p.igMode === "auto") patch.igMode = p.igMode; // (322)
   if (typeof p.animStyle === "string" && (p.animStyle === "" || ANIM_IDS.includes(p.animStyle))) patch.animStyle = p.animStyle; // (320)
   if (typeof p.postPic === "boolean") patch.postPic = p.postPic;
   if (typeof p.useLogo === "boolean") patch.useLogo = p.useLogo;

@@ -1,5 +1,6 @@
 "use client";
 import { IgPublish } from "@/components/app/Instagram";
+import { VoicePick } from "@/components/app/VoicePick";
 import { ExportPanel } from "@/components/app/ExportPanel";
 import { StudioIcon } from "@/components/app/StudioIcon";
 import { L, LT } from "@/lib/i18n/ui";
@@ -260,8 +261,7 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
           <label className="flex flex-col gap-1"><span className="text-[12px] text-subtle">{L("نص التعليق")}</span>
             <textarea value={voiceText} onChange={(e) => setVoiceText(e.target.value)} rows={4} className="field" /></label>
           {voices.length > 0 && (
-            <label className="flex flex-col gap-1"><span className="text-[12px] text-subtle">{L("الصوت")}</span>
-              <select value={voiceId} onChange={(e) => setVoiceId(e.target.value)} className="field">{voices.map((v) => <option key={v.id} value={v.id}>{v.name}{v.note ? ` · ${v.note}` : ""}</option>)}</select></label>
+            <VoicePick voices={voices} value={voiceId} onChange={(id) => setVoiceId(id || voices[0]?.id || "")} auto="تلقائي" /> /* (322) a kind of voice, never a name */
           )}
           <button type="button" disabled={!voiceText.trim() || !!busy} className="btn btn-primary px-5 py-3"
             onClick={async () => { const d = await call<{ url: string }>("voice", { text: voiceText, voice: voiceId }, "voice"); if (d) setSpec({ ...spec, voice: { url: d.url, text: voiceText } }); }}>

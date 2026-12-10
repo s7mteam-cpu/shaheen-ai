@@ -173,7 +173,7 @@ export function SiteVideoStart({ costPer15, balance, voices = [], fresh = false,
         <More label={L("خيارات إضافية (الصوت، الموسيقى)")}>
           {voiceover && (
             <div className="flex flex-col gap-3 rounded-2xl border border-line p-4">
-            <VoicePick voices={voices} value={voice} onChange={setVoice} />
+            <VoicePick voices={voices} dialect={dialect} value={voice} onChange={setVoice} />
               {!fresh && <div className="flex flex-col gap-1.5"><span className="text-[13px] text-subtle">{L("نبرة الصوت")}</span>{chips(TONES as readonly (readonly [string, string])[], tone, setTone)}</div>}
             </div>
           )}

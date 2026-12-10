@@ -35,6 +35,12 @@ export default async function Customers({ searchParams }: { searchParams: Promis
   const { data: kits } = (users ?? []).length ? await admin.from("brand_kits").select("user_id,industry").in("user_id", (users ?? []).map((u) => u.id as string)) : { data: [] as { user_id: string; industry: string | null }[] };
   const fieldOf = (uid: string) => fieldLabel((kits ?? []).find((k) => k.user_id === uid)?.industry);
   const selected = id ? users?.find((u) => u.id === id) ?? (await admin.from("profiles").select("*").eq("id", id).single()).data : null;
+  // (322) «شارة إنستغرام»: which customers linked their Instagram (the token is never read here, only the name)
+  const igIds = [...(users ?? []).map((u) => u.id as string), ...(selected?.id ? [selected.id as string] : [])];
+  const igRes = igIds.length ? await admin.from("ig_accounts").select("user_id,username").in("user_id", igIds) : null;
+  const igRows = igRes && !igRes.error ? igRes.data ?? [] : [];
+  const igOf = (uid: string) => { const r = igRows.find((x) => x.user_id === uid); return r ? String(r.username ?? "") || "✓" : null; };
+  const IgBadge = ({ uid }: { uid: string }) => { const n = igOf(uid); return n ? (/^[\w.]{1,30}$/.test(n) ? <a href={`https://instagram.com/${n}`} target="_blank" rel="noopener" dir="ltr" title={L("ربط حساب إنستغرام")} className="ms-1 inline-flex items-center gap-1 rounded-full bg-pink-50 px-2 py-0.5 text-[12px] font-semibold text-pink-700 ring-1 ring-pink-200">📸 @{n}</a> : <span title={L("ربط حساب إنستغرام")} className="ms-1 rounded-full bg-pink-50 px-2 py-0.5 text-[12px] font-semibold text-pink-700 ring-1 ring-pink-200">📸 {L("مربوط")}</span>) : null; };
   const { data: ledger } = selected ? await admin.from("credit_ledger").select("amount,reason,created_at,ref").eq("user_id", selected.id).order("created_at", { ascending: false }).limit(20) : { data: null };
   const blockedRes = await admin.from("blocked_emails").select("email,reason,created_at").order("created_at", { ascending: false }).limit(100);
   const blocked = blockedRes.error ? [] : blockedRes.data ?? [];
@@ -78,7 +84,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
             const on = selected?.id === u.id;
             return (
               <li key={u.id} className={`card flex flex-col gap-2 p-4 text-sm ${on ? "border-2 border-gold-500" : ""}`}>
-                <div className="min-w-0"><div className="font-bold text-navy-900">{u.full_name || "—"}</div><div dir="ltr" className="truncate text-right text-xs text-subtle">{u.email}</div></div>
+                <div className="min-w-0"><div className="font-bold text-navy-900">{u.full_name || "—"}<IgBadge uid={u.id} /></div><div dir="ltr" className="truncate text-right text-xs text-subtle">{u.email}</div></div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
                   {u.phone && <a href={waLink(u.phone)} target="_blank" rel="noopener" dir="ltr" className="font-latin font-semibold text-emerald-700">{u.phone}</a>}
                   <span>{L("المجال")}: {L(fieldOf(u.id))}</span><span>{L("الباقة")}: {planName(u.plan_id)}</span><span>{L("الرصيد")}: <span className="font-latin">{u.credits}</span></span><span>{status}</span>
@@ -94,7 +100,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
             <tbody>
               {(users ?? []).map((u) => (
                 <tr key={u.id} className="border-t border-[#EDF1F6]">
-                  <td className="p-3"><div className="font-semibold">{u.full_name || "—"}</div><div dir="ltr" className="text-right text-xs text-subtle">{u.email}</div></td>
+                  <td className="p-3"><div className="font-semibold">{u.full_name || "—"}<IgBadge uid={u.id} /></div><div dir="ltr" className="text-right text-xs text-subtle">{u.email}</div></td>
                   <td className="p-3">{u.phone ? <a href={waLink(u.phone)} target="_blank" rel="noopener" dir="ltr" className="font-latin font-semibold text-emerald-700 hover:underline">{u.phone}</a> : <span className="text-subtle">—</span>}</td>
                   <td className="p-3">{L(fieldOf(u.id))}</td><td className="p-3">{planName(u.plan_id)}</td><td className="p-3 font-latin">{u.credits}</td>
                   <td className="p-3">{blocked.some((b) => b.email === String(u.email ?? "").toLowerCase()) ? <span className="font-semibold text-red-800">{L("محظور")}</span> : u.is_suspended ? <span className="text-red-700">{L("موقوف")}</span> : u.role === "admin" ? <span className="text-navy-700">{L("مدير")}</span> : u.role === "staff" ? <span className="text-navy-700">{L("فريق")}</span> : L("نشط")}</td>
@@ -106,7 +112,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
         </section>
         {selected && (
           <aside id="manage" className="card flex scroll-mt-24 flex-col gap-4 p-5 xl:w-[380px]">
-            <h2 className="text-lg font-bold">{selected.full_name || selected.email} {selected.country && <span title={countryOf(selected.country).ar} className="text-base">{countryOf(selected.country).flag}</span>}</h2>
+            <h2 className="text-lg font-bold">{selected.full_name || selected.email} {selected.country && <span title={countryOf(selected.country).ar} className="text-base">{countryOf(selected.country).flag}</span>}{igOf(selected.id) ? <IgBadge uid={selected.id} /> : <span className="ms-1 rounded-full bg-tint px-2 py-0.5 text-[12px] font-normal text-subtle">{L("إنستغرام غير مربوط")}</span>}</h2>
             {previous.length > 0 && (
               <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-[13px] leading-6 text-amber-900">
                 <p className="font-bold">⚠️ {T("عنده حساب سابق مغلق بنفس البريد أو الرقم", "Had a closed account with the same email or phone")}</p>

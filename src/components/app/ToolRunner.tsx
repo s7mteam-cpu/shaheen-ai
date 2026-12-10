@@ -1,5 +1,6 @@
 "use client";
 import { voiceDialects } from "@/lib/voiceMatch";
+import { VoicePick } from "@/components/app/VoicePick";
 import { RetentionNote } from "@/components/app/RetentionNote";
 import { myDialect } from "@/lib/countries";
 import { IndustryNote } from "@/components/app/IndustryNote";
@@ -243,10 +244,7 @@ export function ToolRunner({ tool, balance: initialBalance, voices, recent, indu
                 {f.type === "industry" && <IndustryNote industry={industry} />}
 
                 {f.type === "voice" && (
-                  <select id={`f-${f.name}`} value={String(values[f.name] ?? "")} onChange={(e) => set(f.name, e.target.value)} className="field">
-                    {tool.id === "voice" && f.name === "voice" && <option value="auto">{L("تلقائي (حسب اللهجة)")}</option>}
-                    {voices.map((v) => <option key={v.id} value={v.id}>{L(v.name)}</option>)}
-                  </select>
+                  <VoicePick voices={voices} value={String(values[f.name] ?? "") === "auto" ? "" : String(values[f.name] ?? "")} onChange={(id) => set(f.name, id || (tool.id === "voice" && f.name === "voice" ? "auto" : voices[0]?.id ?? ""))} auto="تلقائي (حسب اللهجة)" /> /* (322) a kind of voice, never a name */
                 )}
 
                 {f.type === "count" && (

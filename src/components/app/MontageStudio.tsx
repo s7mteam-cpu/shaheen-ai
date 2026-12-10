@@ -1,5 +1,7 @@
 "use client";
 import { IgPublish } from "@/components/app/Instagram";
+import { VoicePick } from "@/components/app/VoicePick";
+import { typeOfVoice } from "@/lib/voiceMatch";
 import { ExportPanel } from "@/components/app/ExportPanel";
 import { StudioIcon } from "@/components/app/StudioIcon";
 import { DOODLES } from "@/remotion/doodles";
@@ -104,7 +106,7 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
   const [voTone, setVoTone] = useState("plain");
   const voAudio = useRef<HTMLAudioElement | null>(null);
   const [voPlaying, setVoPlaying] = useState(false);
-  const voName = voices.find((v) => v.id === spec.vo?.voice)?.name ?? L("تعليق صوتي");
+  const voName = (() => { const v = voices.find((x) => x.id === spec.vo?.voice); const k = v ? VOICE_TYPES.find((t) => t[0] === typeOfVoice(v))?.[1] : null; return k && k !== "تلقائي" ? `${L("تعليق صوتي")} · ${L(k)}` : L("تعليق صوتي"); })(); // (322) the kind, not the name
   const voSecs = spec.vo?.words.length ? spec.vo.words[spec.vo.words.length - 1].e : 0;
   function toggleVo() {
     if (!spec.vo?.url) return;
@@ -671,13 +673,8 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
                   <Sub>{L("إحساس الصوت")}</Sub>
                   <div className="flex flex-wrap gap-2">{[["plain", "عادي"], ...TONES.filter(([v]) => v !== "auto")].map(([v, l]) => <button key={v} type="button" aria-pressed={voTone === v} onClick={() => setVoTone(v)} className="chip">{L(l)}</button>)}</div>
                   <Sub>{L("اختر الصوت")}</Sub>
-                  <button type="button" aria-pressed={voVoice === "auto"} onClick={() => setVoVoice("auto")} className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-start ${voVoice === "auto" ? "border-navy-800 bg-navy-800 text-white" : "border-line bg-white"}`}><span aria-hidden>✨</span><span className="flex-1 font-semibold">{L("تلقائي (حسب اللهجة)")}</span>{voVoice === "auto" && <span aria-hidden>✓</span>}</button>
-                  {voices.map((v) => (
-                    <button key={v.id} type="button" aria-pressed={voVoice === v.id} onClick={() => setVoVoice(v.id)}
-                      className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-start ${voVoice === v.id ? "border-navy-800 bg-navy-800 text-white" : "border-line bg-white"}`}>
-                      <span aria-hidden>🎙️</span><span className="flex-1 font-semibold">{L(v.name)}</span>{voVoice === v.id && <span aria-hidden>✓</span>}
-                    </button>
-                  ))}
+                  {/* (322) a kind of voice, never a name */}
+                  <VoicePick voices={voices} dialect={voDialect === "same" || voDialect === "en" ? undefined : voDialect} value={voVoice === "auto" ? "" : voVoice} onChange={(id) => setVoVoice(id || "auto")} auto="تلقائي (حسب اللهجة)" />
                 </div>
               )}
               <button type="button" disabled={!voText.trim() || !!busy} className="btn btn-primary self-start px-5 py-2.5"

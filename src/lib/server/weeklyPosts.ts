@@ -1,4 +1,5 @@
 import "server-only";
+import { schedulePlanItem } from "@/lib/server/igSchedule";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runAsUser } from "@/lib/server/auth";
 import { makePlan } from "@/lib/server/makePlan";
@@ -55,6 +56,7 @@ async function prepareItem(userId: string, x: PlanItem, prefs: PlanPrefs | null)
     const admin = createAdminClient();
     const { data: job } = await admin.from("jobs").select("input").eq("id", d.jobId).maybeSingle();
     await admin.from("jobs").update({ input: { ...((job?.input as object) ?? {}), plan: { week: x.week, day: x.day, date: x.date, format: x.format } } }).eq("id", d.jobId);
+    await schedulePlanItem(userId, d.jobId, x, prefs); // (322) «النشر على إنستغرام» in the plan settings
     return d.jobId;
   } catch (e) { console.error("weekly prepare", e); return null; }
 }

@@ -171,7 +171,7 @@ export function MotionStart({ template, likeId, idea: ideaIn = "", costPer15, ba
         <div className="flex flex-col gap-3 rounded-2xl border border-line p-4">
           <span className="font-semibold">{L("🎙 الصوت")}</span>
           <div className="flex flex-col gap-1.5"><span className="text-[13px] text-subtle">{L("نبرة الصوت")}</span>{chips(TONES as readonly (readonly [string, string])[], tone, setTone)}</div>
-          <VoicePick voices={voices} value={voice} onChange={setVoice} auto="تلقائي: الأنسب لاختياراتك" />
+          <VoicePick voices={voices} dialect={dialect} value={voice} onChange={setVoice} auto="تلقائي: الأنسب لاختياراتك" />
         </div>
       )}
       <More label={L("المزيد من الخيارات (الخلفية، مكان النص، الرسومات، الموسيقى)")}>

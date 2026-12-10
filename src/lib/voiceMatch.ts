@@ -41,6 +41,22 @@ export function pickVoice(voices: VoiceItem[], want: { dialect?: string; gender?
   return [...voices].sort((a, b) => score(b) - score(a))[0];
 }
 
+/** (322) the same as pickVoice, but one of the equally good voices at random: the customer picks a kind of voice
+ *  (man, young woman…), and not every video of the platform comes out in the very same voice. */
+export function pickVoiceVaried(voices: VoiceItem[], want: { dialect?: string; gender?: string; age?: string }): VoiceItem | undefined {
+  if (!voices.length) return undefined;
+  const best = pickVoice(voices, want);
+  if (!best) return undefined;
+  const same = voices.filter((v) => voiceGender(v) === voiceGender(best) && (ageOf(v) ?? "") === (ageOf(best) ?? "") && (!want.dialect || speaks(v, want.dialect) === speaks(best, want.dialect)));
+  return same[Math.floor(Math.random() * same.length)] ?? best;
+}
+/** (322) the kind of a registered voice (for showing which kind is picked) */
+export function typeOfVoice(v: VoiceItem | undefined): string {
+  if (!v) return "auto";
+  const g = voiceGender(v), a = ageOf(v) ?? "adult";
+  return VOICE_TYPES.find((x) => x[2] === g && x[3] === a)?.[0] ?? (g === "f" ? "woman" : g === "m" ? "man" : "auto");
+}
+
 /** Tone of the narration. «auto» reads it from the kind of video: ads are lively, explainers and health are calm. */
 export function toneFor(tone: string | undefined, goal: "ad" | "edu", group?: string): "calm" | "energetic" | "happy" | "confident" | "formal" | "warm" {
   if (tone === "calm" || tone === "energetic" || tone === "happy" || tone === "confident" || tone === "formal" || tone === "warm") return tone;

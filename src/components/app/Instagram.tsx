@@ -68,7 +68,7 @@ export function IgLinkCard() {
 }
 
 /** «📤 انشر على إنستغرام» under a finished design or video: his caption, an optional AI label, then the send (with its progress) */
-export function IgPublish({ jobId, story = false, startOpen = false, onSent }: { jobId: string; story?: boolean; startOpen?: boolean; onSent?: (ids: string[]) => void }) {
+export function IgPublish({ jobId, story = false, startOpen = false, onSent, onScheduled }: { jobId: string; story?: boolean; startOpen?: boolean; onSent?: (ids: string[]) => void; onScheduled?: (msg: string) => void }) {
   const [s] = useIgLink();
   const [open, setOpen] = useState(startOpen);
   const [caption, setCaption] = useState("");
@@ -76,7 +76,12 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent }: {
   // where: «منشور» (a video goes as a reel) / «ستوري» / both
   const [where, setWhere] = useState<"feed" | "story" | "both">(story ? "story" : "feed");
   const asStory = where === "story";
-  const [state, setState] = useState<{ st: "idle" | "sending" | "done" | "failed"; msg?: string; link?: string | null }>({ st: "idle" });
+  const [state, setState] = useState<{ st: "idle" | "sending" | "done" | "failed" | "scheduled"; msg?: string; link?: string | null }>({ st: "idle" });
+  // (322) «متى ينشر؟»: now, or at a time he picks (by itself, or after his approval when it comes)
+  const [when, setWhen] = useState<"now" | "later">("now");
+  const [at, setAt] = useState("");
+  const [okMode, setOkMode] = useState<"auto" | "ask">("auto");
+  const atMin = (() => { const d = new Date(Date.now() + 10 * 60_000); d.setSeconds(0, 0); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); })();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   // «✨ اكتب لي كابشن»: written as soon as the box opens (from the texts of the design / the words of the video), and again on request
@@ -105,9 +110,16 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent }: {
   };
   const send = async () => {
     setState({ st: "sending" });
-    const r = await fetch("/api/instagram/publish", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobId, caption, ai, kind: where }) }).catch(() => null);
+    const later = when === "later" && at;
+    const r = await fetch("/api/instagram/publish", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobId, caption, ai, kind: where, ...(later ? { at: new Date(at).toISOString(), ok: okMode } : {}) }) }).catch(() => null);
     const d = r ? await r.json().catch(() => ({})) : {};
     if (!r?.ok || !d.id) { setState({ st: "failed", msg: L(d.error || "تعذّر النشر.") }); return; }
+    if (d.scheduled) {
+      const m = `${L("✓ انجدول")}: ${new Date(at).toLocaleString("ar-KW", { dateStyle: "medium", timeStyle: "short" })}${okMode === "ask" ? ` · ${L("بيوصلك إشعار توافق عليه")}` : ""}`;
+      setOpen(false);
+      if (onScheduled) { onScheduled(m); return; }
+      setState({ st: "scheduled", msg: m }); return;
+    }
     // the box closes; a small note follows the send (and «حالة النشر» keeps all of them)
     setOpen(false);
     const ids = (Array.isArray(d.ids) ? d.ids : [d.id]).map(String);
@@ -135,10 +147,23 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent }: {
         {([["feed", "منشور"], ["story", "ستوري"], ["both", "الاثنين"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={where === k} onClick={() => setWhere(k)} className="chip">{L(l)}</button>)}
       </div>
       <p className="text-[12px] text-subtle">{L("الفيديو ينزل ريلز. الستوري لحسابات الأعمال، وفي الكاروسيل تنزل أول صورة بس.")}</p>
+      <div className="flex flex-wrap items-center gap-2 text-[13.5px]">
+        <span className="font-semibold text-navy-900">{L("متى ينشر؟")}</span>
+        <button type="button" aria-pressed={when === "now"} onClick={() => setWhen("now")} className="chip">{L("الحين")}</button>
+        <button type="button" aria-pressed={when === "later"} onClick={() => { setWhen("later"); if (!at) setAt(atMin); }} className="chip">🗓️ {L("جدولة")}</button>
+      </div>
+      {when === "later" && <div className="flex flex-col gap-2 rounded-xl bg-tint p-3 text-[13.5px]">
+        <input type="datetime-local" value={at} min={atMin} onChange={(e) => setAt(e.target.value)} className="field w-fit bg-white" aria-label={L("موعد النشر")} dir="ltr" />
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" aria-pressed={okMode === "auto"} onClick={() => setOkMode("auto")} className="chip">{L("ينشر لحاله بالموعد")}</button>
+          <button type="button" aria-pressed={okMode === "ask"} onClick={() => setOkMode("ask")} className="chip">{L("بموافقتي: يوصلني إشعار")}</button>
+        </div>
+        <span className="text-[12px] text-subtle">{L("تقدر تلغيه أو تنشره بدري من «حالة النشر».")}</span>
+      </div>}
       <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" className="size-4" checked={ai} onChange={(e) => setAi(e.target.checked)} />{L("أضف علامة «مصنوع بالذكاء الاصطناعي» (اختياري)")}</label>
       {state.st === "failed" && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-[13.5px] text-red-800">{state.msg}</p>}
       {state.st === "done" ? <p role="status" className="rounded-xl border border-emerald-600/30 bg-emerald-50 px-3 py-2 text-[14px] font-semibold text-emerald-800">✓ {L("انتشر على حسابك")} {state.link && <a href={state.link} target="_blank" rel="noreferrer" className="underline">{L("افتحه")}</a>}</p>
-        : <button type="button" disabled={state.st === "sending" || writing || (!asStory && nTags > MAX_TAGS)} onClick={send} className="btn btn-gold w-fit px-5 py-2.5 disabled:opacity-60">{state.st === "sending" ? L("جاري النشر… (الفيديو ياخذ دقايق)") : L("انشر الحين")}</button>}
+        : <button type="button" disabled={state.st === "sending" || writing || (!asStory && nTags > MAX_TAGS) || (when === "later" && !at)} onClick={send} className="btn btn-gold w-fit px-5 py-2.5 disabled:opacity-60">{state.st === "sending" ? L("جاري النشر… (الفيديو ياخذ دقايق)") : L("انشر الحين")}</button>}
     </div>
   );
 }
@@ -153,7 +178,7 @@ function friendly(e: string) {
 export function IgCardButton({ jobId, story = false }: { jobId: string; story?: boolean }) {
   const [s] = useIgLink();
   const [open, setOpen] = useState(false);
-  const [sent, setSent] = useState<{ st: "sending" | "done" | "failed"; msg?: string; link?: string | null } | null>(null);
+  const [sent, setSent] = useState<{ st: "sending" | "done" | "failed" | "scheduled"; msg?: string; link?: string | null } | null>(null);
   const t = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (t.current) clearTimeout(t.current); }, []);
   const follow = (ids: string[]) => {
@@ -173,7 +198,7 @@ export function IgCardButton({ jobId, story = false }: { jobId: string; story?: 
     {open && <div role="dialog" aria-modal="true" className="fixed inset-0 z-[90] grid place-items-center bg-black/55 p-4" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
       <div className="card relative max-h-[90dvh] w-full max-w-lg overflow-auto p-4">
         <button type="button" aria-label={L("إغلاق")} onClick={() => setOpen(false)} className="absolute end-3 top-3 text-[18px] text-subtle">✕</button>
-        <IgPublish jobId={jobId} story={story} startOpen onSent={follow} />
+        <IgPublish jobId={jobId} story={story} startOpen onSent={follow} onScheduled={(m) => { setOpen(false); setSent({ st: "scheduled", msg: m }); }} />
       </div>
     </div>}
   </>;

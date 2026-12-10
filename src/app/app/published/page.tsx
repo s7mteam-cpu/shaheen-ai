@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getL } from "@/lib/server/lang";
 import { IgGlyph } from "@/components/app/Instagram";
+import { IgScheduleActions } from "@/components/app/IgScheduleActions";
 
 export async function generateMetadata() { return { title: (await getL())("حالة النشر") }; }
 export const dynamic = "force-dynamic";
@@ -10,12 +11,13 @@ export const dynamic = "force-dynamic";
 export default async function Published() {
   const L = await getL();
   const supabase = await createClient();
-  const { data: rows } = await supabase.from("ig_posts").select("id,job_id,status,kind,error,permalink,created_at,updated_at").order("created_at", { ascending: false }).limit(60);
+  const { data: rows } = await supabase.from("ig_posts").select("*").order("created_at", { ascending: false }).limit(60);
   const ids = [...new Set((rows ?? []).map((r) => r.job_id))];
   const { data: jobs } = ids.length ? await supabase.from("jobs").select("id,title,tool_id").in("id", ids) : { data: [] };
   const job = new Map((jobs ?? []).map((j) => [j.id, j]));
   const stale = (r: { status: string; updated_at: string }) => (r.status === "running" && Date.now() - new Date(r.updated_at).getTime() > 5 * 60_000) || (r.status === "queued" && Date.now() - new Date(r.updated_at).getTime() > 30 * 60_000);
-  const badge = (st: string) => st === "done" ? ["✓ انتشر", "bg-emerald-50 text-emerald-800"] : st === "failed" ? ["ما انتشر", "bg-red-50 text-red-800"] : st === "running" ? ["جاري النشر…", "bg-gold-100 text-navy-900"] : ["في الدور", "bg-tint text-navy-700"];
+  // (322) scheduled = waits for its time; waiting = its time came, waits for his approval; cancelled = he cancelled it
+  const badge = (st: string) => st === "scheduled" ? ["🗓️ مجدول", "bg-sky-50 text-sky-800"] : st === "waiting" ? ["⏳ ينتظر موافقتك", "bg-amber-50 text-amber-900"] : st === "cancelled" ? ["انلغى", "bg-tint text-subtle"] : st === "done" ? ["✓ انتشر", "bg-emerald-50 text-emerald-800"] : st === "failed" ? ["ما انتشر", "bg-red-50 text-red-800"] : st === "running" ? ["جاري النشر…", "bg-gold-100 text-navy-900"] : ["في الدور", "bg-tint text-navy-700"];
   return (
     <div className="flex flex-col gap-5">
       <h1 className="flex items-center gap-2 text-[24px] font-bold text-navy-900 sm:text-[28px]"><IgGlyph size={26} />{L("حالة النشر")}</h1>
@@ -31,9 +33,10 @@ export default async function Published() {
                 <span className={`rounded-full px-3 py-1 text-[12.5px] font-bold ${cls}`}>{L(label)}</span>
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-[14.5px] font-semibold text-navy-900">{j?.title ?? L("تصميم")}{r.kind === "story" ? ` · ${L("ستوري")}` : ""}</span>
-                  <span className="text-[12.5px] text-subtle">{new Date(r.created_at).toLocaleString("ar-KW", { dateStyle: "medium", timeStyle: "short" })}</span>
+                  <span className="text-[12.5px] text-subtle">{r.scheduled_at && (st === "scheduled" || st === "waiting") ? `${L("موعد النشر")}: ${new Date(r.scheduled_at).toLocaleString("ar-KW", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kuwait" })}${r.needs_ok ? ` · ${L("بموافقتك")}` : ` · ${L("تلقائي")}`}` : new Date(r.created_at).toLocaleString("ar-KW", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kuwait" })}</span>
                   {st === "failed" && <span className="text-[12.5px] text-red-700">{stale(r) ? L("انقطع النشر. جرّب مرة ثانية.") : String(r.error ?? "").slice(0, 160)}</span>}
                 </div>
+                {(st === "scheduled" || st === "waiting") && <IgScheduleActions id={r.id} />}
                 {r.permalink && <a href={r.permalink} target="_blank" rel="noreferrer" className="btn btn-outline px-4 py-2 text-[13px]">{L("افتح المنشور")}</a>}
                 {j && <Link href={`/app/tools/${j.tool_id}?job=${j.id}`} className="btn btn-outline px-4 py-2 text-[13px]">{L("افتح التصميم")}</Link>}
               </div>

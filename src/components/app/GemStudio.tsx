@@ -107,6 +107,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
   const [dialect, setDialect] = useState("");
   const [vtype, setVtype] = useState("keep");
   const [voiceId, setVoiceId] = useState("");
+  const [vtone, setVtone] = useState("auto"); // (322) «نبرة الصوت»
   const [rewrite, setRewrite] = useState(false);
   const [lang, setLang] = useState("");
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -345,7 +346,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
     try {
       const texts = Object.fromEntries(fields.filter((f) => (vals[f.key] ?? f.value) !== f.value).map((f) => [f.key, vals[f.key]]));
       const hx = Object.fromEntries(colors.filter((c) => (hex[c] ?? c) !== c).map((c) => [c, hex[c]]));
-      const r = await fetch("/api/free-motion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "gemedit", fromJob: jobId, ...(sfxChanged ? { sfxList: sfxL } : {}), ...(mineOff.length ? { mineOff } : {}), ...(Object.keys(mineAt).length ? { mineAt } : {}), ...(transChanged && trans ? { transOn: trans.on, transV: trans.v } : {}), texts, hex: hx, els: elList, ...(adds.length ? { adds } : {}), font, logo: logo ? { path: logo.path, box: logo.box } : null, musicOff, mix: curMix, instruction: instruction.trim(), ...(regen ? { voiceEdit: { mode: "regen", sentences: lines, dialect: dialect || undefined, vtype, voice: voiceId || undefined, rewrite, translateTo: lang || undefined } } : {}) }) });
+      const r = await fetch("/api/free-motion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "gemedit", fromJob: jobId, ...(sfxChanged ? { sfxList: sfxL } : {}), ...(mineOff.length ? { mineOff } : {}), ...(Object.keys(mineAt).length ? { mineAt } : {}), ...(transChanged && trans ? { transOn: trans.on, transV: trans.v } : {}), texts, hex: hx, els: elList, ...(adds.length ? { adds } : {}), font, logo: logo ? { path: logo.path, box: logo.box } : null, musicOff, mix: curMix, instruction: instruction.trim(), ...(regen ? { voiceEdit: { mode: "regen", sentences: lines, dialect: dialect || undefined, vtype, voice: voiceId || undefined, ...(vtone !== "auto" ? { tone: vtone } : {}), rewrite, translateTo: lang || undefined } } : {}) }) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error ?? L("صار خطأ، حاول مرة ثانية."));
       onSent(d.jobId);
@@ -530,9 +531,9 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
                       ))}
                       <div className="grid gap-3 sm:grid-cols-2">
                         <label className="flex flex-col gap-1 text-[13px]">{L("اللهجة")}
-                          <select value={dialect} onChange={(e) => { setDialect(e.target.value); setVoiceId(""); }} className="field"><option value="">{L("كما هي")}</option>{ARAB_DIALECTS.filter(([v]) => !voices.length || voicesFor(voices, v).length).map(([v, ar]) => <option key={v} value={v}>{L(ar)}</option>)}</select></label>
+                          <select value={dialect} onChange={(e) => { setDialect(e.target.value); }} className="field"><option value="">{L("كما هي")}</option>{ARAB_DIALECTS.filter(([v]) => !voices.length || voicesFor(voices, v).length).map(([v, ar]) => <option key={v} value={v}>{L(ar)}</option>)}</select></label>
                       </div>
-                      {voices.length > 0 && <VoicePick voices={voices} value={voiceId} onChange={setVoiceId} auto="كما هو" />}
+                      {voices.length > 0 && <VoicePick voices={voices} dialect={dialect || undefined} value={voiceId} onChange={setVoiceId} auto="كما هو" tone={vtone} onTone={setVtone} />}
                       <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={rewrite} disabled={!!lang} onChange={(e) => setRewrite(e.target.checked)} className="h-4 w-4 accent-navy-700" />{L("أعد صياغة الجمل باللهجة المختارة (بالذكاء)")}</label>
                       <label className="flex flex-col gap-1 text-[13px]">{L("ترجمة إلى لغة ثانية (الصوت والنصوص)")}
                         <select value={lang} onChange={(e) => setLang(e.target.value)} className="field"><option value="">{L("بدون ترجمة")}</option>{([["en", "English"], ["fr", "Français"], ["es", "Español"], ["tr", "Türkçe"], ["de", "Deutsch"], ["it", "Italiano"]] as const).map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>

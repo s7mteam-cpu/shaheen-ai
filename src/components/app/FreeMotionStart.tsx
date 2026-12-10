@@ -32,7 +32,8 @@ export function FreeMotionStart({ costPer15, editCost, balance, kitLogo, kit, vo
   const [idea, setIdea] = useState("");
   const [brand, setBrand] = useState(kit?.name ?? "");
   const [useIdentity, setUseIdentity] = useState(true);
-  const [trans, setTrans] = useState(true); // (315) «انتقالات احترافية»: Shaheen picks them, the customer only says yes or no
+  const [trans, setTrans] = useState(true);
+  const [tone, setTone] = useState("auto"); // (322) «نبرة الصوت» // (315) «انتقالات احترافية»: Shaheen picks them, the customer only says yes or no
   const [useStyle, setUseStyle] = useState(true);
   const [anim, setAnim] = useState(animTool ? "paper" : "");
   const [aspect, setAspect] = useState("9:16");
@@ -110,7 +111,7 @@ export function FreeMotionStart({ costPer15, editCost, balance, kitLogo, kit, vo
       return;
     }
     setBusy(true);
-    const r = await fetch("/api/free-motion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea, aspect, seconds: secs ?? seconds, transitions: !animTool && trans, myClips: myClips.map((x) => ({ path: x.path, note: x.note.trim() })), photos: photos.map((p) => ({ path: p.path, bucket: p.bucket, label: p.label })), brand, colors, useIdentity, useStyle, ...(animTool ? { animTool: true, anim } : {}), font, contact, voiceover, dialect, vtype, voice: voiceId || undefined, music: withMusic }) });
+    const r = await fetch("/api/free-motion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea, aspect, seconds: secs ?? seconds, transitions: !animTool && trans, tone, myClips: myClips.map((x) => ({ path: x.path, note: x.note.trim() })), photos: photos.map((p) => ({ path: p.path, bucket: p.bucket, label: p.label })), brand, colors, useIdentity, useStyle, ...(animTool ? { animTool: true, anim } : {}), font, contact, voiceover, dialect, vtype, voice: voiceId || undefined, music: withMusic }) });
     const d = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) { setError(d.error ?? L("تعذّر البدء.")); return; }
@@ -177,9 +178,9 @@ export function FreeMotionStart({ costPer15, editCost, balance, kitLogo, kit, vo
       <div className="flex flex-col gap-3 rounded-xl border p-4">
         <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={voiceover} onChange={(e) => setVoiceover(e.target.checked)} />{L("تعليق صوتي (والصورة تمشي مع الكلام)")}</label>
         {voiceover && (<>
-          <label className="flex items-center gap-2 text-[14px]">{L("اللهجة")}<select value={dialect} onChange={(e) => { setDialect(e.target.value); setVoiceId(""); }} className="field w-48">{GULF_DIALECTS.filter(([v]) => !voices.length || voicesFor(voices, v).length).map(([v, ar]) => <option key={v} value={v}>{L(ar)}</option>)}</select></label>
+          <label className="flex items-center gap-2 text-[14px]">{L("اللهجة")}<select value={dialect} onChange={(e) => { setDialect(e.target.value); }} className="field w-48">{GULF_DIALECTS.filter(([v]) => !voices.length || voicesFor(voices, v).length).map(([v, ar]) => <option key={v} value={v}>{L(ar)}</option>)}</select></label>
           {voices.length > 0
-            ? <VoicePick voices={voices} value={voiceId} onChange={setVoiceId} />
+            ? <VoicePick voices={voices} dialect={dialect} value={voiceId} onChange={setVoiceId} tone={tone} onTone={setTone} />
             : <label className="flex items-center gap-2 text-[14px]">{L("الصوت")}<select value={vtype} onChange={(e) => setVtype(e.target.value)} className="field w-48">{VOICE_TYPES.map(([v, l]) => <option key={v} value={v}>{L(l)}</option>)}</select></label>}
         </>)}
       </div>

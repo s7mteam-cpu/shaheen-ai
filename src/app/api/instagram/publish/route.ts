@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { guardContent } from "@/lib/server/moderation";
 import { tokenFor } from "@/lib/server/instagram";
 import { MAX_TAGS, tagsIn } from "@/lib/hashtags";
+import { scheduleIg } from "@/lib/server/igSchedule";
 
 export const maxDuration = 60;
 const uuid = (x: unknown) => (typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x) ? x : "");
@@ -17,13 +18,20 @@ export async function POST(req: Request) {
   if (!jobId) return NextResponse.json({ error: "طلب غير صالح." }, { status: 400 });
   const admin = createAdminClient();
   const { data: job } = await admin.from("jobs").select("id,status,output").eq("id", jobId).eq("user_id", user.id).maybeSingle();
-  if (!job || job.status !== "done") return NextResponse.json({ error: "التصميم مو جاهز للنشر." }, { status: 400 });
+  const at = typeof b.at === "string" && b.at.length < 40 ? b.at : ""; // (322) «جدولة»: a time to publish at
+  // a scheduled send may wait for a work still being made (the plan's posts); a send now needs it finished
+  if (!job || (at ? !["done", "queued", "running"].includes(job.status) : job.status !== "done")) return NextResponse.json({ error: "التصميم مو جاهز للنشر." }, { status: 400 });
   if (!(await tokenFor(user.id))) return NextResponse.json({ error: "اربط حساب إنستغرام أولاً.", link: true }, { status: 400 });
   // where it goes: «منشور» (a video goes as a reel), «ستوري», or both (two sends)
   const kind = b.kind === "story" ? "story" : b.kind === "both" ? "both" : "feed";
   const caption = kind === "story" ? "" : String(b.caption ?? "").replace(/\u0000/g, "").trim().slice(0, 2200); // a story has no caption and no hashtags
   if (tagsIn(caption).length > MAX_TAGS) return NextResponse.json({ error: `إنستغرام يسمح بـ${MAX_TAGS} هاشتاقات بس. احذف ${tagsIn(caption).length - MAX_TAGS} منها.` }, { status: 400 });
   if (caption) { const bad = await guardContent(user.id, { text: caption }, "ig-caption"); if (bad) return bad; }
+  if (at) {
+    const r = await scheduleIg(user.id, jobId, { caption, kind, ai: b.ai === true, at, needsOk: b.ok === "ask" });
+    if (r.error) return NextResponse.json({ error: r.error }, { status: 400 });
+    return NextResponse.json({ id: r.ids![0], ids: r.ids, scheduled: true });
+  }
   // the same thing twice in a row, or too many in a day: Instagram allows a limited number of posts per account per 24 hours
   const since = new Date(Date.now() - 24 * 3600_000).toISOString();
   const { count } = await admin.from("ig_posts").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", since);
@@ -48,4 +56,24 @@ export async function GET(req: Request) {
   // a send cut off by a restart (no news for 15 minutes) is shown as failed
   const stale = (data.status === "running" && Date.now() - new Date(data.updated_at).getTime() > 5 * 60_000) || (data.status === "queued" && Date.now() - new Date(data.updated_at).getTime() > 30 * 60_000);
   return NextResponse.json({ status: stale ? "failed" : data.status, error: stale ? "انقطع النشر. جرّب مرة ثانية." : data.error, permalink: data.permalink });
+}
+
+/** (322) a scheduled send: «approve» (it goes now) or «cancel» (it never goes) */
+export async function PATCH(req: Request) {
+  const user = await requireUser();
+  if (!user) return NextResponse.json({ error: "سجّل دخولك أولاً." }, { status: 401 });
+  const b = await req.json().catch(() => ({}));
+  const id = uuid(b.id);
+  if (!id || (b.action !== "approve" && b.action !== "cancel")) return NextResponse.json({ error: "طلب غير صالح." }, { status: 400 });
+  const admin = createAdminClient();
+  if (b.action === "approve" && !(await tokenFor(user.id))) return NextResponse.json({ error: "اربط حساب إنستغرام أولاً.", link: true }, { status: 400 });
+  if (b.action === "approve") {
+    const { data: row } = await admin.from("ig_posts").select("job_id").eq("id", id).eq("user_id", user.id).maybeSingle();
+    const { data: job } = row ? await admin.from("jobs").select("status").eq("id", row.job_id).eq("user_id", user.id).maybeSingle() : { data: null };
+    if (job?.status !== "done") return NextResponse.json({ error: "التصميم لسا ما خلص. انتظره شوي." }, { status: 400 });
+  }
+  const ch = b.action === "approve" ? { status: "queued", needs_ok: false, scheduled_at: new Date().toISOString() } : { status: "cancelled" };
+  const { data, error } = await admin.from("ig_posts").update({ ...ch, updated_at: new Date().toISOString() }).eq("id", id).eq("user_id", user.id).in("status", ["scheduled", "waiting"]).select("id");
+  if (error || !data?.length) return NextResponse.json({ error: "ما قدرنا نغيّره. يمكن انتشر أو انلغى." }, { status: 400 });
+  return NextResponse.json({ ok: true });
 }
