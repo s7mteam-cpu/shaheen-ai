@@ -1,6 +1,6 @@
 /* eslint-disable */
 // @ts-nocheck
-// Opus Motion Library (MIT, (c) 2026 Govindu Sasanka) — vendored unchanged except this header. See ./LICENSE.
+// Opus Motion Library (MIT, (c) 2026 Govindu Sasanka), vendored by Shaheen: fonts come from Shaheen (core/fonts.ts, core/gfont.ts), three.js text fonts from ./fonts3d. See ./LICENSE.
 // Adapted from ClaudeAnimationBase/src/timeline.js (brushWipe), lemo-opuscar/styles/silkscreen-poster/demo/engine/silk.js
 // (wipeRegion, squeegee), mg-styles-15/demos/07-liquid (flood sheets) + 18-hanazi (candy wipe), lemo-opuscar risograph
 // overprint, board.js eraser pass and demo/sheet.js figure relabel (MIT, © their authors) — see THIRD_PARTY_NOTICES.md

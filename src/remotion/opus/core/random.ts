@@ -1,6 +1,6 @@
 /* eslint-disable */
 // @ts-nocheck
-// Opus Motion Library (MIT, (c) 2026 Govindu Sasanka) — vendored unchanged except this header. See ./LICENSE.
+// Opus Motion Library (MIT, (c) 2026 Govindu Sasanka), vendored by Shaheen: fonts come from Shaheen (core/fonts.ts, core/gfont.ts), three.js text fonts from ./fonts3d. See ./LICENSE.
 import {noise2D, noise3D} from '@remotion/noise';
 
 /** deterministic PRNG so every render of a motion is identical */

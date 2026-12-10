@@ -1,6 +1,6 @@
 /* eslint-disable */
 // @ts-nocheck
-// Opus Motion Library (MIT, (c) 2026 Govindu Sasanka) — vendored unchanged except this header. See ./LICENSE.
+// Opus Motion Library (MIT, (c) 2026 Govindu Sasanka), vendored by Shaheen: fonts come from Shaheen (core/fonts.ts, core/gfont.ts), three.js text fonts from ./fonts3d. See ./LICENSE.
 // Portal adapted from lemo-opuscar/styles/scifi-toon/demo/main.js (`wipe`, radius 1350·u^0.6, pale flash) (MIT, © LemoLab)
 // — see THIRD_PARTY_NOTICES.md. Ball flood and core shockwave rebuilt from the x2 reference video.
 import React from 'react';

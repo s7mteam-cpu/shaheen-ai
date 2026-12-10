@@ -1,6 +1,6 @@
 /* eslint-disable */
 // @ts-nocheck
-// Opus Motion Library (MIT, (c) 2026 Govindu Sasanka) — vendored unchanged except this header. See ./LICENSE.
+// Opus Motion Library (MIT, (c) 2026 Govindu Sasanka), vendored by Shaheen: fonts come from Shaheen (core/fonts.ts, core/gfont.ts), three.js text fonts from ./fonts3d. See ./LICENSE.
 // Pillar adapted from lemo-opuscar/styles/shadow-puppet/demo/stage.js (foreground posts), scan from
 // lemo-opuscar/styles/satellite-briefing/demo/engine.js (soft scan front, swath glow, map wipe) and burn from
 // pdoom-video/app/src/scenes/bureau.ts (page burn-through) (MIT, © their authors) — see THIRD_PARTY_NOTICES.md.

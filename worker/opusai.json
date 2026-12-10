@@ -1,0 +1,241 @@
+[
+{
+"id": "isotype-count",
+"ar": "رقم كبير يتمثل بأيقونات أشخاص (إحصائية عدد الناس)",
+"tx": [
+"title",
+"icon"
+]
+},
+{
+"id": "big-stat-slide",
+"ar": "رقم واحد ضخم (نسبة أو إحصائية) مع وصف",
+"tx": [
+"prefix",
+"label"
+]
+},
+{
+"id": "follower-milestone",
+"ar": "إنجاز عدد متابعين أو مبيعات وشكر",
+"tx": [
+"label",
+"caption",
+"subtitle"
+]
+},
+{
+"id": "review-stars-rating",
+"ar": "تقييم نجوم مثل 4.8",
+"tx": [
+"label"
+]
+},
+{
+"id": "sale-countdown-banner",
+"ar": "بانر خصم مع عدّاد تنازلي",
+"tx": [
+"headline",
+"subtitle"
+]
+},
+{
+"id": "coupon-scratch-reveal",
+"ar": "كوبون خصم ينكشف",
+"tx": [
+"title",
+"caption"
+]
+},
+{
+"id": "price-tag-drop",
+"ar": "بطاقة سعر: السعر القديم والجديد",
+"tx": [
+"label",
+"badge",
+"tagline"
+]
+},
+{
+"id": "flash-deal-timer-card",
+"ar": "عرض سريع مع مؤقت",
+"tx": [
+"badge"
+]
+},
+{
+"id": "anniversary-years-badge",
+"ar": "وسام ذكرى سنوية (5 سنوات...)",
+"tx": [
+"unit",
+"headline",
+"caption"
+]
+},
+{
+"id": "countdown-new-year",
+"ar": "عد تنازلي لسنة جديدة أو إطلاق",
+"tx": [
+"subtitle",
+"caption"
+]
+},
+{
+"id": "birthday-cake-candles",
+"ar": "تهنئة عيد ميلاد مع كيكة",
+"tx": [
+"title"
+]
+},
+{
+"id": "rsvp-invite-card",
+"ar": "بطاقة دعوة لحفل أو مناسبة",
+"tx": [
+"title"
+]
+},
+{
+"id": "stream-starting-soon",
+"ar": "شاشة «نبدأ قريباً» مع عدّاد",
+"tx": [
+"title"
+]
+},
+{
+"id": "clock-calendar",
+"ar": "Clock and calendar time-lapse",
+"tx": [
+"title",
+"subtitle"
+]
+},
+{
+"id": "breaking-news-takeover",
+"ar": "خبر عاجل",
+"tx": [
+"label",
+"headline"
+]
+},
+{
+"id": "desert-dunes-heat",
+"ar": "خلفية صحراء دافية مع عنوان (فاصل)",
+"tx": [
+"title",
+"subtitle"
+]
+},
+{
+"id": "forest-parallax-mist",
+"ar": "خلفية غابة وضباب مع عنوان (فاصل)",
+"tx": [
+"title",
+"subtitle"
+]
+},
+{
+"id": "ocean-waves-layers",
+"ar": "خلفية بحر هادئ مع عنوان (فاصل)",
+"tx": [
+"title",
+"subtitle"
+]
+},
+{
+"id": "snow-mountain-dawn",
+"ar": "خلفية جبال الفجر مع عنوان (فاصل)",
+"tx": [
+"title",
+"subtitle"
+]
+},
+{
+"id": "city-rooftops-rain-window",
+"ar": "خلفية مدينة ومطر مع عنوان (فاصل هادئ)",
+"tx": [
+"title",
+"subtitle"
+]
+},
+{
+"id": "beat-punch-zoom",
+"ar": "كلمة وحدة تنط على الإيقاع",
+"tx": [
+"word"
+]
+},
+{
+"id": "ink-brush-boil",
+"ar": "رسمة يدوية (فكرة/لمبة) مع جملة",
+"tx": [
+"caption"
+]
+},
+{
+"id": "chrome-80s-title",
+"ar": "عنوان ريترو نيون",
+"tx": [
+"title",
+"subtitle",
+"tagline"
+]
+},
+{
+"id": "chrome-title-slam",
+"ar": "عنوان قوي ريترو يدخل بقوة",
+"tx": [
+"text",
+"subtitle"
+]
+},
+{
+"id": "deco-title-bar",
+"ar": "عنوان فخم (حفلات وافتتاح)",
+"tx": [
+"title",
+"subtitle",
+"badge",
+"caption"
+]
+},
+{
+"id": "cinematic-title-card",
+"ar": "عنوان سينمائي",
+"tx": [
+"title",
+"subtitle",
+"kicker"
+]
+},
+{
+"id": "chapter-countdown",
+"ar": "بداية فقرة جديدة",
+"tx": [
+"title",
+"subtitle"
+]
+},
+{
+"id": "channel-intro-sting",
+"ar": "مقدمة قناة قصيرة",
+"tx": [
+"tagline"
+]
+},
+{
+"id": "logo-reveal-lines",
+"ar": "ظهور اسم النشاط أو الشعار",
+"tx": [
+"text",
+"tagline"
+]
+},
+{
+"id": "ocean-surface-3d",
+"ar": "بحر ثلاثي الأبعاد مع عنوان",
+"tx": [
+"title",
+"subtitle"
+]
+}
+]

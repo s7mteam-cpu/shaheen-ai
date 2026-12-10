@@ -1,5 +1,6 @@
 /** Animated explainer scenes (timer, counter, steps, compare…) drawn inside a box: the split panel, or a card over the footage. */
 import { BRANDS, brandFromText } from "./brandIcons";
+import { OpusMotion, opusMeta } from "./OpusMotion";
 import React from "react";
 import { Easing, getRemotionEnvironment, Img, interpolate, Loop, OffthreadVideo, random, spring } from "remotion";
 import { MIcon } from "./icons";
@@ -660,6 +661,16 @@ export function GraphicView({ g, m, f, len, w, h, light, boost = 1 }: { g: Graph
             </div>
           )}
           {g.credit && <div dir="ltr" style={{ position: "absolute", left: 26 * s, bottom: 26 * s, fontSize: 20 * s, color: "rgba(255,255,255,.72)", fontWeight: 600 }}>{g.credit}</div>}
+        </div>
+      );
+    }
+    case "opus": {
+      // (311) an Opus motion: an overlay one keeps the video behind it, a full one fills its area with the video's colours
+      const meta = opusMeta(g.oid);
+      if (!meta) return null;
+      return (
+        <div style={{ position: "absolute", inset: 0, opacity: out }}>
+          <OpusMotion id={meta.id} texts={g.otexts} f={f} len={len} w={w} h={h} transparent={meta.o} colors={{ bg: m.colors.bg, text: th.text, accent: th.accent }} />
         </div>
       );
     }

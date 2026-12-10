@@ -28,6 +28,7 @@ import { MontageTimeline, type TSel } from "@/components/app/MontageTimeline";
 import { MontageInspector } from "@/components/app/MontageInspector";
 import { BeatPanel, GrainPicker, StickerPanel, StockSearch } from "@/components/app/MontageExtras";
 import { SITE_GROUPS, SITE_STYLES, lookFor, siteStyleById } from "@/remotion/siteStyles";
+import { OPUS_PICK, OPUS_GROUPS } from "@/remotion/opusPick";
 import { OPUS_TRANSITIONS } from "@/remotion/opusList";
 import { BOARD_STYLES, DSTYLES, DSTYLE_BOARD, DARK_BOARDS, CAPTION_STYLES, GRAPHIC_KINDS, LAYOUTS, TRANSITIONS, TITLE_STYLES, EMOJIS, GRADES, MFPS, SUB_LANGS, dimensions, introFrames, montageTexts, setMontageText, totalFrames, videoSeconds, type CaptionPos, type CaptionStyle, type Corner, type GraphicKind, type MontageSpec, type Transition } from "@/remotion/montage";
 import { FontPicker } from "./FontPicker";
@@ -468,7 +469,10 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
               <div key={i} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 text-[14px]">
                 <button type="button" onClick={() => player.current?.seekTo(introFrames(spec) + Math.round(g.at * MFPS))} className="shrink-0 rounded-lg bg-tint px-2 py-1 font-mono text-[12px]" dir="ltr">{g.at.toFixed(1)}s</button>
                 <span className="shrink-0 font-semibold">{L(GRAPHIC_KINDS.find((k) => k[0] === g.kind)?.[1] ?? (g.kind === "site" ? "تصفّح الموقع" : g.kind === "clip" ? "لقطة واقعية" : ""))}</span>
-                <span className="min-w-0 flex-1 truncate text-subtle">{g.text ?? g.items?.map((x) => x.label).join(" · ") ?? g.good ?? ""}</span>
+                {g.kind === "opus" ? <>
+                  <span className="shrink-0 font-semibold">✨ {OPUS_PICK.find((x) => x[0] === g.oid)?.[1] ?? g.oid}</span>
+                  {(OPUS_PICK.find((x) => x[0] === g.oid)?.[3] ?? []).map((_, k) => <input key={k} value={g.otexts?.[k] ?? ""} maxLength={80} onChange={(e) => setSpec({ ...spec, graphics: (spec.graphics ?? []).map((x, j) => (j === i ? { ...x, otexts: Object.assign([...(x.otexts ?? [])], { [k]: e.target.value }) } : x)) })} className="min-w-[120px] flex-1 rounded-lg border border-line px-2 py-1 text-[13px]" aria-label={L("نص الحركة")} />)}
+                </> : <span className="min-w-0 flex-1 truncate text-subtle">{g.text ?? g.items?.map((x) => x.label).join(" · ") ?? g.good ?? ""}</span>}
                 {(g.kind === "headline" || g.kind === "quote" || g.kind === "arrow") && (
                   <select value={g.fx ?? ""} onChange={(e) => setSpec({ ...spec, graphics: (spec.graphics ?? []).map((x, j) => (j === i ? { ...x, fx: (e.target.value || undefined) as typeof x.fx, hl: x.hl || x.text?.split(/\s+/).slice(-1)[0] } : x)) })} aria-label={L("تأثير الكلمة")} className="shrink-0 rounded-lg border border-line bg-white px-1 py-1 text-[12px]">
                     <option value="">{L("بدون تأثير")}</option><option value="marker">{L("تظليل")}</option><option value="circle">{L("دائرة")}</option><option value="underline">{L("خط تحت")}</option><option value="typewriter">{L("آلة كاتبة")}</option>
@@ -527,6 +531,15 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
           </div>
           <span className="text-[13px] font-semibold text-navy-800">{L("＋ أضف مشهد عند اللحظة اللي واقف عليها:")}</span>
           <div className="flex flex-wrap gap-2">{GRAPHIC_KINDS.filter(([k]) => k !== "scene").map(([k, l]) => <button key={k} type="button" onClick={() => addGraphic(k)} className="chip">{L(l)}</button>)}</div>
+          {/* (311) the Opus motions that read Arabic well: added at the moment the preview is standing on */}
+          <label className="flex flex-col gap-1.5 rounded-2xl bg-tint p-3 text-[14px]">
+            <b>✨ {L("حركات احترافية")} ({OPUS_PICK.length})</b>
+            <select value="" onChange={(e) => { const id = e.target.value; if (!id) return; const p = OPUS_PICK.find((x) => x[0] === id); const f = player.current?.getCurrentFrame() ?? 0; const at = +Math.max(0, Math.min(videoSeconds(spec) - 1, (f - introFrames(spec)) / MFPS)).toFixed(2); setSpec({ ...spec, graphics: [...(spec.graphics ?? []), { kind: "opus" as const, oid: id, at, dur: Math.min(6, Math.max(2, (p?.[4] ?? 120) / MFPS)), otexts: (p?.[3] ?? []).map((_, k) => [L("عنوان قوي"), L("سطر يشرح الفكرة"), L("اطلب الحين")][k] ?? "") }].sort((a, b) => a.at - b.at) }); }} className="field bg-white" aria-label={L("حركات احترافية")}>
+              <option value="">{L("اختر حركة…")}</option>
+              {OPUS_GROUPS.map(([c, label]) => <optgroup key={c} label={L(label)}>{OPUS_PICK.filter((x) => x[2] === c).map(([id, t]) => <option key={id} value={id}>{t}</option>)}</optgroup>)}
+            </select>
+            <span className="text-[12px] text-subtle">{L("تنضاف عند اللحظة اللي واقف عليها، وتعدّل نصوصها من القائمة فوق.")}</span>
+          </label>
           <Sub>{L("🎨 ارسم مشهد بالذكاء الاصطناعي")}</Sub>
           <div className="flex flex-col gap-2 rounded-xl border border-line bg-white p-3">
             <input value={drawText} onChange={(e) => setDrawText(e.target.value)} maxLength={400} className="field" placeholder={L("مثال: ثلاث رجال بالديوانية يشربون شاي ويطالعون جوالاتهم")} />

@@ -4,6 +4,7 @@ import { GraphicView, Words, isLight, panelBackground, themeFor } from "./Graphi
 import { CAPTION_Y, MFPS, captionLines, cutTimes, faceAt, gradeFilter, introFrames, outroFrames, videoSeconds, type Graphic, type MontageSpec, type Seg } from "./montage";
 import { elsCss } from "./spec";
 import { OpusShot, opusAt, opusFrames } from "./opusFx";
+import { opusMeta } from "./OpusMotion";
 
 const ease = Easing.bezier(0.22, 1, 0.36, 1);
 
@@ -394,6 +395,9 @@ function Sfx({ m }: { m: MontageSpec }) {
   );
 }
 
+/** graphics that fill the whole frame: scenes, clips, sites and the Opus motions that are not overlays (311) */
+const fullG = (g: Graphic) => g.kind === "scene" || g.kind === "clip" || g.kind === "site" || (g.kind === "opus" && opusMeta(g.oid)?.o === false);
+
 /** What the split panel / overlay card shows now: the newest active graphic (titles count as headlines in split). */
 function activeGraphic(m: MontageSpec, t: number, withTitles: boolean): Graphic | undefined {
   const list: Graphic[] = [...(m.graphics ?? [])];
@@ -415,8 +419,8 @@ function Panel({ m, w, h, area, opacity = 1, words = true, titles = true, boost 
   let full = false;
   if (g) {
     const f0 = Math.round(g.at * MFPS);
-    inner = <GraphicView key={`${g.kind}${g.at}`} g={g} m={m} f={frame - f0} len={Math.round(g.dur * MFPS)} w={g.kind === "scene" || g.kind === "clip" || g.kind === "site" ? w : A.w} h={g.kind === "scene" || g.kind === "clip" || g.kind === "site" ? h : A.h} light={light} boost={boost} />;
-    if (g.kind === "scene" || g.kind === "clip" || g.kind === "site") full = true;
+    inner = <GraphicView key={`${g.kind}${g.at}`} g={g} m={m} f={frame - f0} len={Math.round(g.dur * MFPS)} w={fullG(g) ? w : A.w} h={fullG(g) ? h : A.h} light={light} boost={boost} />;
+    if (fullG(g)) full = true;
   } else if (m.captions.on && words) {
     const line = lines.find((l) => t >= l[0].s - 0.05 && t <= l[l.length - 1].e + 0.35);
     if (line) inner = (
@@ -501,7 +505,7 @@ function Board({ m }: { m: MontageSpec }) {
   const lines = React.useMemo(() => captionLines(m), [m]);
   const active = activeGraphic(m, t, true);
   const busy = !!active;
-  const onPic = active?.kind === "scene" || active?.kind === "clip" || active?.kind === "site"; // a drawn scene fills the whole screen; the line sits on top of it
+  const onPic = !!active && fullG(active); // a drawn scene fills the whole screen; the line sits on top of it
   const line = m.captions.on && busy ? lines.find((l) => t >= l[0].s - 0.05 && t <= l[l.length - 1].e + 0.25) : undefined;
   const s = Math.min(W, H) / 1080;
   const capH = H * (H > W ? 0.16 : 0.18);

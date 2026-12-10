@@ -88,7 +88,7 @@ export type GraphicKind = "headline" | "timer" | "counter" | "steps" | "compare"
   | "scene" | "cube" | "globe" | "text3d" | "plot" | "geometry" | "burst" | "confetti" | "dotgrid" | "sketchbars"
   | "price" | "offer" | "menu" | "rating" | "testimonial" | "contact" | "specs" | "appointment" | "beforeafter" | "countdown" | "delivery" | "hours"
   | "doodle" | "character"
-  | "dish" | "shine" | "mist" | "ecg" | "flight" | "scales" | "shutter" | "giftbox" | "house" | "ring" | "map" | "route" | "terrain" | "clip" | "site";
+  | "dish" | "shine" | "mist" | "ecg" | "flight" | "scales" | "shutter" | "giftbox" | "house" | "ring" | "map" | "route" | "terrain" | "clip" | "site" | "opus";
 export type Graphic = {
   kind: GraphicKind;
   at: number; dur: number;                 // output seconds (video part)
@@ -120,6 +120,8 @@ export type Graphic = {
   sec?: number;                            // site: which section of the page the sentence is about (the writer picks it; the server fills `site`)
   site?: { y: number; y0: number; y2: number; w: number; h: number; dev: "phone" | "desktop"; host: string; look: SiteLook; b?: { y: number; w: number; h: number } }; // `b`: the same section in the second picture (`img2`: computer picture for tall videos, phone picture for wide ones) // site: where to scroll in the page picture (`img`), and how the scene looks
   img?: string;                            // scene: storage path in "results"
+  oid?: string;                            // (311) opus: which Opus motion (id from the Opus catalog)
+  otexts?: string[];                       // (311) opus: its texts, in the order of the motion's text props
   url?: string;                            // scene: signed URL (filled on load / render)
   img2?: string;                           // site: the other device's page picture (for the two-screens look)
   url2?: string;                           // site: its signed URL
@@ -160,7 +162,7 @@ function cleanSite(v: unknown): Graphic["site"] {
   return { y: n(o.y, 0, h), y0: n(o.y0, 0, h), y2: n(o.y2, 0, h), w, h, ...(b ? { b } : {}), dev: o.dev === "desktop" ? "desktop" : "phone", host: String(o.host ?? "").replace(/[^\w.\-]/g, "").slice(0, 80), look: cleanLook(o.look) };
 }
 export function cleanGraphics(arr: unknown, len: number): Graphic[] {
-  const kinds: string[] = [...GRAPHIC_KINDS.map((k) => k[0]), "clip", "site"];
+  const kinds: string[] = [...GRAPHIC_KINDS.map((k) => k[0]), "clip", "site", "opus"];
   const icon = (v: unknown) => (ICONS as readonly string[]).includes(String(v)) ? (v as IconName) : undefined;
   const str = (v: unknown, n: number) => (v === undefined || v === null || v === "" ? undefined : String(v).slice(0, n));
   const c = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -189,10 +191,12 @@ export function cleanGraphics(arr: unknown, len: number): Graphic[] {
       sec: Number.isFinite(Number(x?.sec)) && x?.sec !== undefined && x?.sec !== null && x?.sec !== "" ? c(Math.round(Number(x.sec)), 0, 40) : undefined,
       page: Number.isFinite(Number(x?.page)) && x?.page !== undefined && x?.page !== null && x?.page !== "" ? c(Math.round(Number(x.page)), 1, 20) : undefined,
       site: cleanSite(x?.site),
+      oid: kind === "opus" && typeof x?.oid === "string" && /^[a-z0-9-]{2,60}$/.test(x.oid) ? x.oid : undefined,
+      otexts: kind === "opus" && Array.isArray(x?.otexts) ? (x.otexts as unknown[]).slice(0, 8).map((v) => String(v ?? "").slice(0, 80)) : undefined,
     };
     for (const k of Object.keys(g) as (keyof Graphic)[]) if (g[k] === undefined) delete g[k];
     return g;
-  }).filter((g) => g.kind === "site" ? !!(g.site || g.sec !== undefined || g.page !== undefined) : g.kind === "clip" ? !!(g.img || g.q) : g.kind === "scene" ? !!(g.img || g.prompt || g.photo) : ["doodle", "character", "confetti", "dotgrid", "globe", "cube", "plot", "geometry", "countdown", "delivery", "dish", "shine", "mist", "ecg", "flight", "scales", "shutter", "giftbox", "house", "ring", "map", "route"].includes(g.kind) || (g.kind === "terrain" && !!(g.place || g.lat !== undefined)) || g.text || g.items?.length || g.values?.length || g.bad || g.good || g.icon || g.emoji || g.value !== undefined).sort((a, b) => a.at - b.at);
+  }).filter((g) => g.kind === "opus" ? !!g.oid : g.kind === "site" ? !!(g.site || g.sec !== undefined || g.page !== undefined) : g.kind === "clip" ? !!(g.img || g.q) : g.kind === "scene" ? !!(g.img || g.prompt || g.photo) : ["doodle", "character", "confetti", "dotgrid", "globe", "cube", "plot", "geometry", "countdown", "delivery", "dish", "shine", "mist", "ecg", "flight", "scales", "shutter", "giftbox", "house", "ring", "map", "route"].includes(g.kind) || (g.kind === "terrain" && !!(g.place || g.lat !== undefined)) || g.text || g.items?.length || g.values?.length || g.bad || g.good || g.icon || g.emoji || g.value !== undefined).sort((a, b) => a.at - b.at);
 }
 export type Grade = "none" | "natural" | "vivid" | "warm" | "cinematic" | "pop" | "reels" | "luxury" | "cool" | "sunset" | "bw";
 export const GRADES: [Grade, string][] = [["none", "بدون"], ["natural", "طبيعي"], ["vivid", "زاهي"], ["pop", "زاهي جداً"], ["reels", "ريلز قوي"], ["warm", "دافئ"], ["sunset", "غروب ذهبي"], ["cool", "بارد أزرق"], ["luxury", "فخم هادي"], ["cinematic", "سينمائي"], ["bw", "أبيض وأسود"]];
