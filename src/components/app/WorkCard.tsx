@@ -1,17 +1,49 @@
 "use client";
 import { L, LT } from "@/lib/i18n/ui";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Progress } from "@/components/app/Progress";
 import { Icon } from "@/components/Icon";
 import { IgCardButton } from "@/components/app/Instagram";
 
 export type WorkFile = { url: string; type: string; caption?: string };
-export type Work = { id: string; title: string | null; tool_id: string; toolName: string; status: string; created_at: string; files: WorkFile[]; error?: string | null; progress?: number; plan?: { day: string; date: string; format: string }; expired?: boolean; daysLeft?: number };
+export type Work = { /** (324) a draft with no finished video yet: his own uploaded video, shown as the card's picture */ cover?: string; id: string; title: string | null; tool_id: string; toolName: string; status: string; created_at: string; files: WorkFile[]; error?: string | null; progress?: number; plan?: { day: string; date: string; format: string }; expired?: boolean; daysLeft?: number };
+
+/**
+ * (324) a work's video with its own «⛶ كبّر / ✕ صغّر» button: the same button (or Esc, or a double tap) brings it back
+ * to the card. The browser's own full-screen button is hidden here: on some computers it opened the video in full
+ * screen and pressing it again did nothing, so the customer could only get back with the browser's back arrow.
+ * The card shows a picture from the video (half a second in) instead of a black box, so he sees what each video is.
+ */
+function CardVideo({ url, className = "" }: { url: string; className?: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const on = () => setFull(!!box.current && document.fullscreenElement === box.current);
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
+  const toggle = () => {
+    const el = box.current;
+    if (!el) return;
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => null);
+    else if (el.requestFullscreen) void el.requestFullscreen().catch(() => null);
+    else (el.querySelector("video") as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null)?.webkitEnterFullscreen?.(); // iPhone: its own player, closed with its own «تم»
+  };
+  return (
+    <div ref={box} className={`relative bg-black ${full ? "flex items-center justify-center" : ""}`}>
+      <video src={url.includes("#") ? url : `${url}#t=0.5`} controls playsInline preload="metadata" controlsList="nofullscreen" disablePictureInPicture onDoubleClick={toggle} className={full ? "h-full max-h-screen w-full object-contain" : `w-full bg-black ${className}`} />
+      <button type="button" onClick={toggle} aria-label={full ? L("صغّر") : L("كبّر الشاشة")} title={full ? L("صغّر") : L("كبّر الشاشة")}
+        className={`absolute z-[3] flex items-center justify-center rounded-full bg-black/60 font-bold text-white ${full ? "end-5 top-5 h-12 min-w-12 px-4 text-[15px]" : "bottom-14 end-3 h-9 w-9 text-[16px]"}`}>
+        {full ? `✕ ${L("صغّر")}` : "⛶"}
+      </button>
+    </div>
+  );
+}
 
 export function Media({ f, className = "" }: { f: WorkFile; className?: string }) {
-  if (f.type.startsWith("video")) return <video src={f.url} controls playsInline preload="none" className={`w-full bg-black ${className}`} />;
+  if (f.type.startsWith("video")) return <CardVideo url={f.url} className={className} />;
   if (f.type.startsWith("audio")) return <div className={`flex items-center bg-tint p-4 ${className}`}><audio src={f.url} controls className="w-full" /></div>;
   if (f.type && !f.type.startsWith("image")) {
     // a document (PDF, PowerPoint, Word…): a file tile instead of a broken picture
@@ -64,7 +96,7 @@ export function WorkCard({ w: initial, onDelete, pick }: { w: Work; onDelete?: (
   return (
     <article className="card flex flex-col overflow-hidden">
       <div className="relative aspect-[16/10] bg-tint sm:aspect-square">
-        {w.expired ? <div className="flex h-full flex-col items-center justify-center gap-2 p-5 text-center text-sm text-subtle"><span className="text-[34px]" aria-hidden>🕒</span>{L("انتهت مدة حفظ هذا الملف وتم حذفه")}</div> : first ? <Media f={first} className="h-full" /> : pending ? <div className="flex h-full items-center p-5"><Progress value={w.progress ?? 0} label={w.status === "queued" && !w.progress ? L("في الطابور…") : L("جاري المعالجة…")} /></div> : <div className="flex h-full items-center justify-center text-sm text-subtle">{L(label)}…</div>}
+        {w.expired ? <div className="flex h-full flex-col items-center justify-center gap-2 p-5 text-center text-sm text-subtle"><span className="text-[34px]" aria-hidden>🕒</span>{L("انتهت مدة حفظ هذا الملف وتم حذفه")}</div> : first ? <Media f={first} className="h-full" /> : pending ? <div className="flex h-full items-center p-5"><Progress value={w.progress ?? 0} label={w.status === "queued" && !w.progress ? L("في الطابور…") : L("جاري المعالجة…")} /></div> : w.cover ? <CardVideo url={w.cover} className="h-full" /> : <div className="flex h-full items-center justify-center text-sm text-subtle">{L(label)}…</div>}
         <span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-xs font-bold ${cls}`}>{L(label)}</span>
         {pick?.on && !pending && <button type="button" role="checkbox" aria-checked={pick.picked} aria-label={L("حدّد")} onClick={pick.toggle} className={`absolute inset-0 z-[2] flex items-start justify-start p-3 ${pick.picked ? "bg-navy-900/25" : ""}`}><span className={`flex h-9 w-9 items-center justify-center rounded-lg border-2 text-[18px] font-bold shadow ${pick.picked ? "border-navy-800 bg-navy-800 text-white" : "border-white bg-white/90 text-transparent"}`}>✓</span></button>}
         {delErr && <span role="alert" className="absolute inset-x-3 bottom-3 z-[3] rounded-lg bg-red-600 px-3 py-2 text-center text-[13px] font-bold text-white">{delErr}</span>}
