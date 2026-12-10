@@ -76,6 +76,44 @@ export function spreadWords(text: string, duration: number) {
   let t = lead;
   return ws.map((w) => { const d = (weight(w) / total) * span; const pause = /[.!؟?]$/.test(w) ? 0.3 : /[،,:؛]$/.test(w) ? 0.15 : 0; const s = t, e = t + d - Math.min(pause, d * 0.4); t += d; return { t: w, s: +s.toFixed(2), e: +e.toFixed(2) }; });
 }
+/** (316) the same as worker/gvoice.mjs tightWav: the silence before the first word and after the last one is cut, pauses over 0.9 s become 0.45 s (16-bit mono WAV only) */
+export function tightWav(wav: Buffer): Buffer {
+  try {
+    if (wav.length < 64 || wav.toString("ascii", 0, 4) !== "RIFF") return wav;
+    let off = 12, rate = 24000, ch = 1, bits = 16, data: Buffer | null = null;
+    while (off + 8 <= wav.length) {
+      const id = wav.toString("ascii", off, off + 4), size = wav.readUInt32LE(off + 4);
+      if (id === "fmt ") { ch = wav.readUInt16LE(off + 10); rate = wav.readUInt32LE(off + 12); bits = wav.readUInt16LE(off + 22); }
+      if (id === "data") { data = wav.subarray(off + 8, Math.min(wav.length, off + 8 + size)); break; }
+      off += 8 + size + (size % 2);
+    }
+    if (!data || ch !== 1 || bits !== 16) return wav;
+    const d = data, n = Math.floor(d.length / 2), win = Math.max(1, Math.round(rate * 0.02)), frames = Math.ceil(n / win);
+    let peak = 0;
+    const lvl = new Float64Array(frames);
+    for (let f = 0; f < frames; f++) { let m = 0; for (let i = f * win; i < Math.min(n, (f + 1) * win); i++) { const v = Math.abs(d.readInt16LE(i * 2)); if (v > m) m = v; } lvl[f] = m; if (m > peak) peak = m; }
+    if (peak < 1000) return wav;
+    const loud = (f: number) => lvl[f] > Math.max(400, peak * 0.03);
+    let first = 0; while (first < frames && !loud(first)) first++;
+    let last = frames - 1; while (last > first && !loud(last)) last--;
+    if (first >= frames) return wav;
+    const keep: [number, number][] = [];
+    const lead = 6, tail = 15, longGap = 45, shortGap = 23;
+    let f = Math.max(0, first - lead);
+    const end = Math.min(frames - 1, last + tail);
+    while (f <= end) {
+      if (!loud(f)) { let g = f; while (g <= end && !loud(g)) g++; if (g - f > longGap && g <= last) { keep.push([f, f + shortGap]); f = g; continue; } keep.push([f, g]); f = g; }
+      else { let g = f; while (g <= end && loud(g)) g++; keep.push([f, g]); f = g; }
+    }
+    const pcm = Buffer.concat(keep.map(([a, b]) => d.subarray(Math.min(n, a * win) * 2, Math.min(n, b * win) * 2)));
+    if (pcm.length < rate * 2 * 0.3) return wav;
+    const h = Buffer.alloc(44);
+    h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVE", 8); h.write("fmt ", 12);
+    h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(rate, 24);
+    h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(pcm.length, 40);
+    return Buffer.concat([h, pcm]);
+  } catch { return wav; }
+}
 /** seconds of a WAV file (from its header) */
 export function wavSeconds(buf: Buffer) {
   if (buf.length < 44 || buf.toString("ascii", 0, 4) !== "RIFF") return 0;
@@ -95,7 +133,7 @@ export async function geminiSay(text: string, voiceId: string, settings?: VoiceS
   const c = await load();
   if (c.eng.engine !== "gemini" || !process.env.GEMINI_API_KEY) return null;
   const v = c.voices.find((x) => x.id === voiceId);
-  const audio = await geminiTts(c.eng.model, text, geminiVoiceFor(c.eng, voiceId, v), styleFor(v, settings));
+  const audio = tightWav(await geminiTts(c.eng.model, text, geminiVoiceFor(c.eng, voiceId, v), styleFor(v, settings)));
   const duration = wavSeconds(audio);
   if (duration < 0.3) throw new Error("gemini tts: empty audio");
   return { audio, duration };

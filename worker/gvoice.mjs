@@ -51,6 +51,46 @@ function pcmToWav(pcm, rate) {
   h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(pcm.length, 40);
   return Buffer.concat([h, pcm]);
 }
+/**
+ * (316) Gemini sometimes leaves long silence after the last word (or long pauses inside): the video then ran on in silence
+ * (a 29 s voice made a 46 s video, the last scenes over nothing). The silence before the first word and after the last one is cut,
+ * and any pause longer than 0.9 s is shortened to 0.45 s, so the voice length and the scene times are the voice itself.
+ * 16-bit mono WAV only; anything else comes back as it was.
+ */
+export function tightWav(wav) {
+  try {
+    if (wav.length < 64 || wav.toString("ascii", 0, 4) !== "RIFF") return wav;
+    let off = 12, rate = 24000, ch = 1, bits = 16, data = null;
+    while (off + 8 <= wav.length) {
+      const id = wav.toString("ascii", off, off + 4), size = wav.readUInt32LE(off + 4);
+      if (id === "fmt ") { ch = wav.readUInt16LE(off + 10); rate = wav.readUInt32LE(off + 12); bits = wav.readUInt16LE(off + 22); }
+      if (id === "data") { data = wav.subarray(off + 8, Math.min(wav.length, off + 8 + size)); break; }
+      off += 8 + size + (size % 2);
+    }
+    if (!data || ch !== 1 || bits !== 16) return wav;
+    const n = Math.floor(data.length / 2), win = Math.max(1, Math.round(rate * 0.02)), frames = Math.ceil(n / win);
+    let peak = 0;
+    const lvl = new Float64Array(frames);
+    for (let f = 0; f < frames; f++) { let m = 0; for (let i = f * win; i < Math.min(n, (f + 1) * win); i++) { const v = Math.abs(data.readInt16LE(i * 2)); if (v > m) m = v; } lvl[f] = m; if (m > peak) peak = m; }
+    if (peak < 1000) return wav;
+    const loud = (f) => lvl[f] > Math.max(400, peak * 0.03);
+    let first = 0; while (first < frames && !loud(first)) first++;
+    let last = frames - 1; while (last > first && !loud(last)) last--;
+    if (first >= frames) return wav;
+    const keep = [];
+    const lead = Math.round(0.12 / 0.02), tail = Math.round(0.3 / 0.02), longGap = Math.round(0.9 / 0.02), shortGap = Math.round(0.45 / 0.02);
+    let f = Math.max(0, first - lead);
+    const end = Math.min(frames - 1, last + tail);
+    while (f <= end) {
+      if (!loud(f)) { let g = f; while (g <= end && !loud(g)) g++; const len = g - f; if (len > longGap && g <= last) { keep.push([f, f + shortGap]); f = g; continue; } keep.push([f, g]); f = g; }
+      else { let g = f; while (g <= end && loud(g)) g++; keep.push([f, g]); f = g; }
+    }
+    const parts = keep.map(([a, b]) => data.subarray(Math.min(n, a * win) * 2, Math.min(n, b * win) * 2));
+    const pcm = Buffer.concat(parts);
+    if (pcm.length < rate * 2 * 0.3) return wav;
+    return pcmToWav(pcm, rate);
+  } catch { return wav; }
+}
 export function wavSeconds(buf) {
   if (buf.length < 44 || buf.toString("ascii", 0, 4) !== "RIFF") return 0;
   const rate = buf.readUInt32LE(28) || 48000;
@@ -90,7 +130,7 @@ export async function geminiSay(db, text, voiceId, settings) {
       const data = (part?.inlineData ?? part?.inline_data)?.data;
       if (!data) throw new Error("gemini tts: no audio");
       const buf = Buffer.from(data, "base64");
-      const wav = buf.toString("ascii", 0, 4) === "RIFF" ? buf : pcmToWav(buf, 24000);
+      const wav = tightWav(buf.toString("ascii", 0, 4) === "RIFF" ? buf : pcmToWav(buf, 24000));
       const duration = wavSeconds(wav);
       if (duration < 0.3) throw new Error("gemini tts: empty audio");
       return { wav, duration };
