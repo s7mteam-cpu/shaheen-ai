@@ -577,6 +577,7 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
             <span className="text-[13.5px] font-bold">✨ {L("انتقالات احترافية")} ({OPUS_TRANSITIONS.length})</span>
             <div className="flex flex-wrap gap-2">
               <button type="button" aria-pressed={spec.opus === "mix"} onClick={() => setSpec({ ...spec, opus: "mix", transition: "none" })} className="chip">🎲 {L("منوّع: انتقال مختلف بكل قطع")}</button>
+              <button type="button" aria-pressed={!spec.opus && spec.transition === "none"} onClick={() => setSpec({ ...spec, opus: undefined, transition: "none" })} className="chip">✂️ {L("بدون انتقالات (قطع مباشر)")}</button>
             </div>
             <select value={spec.opus && spec.opus !== "mix" ? spec.opus : ""} onChange={(e) => setSpec({ ...spec, opus: e.target.value || undefined, transition: e.target.value ? "none" : spec.transition })} className="field bg-white text-[14px]" aria-label={L("انتقالات احترافية")}>
               <option value="">{L("اختر انتقال واحد لكل القطعات…")}</option>
