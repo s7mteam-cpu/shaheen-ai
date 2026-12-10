@@ -2,6 +2,8 @@
 import { IgPublish } from "@/components/app/Instagram";
 import { M_GRID, M_NAV, M_PREVIEW, MSpacer, MobileBar, SheetHead, mSheet, mTimeline } from "@/components/app/mobileStudio";
 import { ExportPanel } from "@/components/app/ExportPanel";
+import { OpusPanel, OpusPreview } from "@/components/app/OpusPanel";
+import type { OpusCut, OpusItem } from "@/remotion/opusLayerData";
 import { StudioIcon } from "@/components/app/StudioIcon";
 import { L } from "@/lib/i18n/ui";
 import { useRouter } from "next/navigation";
@@ -21,7 +23,7 @@ import { FxTimeline, type TlRow, type TlPick } from "@/components/app/FxTimeline
 import { captionLayer, withCaps, injectPhotos, injectLibs, onlyLayer, FX_BEHIND, FX_EMPTY, FX_FILLER, type FxWord } from "@/lib/fxCaps";
 
 type Page = { a: number; b: number; html: string; els: ElEdit[] };
-type Data = { title: string; aspect: string; seconds: number; srcUrl: string; pages: Page[]; words: FxWord[]; captions: boolean; accent: string; editCost: number; photos?: Record<string, string>; /** «ورا المتحدث»: the cut-out speaker (a see-through video), when this montage has one */ matteUrl?: string; /** the montage's sound can be mixed again: which parts it has and their volumes (1 = as made) */ sound?: { sfx: boolean; music: boolean; gSfx: number; gMusic: number; list?: Sfx[] } | null; capSkin?: string; capFont?: string; logo?: Logo | null; brandLogo?: { path: string; url: string } | null; voiceUrl?: string; musicUrl?: string; mine?: Mine[]; mineUrls?: Record<string, string>; hold?: number };
+type Data = { title: string; aspect: string; seconds: number; srcUrl: string; pages: Page[]; words: FxWord[]; captions: boolean; accent: string; editCost: number; photos?: Record<string, string>; /** «ورا المتحدث»: the cut-out speaker (a see-through video), when this montage has one */ matteUrl?: string; /** the montage's sound can be mixed again: which parts it has and their volumes (1 = as made) */ sound?: { sfx: boolean; music: boolean; gSfx: number; gMusic: number; list?: Sfx[] } | null; capSkin?: string; capFont?: string; logo?: Logo | null; brandLogo?: { path: string; url: string } | null; voiceUrl?: string; musicUrl?: string; /** (313) Opus motions and transitions of the last version */ opus?: OpusItem[]; ocuts?: OpusCut[]; mine?: Mine[]; mineUrls?: Record<string, string>; hold?: number };
 type Mine = { id: string; s: number; e: number; mode: "side" | "full"; pos?: string; size?: string; motion?: string; note: string; seconds: number; from?: number; phase?: number; cx?: number; cy?: number };
 type MineAt = { s: number; e: number; pos?: string; size?: string; mode?: string; motion?: string };
 type Cue = { sel: string; s: number; e: number; text: string; texts?: string[] };
@@ -35,7 +37,7 @@ const sfxUrl = (x: Sfx) => (x.f ? `/sfx/${x.f}` : x.k ? `/sfx/${x.k}.mp3` : "");
 const CAP_SKINS: [string, string][] = [["bold", "عريض"], ["punch", "ضربة"], ["clean", "نظيف"], ["highlight", "تظليل الكلمة"], ["pill", "كبسولة"], ["gradient", "تدرّج"], ["neon", "نيون"], ["editorial", "صحفي"], ["wipe", "مسح"], ["weight", "وزن متغيّر"], ["blend", "دمج"], ["glitch", "تشويش"], ["sparks", "شرارات"], ["squeeze", "عصر"], ["texture", "ملمس"], ["camera", "كاميرا"], ["depth", "عمق"], ["slam", "سقوط قوي"], ["tiktok", "تيك توك"], ["box", "صندوق الكلمة"], ["karaoke", "كاريوكي"], ["outline", "مفرّغ"], ["bounce", "نطّة"], ["reveal", "ظهور ناعم"], ["shadow3d", "ظل بارز"], ["duo", "لونين"], ["marker", "قلم تمييز"], ["zoom", "تكبير الكلمة"]];
 const ADD_COLORS: [string, string, string][] = [["#ffffff", "#111111", "أبيض"], ["#111111", "#ffffff", "أسود"], ["#C9A45C", "#111111", "ذهبي"], ["#e53935", "#ffffff", "أحمر"], ["#1e88e5", "#ffffff", "أزرق"], ["#43a047", "#ffffff", "أخضر"]];
 type Snap = { texts: Record<number, Record<string, string>>; hex: Record<string, string>; els: Record<number, ElMap>; wordEdits: Record<number, string>; captions: boolean; sfx: Sfx[] | null; adds: Record<number, AddCard[]>; capSkin: string; capFont: string; gSfx: number; gMusic: number; logo: Logo | null; mineOff: string[]; mineAt: Record<string, MineAt> };
-const TABS = [["els", "🖐️", "العناصر"], ["add", "➕", "أضف نص"], ["logo", "🏷️", "الشعار"], ["texts", "✏️", "النصوص"], ["colors", "🎨", "الألوان"], ["caps", "💬", "الترجمة"], ["sound", "🔊", "الصوت"], ["ask", "✨", "عدّل بالوصف"]] as const;
+const TABS = [["els", "🖐️", "العناصر"], ["add", "➕", "أضف نص"], ["logo", "🏷️", "الشعار"], ["texts", "✏️", "النصوص"], ["colors", "🎨", "الألوان"], ["caps", "💬", "الترجمة"], ["sound", "🔊", "الصوت"], ["opus", "✨", "حركات وانتقالات"], ["ask", "✨", "عدّل بالوصف"]] as const;
 
 /** «استوديو المونتاج المبتكر»: the customer's own video plays under the saved graphics pages; he moves, resizes or removes any element, rewrites texts, changes colours, corrects the caption words, or asks for a change in words. Exporting makes a new video (a new job); the original montage stays. */
 export function FxStudio({ jobId, balance }: { jobId: string; balance: number }) {
@@ -79,6 +81,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [dirty, setDirty] = useState(false);
+  const [opus, setOpus] = useState<OpusItem[]>([]), [ocuts, setOcuts] = useState<OpusCut[]>([]), [opusTouched, setOpusTouched] = useState(false); // (313) «حركات وانتقالات»
   const video = useRef<HTMLVideoElement>(null), iframe = useRef<HTMLIFrameElement>(null), box = useRef<HTMLDivElement>(null);
   const iframeBack = useRef<HTMLIFrameElement>(null), matteV = useRef<HTMLVideoElement>(null);
   const voiceA = useRef<HTMLAudioElement>(null), musicA = useRef<HTMLAudioElement>(null), lastT = useRef(0); // «الصوت المباشر»: his voice alone + the music + every effect played live
@@ -97,7 +100,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
       const d = await r.json().catch(() => null);
       if (dead) return;
       if (!r.ok || d?.status !== "studio") { setLoadErr(L(d?.error ?? "تعذّر فتح الاستوديو.")); return; }
-      setData(d as Data); setCaptions(d.captions !== false); setCapSkin(typeof d.capSkin === "string" ? d.capSkin : ""); setCapFont(typeof d.capFont === "string" ? d.capFont : ""); setLogo(d.logo && typeof d.logo.path === "string" ? d.logo : null); if (d.sound) setSfx(Array.isArray(d.sound.list) ? d.sound.list : []); if (d.sound) { setGSfx(Number(d.sound.gSfx) >= 0 ? Number(d.sound.gSfx) : 1); setGMusic(Number(d.sound.gMusic) >= 0 ? Number(d.sound.gMusic) : 1); }
+      setData(d as Data); setOpus(Array.isArray(d.opus) ? d.opus : []); setOcuts(Array.isArray(d.ocuts) ? d.ocuts : []); setCaptions(d.captions !== false); setCapSkin(typeof d.capSkin === "string" ? d.capSkin : ""); setCapFont(typeof d.capFont === "string" ? d.capFont : ""); setLogo(d.logo && typeof d.logo.path === "string" ? d.logo : null); if (d.sound) setSfx(Array.isArray(d.sound.list) ? d.sound.list : []); if (d.sound) { setGSfx(Number(d.sound.gSfx) >= 0 ? Number(d.sound.gSfx) : 1); setGMusic(Number(d.sound.gMusic) >= 0 ? Number(d.sound.gMusic) : 1); }
       setEls(Object.fromEntries((d.pages as Page[]).map((p, i) => [i, Object.fromEntries((p.els ?? []).map((e) => [e.sel, { s: e.s ?? 1, x: e.x ?? 0, y: e.y ?? 0, hide: !!e.hide }]))])));
     }).catch(() => { if (!dead) setLoadErr(L("تعذّر فتح الاستوديو.")); });
     fontCssFor("Cairo").then((css) => { if (!dead && css) setFontCss(css); });
@@ -311,7 +314,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
     if (!data || busy) return;
     setBusy(true); setErr(""); video.current?.pause();
     const chunks = Object.fromEntries(pages.map((_, i) => [i, { texts: texts[i] ?? {}, hex, els: elList(i), adds: adds[i] ?? [] }]));
-    const body = { job: jobId, edit: { chunks, words: wordEdits, captions, ...(hold !== null && hold !== (data.hold ?? 0) ? { hold } : {}), ...(mineOff.length ? { mineOff } : {}), ...(Object.keys(mineAt).length ? { mineAt } : {}), ...(logoChanged ? { logo: logo ? { path: logo.path, box: logo.box } : null } : {}), ...(capSkin && capSkin !== (data.capSkin ?? "") ? { capSkin } : {}), ...(capFont && capFont !== (data.capFont ?? "") ? { capFont } : {}), ...(data.sound ? { sound: { sfx: gSfx, music: gMusic } } : {}), ...(sfx && data.sound ? { sfxList: sfx } : {}) }, ...(ask.trim().length >= 4 ? { ask: { chunk: idx, text: ask.trim() } } : {}) };
+    const body = { job: jobId, edit: { chunks, words: wordEdits, captions, ...(opusTouched ? { opus, ocuts, ocol: { bg: "#111111", text: "#ffffff", accent: /^#[0-9a-fA-F]{6}$/.test(data.accent) ? data.accent : "#C9A45C" } } : {}), ...(hold !== null && hold !== (data.hold ?? 0) ? { hold } : {}), ...(mineOff.length ? { mineOff } : {}), ...(Object.keys(mineAt).length ? { mineAt } : {}), ...(logoChanged ? { logo: logo ? { path: logo.path, box: logo.box } : null } : {}), ...(capSkin && capSkin !== (data.capSkin ?? "") ? { capSkin } : {}), ...(capFont && capFont !== (data.capFont ?? "") ? { capFont } : {}), ...(data.sound ? { sound: { sfx: gSfx, music: gMusic } } : {}), ...(sfx && data.sound ? { sfxList: sfx } : {}) }, ...(ask.trim().length >= 4 ? { ask: { chunk: idx, text: ask.trim() } } : {}) };
     const r = await fetch("/api/free-montage", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
     setBusy(false);
@@ -350,6 +353,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
             {srcBack && <iframe key={`b${rev}`} ref={iframeBack} title={L("عناصر الخلف")} sandbox="allow-scripts" srcDoc={srcBack} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0", background: "transparent", pointerEvents: pick && pickBack ? "auto" : "none" }} />}
             {srcBack && data.matteUrl && <video ref={matteV} src={data.matteUrl} muted playsInline preload="auto" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />}
             {srcDoc && <iframe key={`r${rev}`} ref={iframe} title={L("معاينة مباشرة")} sandbox="allow-scripts" srcDoc={srcDoc} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0", background: "transparent", pointerEvents: pick && !(srcBack && pickBack) ? "auto" : "none" }} />}
+            {opus.length > 0 && <OpusPreview items={opus} t={t} playing={playing} seconds={seconds} W={VW} H={VH} colors={{ bg: "#111111", text: "#ffffff", accent: data.accent || "#C9A45C" }} />}
             {logo && <img src={logo.url} alt="" className="pointer-events-none absolute z-[5] h-auto object-contain" style={{ left: `${logo.box.x * 100}%`, top: `${logo.box.y * 100}%`, width: `${logo.box.w * 100}%`, transform: "translate(-50%, -50%)" }} />}
             {logo && tab === "logo" && !pick && <LogoDrag box={logo.box} onChange={(b) => { setLogo((p) => (p ? { ...p, box: b } : p)); setDirty(true); }} />}
             {!playing && !pick && tab !== "logo" && <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[54px] text-white/85 drop-shadow">▶</span>}
@@ -479,6 +483,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
           </div>}
         </div>}
 
+        {tab === "opus" && <OpusPanel items={opus} setItems={(v) => { setOpus(v); setOpusTouched(true); setDirty(true); }} cuts={ocuts} setCuts={(v) => { setOcuts(v); setOpusTouched(true); setDirty(true); }} t={t} seconds={seconds} sceneStarts={pages.slice(1).map((p) => p.a)} onSeek={seek} />}
         {tab === "ask" && <div className="flex flex-col gap-2">
           <span className="text-[14px] font-semibold">{L("اطلب تعديل على المقطع الظاهر")} ({L("مقطع")} {idx + 1})</span>
           <textarea value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={3000} rows={4} className="field" placeholder={L("مثال: ضيف سهم ذهبي يأشّر على الرقم، وخل بطاقة الاقتباس أكبر وتدخل من اليمين.")} />

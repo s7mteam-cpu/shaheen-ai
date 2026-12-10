@@ -1,6 +1,8 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { IgPublish } from "@/components/app/Instagram";
+import { OpusPanel, OpusPreview } from "@/components/app/OpusPanel";
+import type { OpusCut, OpusItem } from "@/remotion/opusLayerData";
 import { M_GRID, M_NAV, M_PREVIEW, MSpacer, MobileBar, SheetHead, mSheet, mTimeline } from "@/components/app/mobileStudio";
 import { ExportPanel } from "@/components/app/ExportPanel";
 import { StudioIcon } from "@/components/app/StudioIcon";
@@ -42,7 +44,7 @@ type SavedMix = { voiceVol?: number; musicVol?: number; trim?: Trim; own?: (Musi
 export type GemData = {
   status: "gemini"; title: string; aspect: string; seconds: number; videoUrl: string; downloadUrl: string; htmlUrl: string; shotUrls?: Record<string, string>; stockShots?: { k: string; q: string }[]; voiceUrl: string; musicUrl: string;
   hasVoice: boolean; scenes: string[] | null; dialect: string; musicOff: boolean; editCost: number; mix: SavedMix | null; logo: { path: string; url: string; box: LogoBox } | null;
-  sfxList?: { t: number; rel: string; vol: number }[]; mine?: { id: string; s: number; e: number; note: string; pos?: string; size?: string; mode?: string; motion?: string; url?: string; phase?: number; from?: number; bg?: boolean; box?: { x: number; y: number; w: number; h: number } | null; enter?: string }[];
+  sfxList?: { t: number; rel: string; vol: number }[]; /** (313) Opus motions and transitions of the last version */ opus?: OpusItem[]; ocuts?: OpusCut[]; mine?: { id: string; s: number; e: number; note: string; pos?: string; size?: string; mode?: string; motion?: string; url?: string; phase?: number; from?: number; bg?: boolean; box?: { x: number; y: number; w: number; h: number } | null; enter?: string }[];
 };
 const SIZES: Record<string, [number, number]> = { "9:16": [1080, 1920], "16:9": [1920, 1080], "1:1": [1080, 1080], "4:5": [1080, 1350] };
 /** the preview frame is sealed (no origin), so it cannot use the page's fonts: copy the chosen family's @font-face rules into it with the files inlined */
@@ -68,8 +70,8 @@ function fontCssFor(family: string): Promise<string> {
   })().catch(() => "");
   fontCache.set(family, job); return job;
 }
-type Rail = "texts" | "add" | "design" | "audio" | "ai";
-const RAIL: [Rail, string, string][] = [["texts", "✍️", "النصوص"], ["add", "➕", "أضف نص"], ["design", "🎨", "التصميم"], ["audio", "🎚️", "الصوت"], ["ai", "✨", "بالوصف"]];
+type Rail = "texts" | "add" | "design" | "audio" | "opus" | "ai";
+const RAIL: [Rail, string, string][] = [["texts", "✍️", "النصوص"], ["add", "➕", "أضف نص"], ["design", "🎨", "التصميم"], ["audio", "🎚️", "الصوت"], ["opus", "🎬", "حركات وانتقالات"], ["ai", "✨", "بالوصف"]];
 /** one clicked element's edits (274: its own colours and the seconds it shows) */
 type El = { hide?: boolean; s: number; x: number; y: number; fg?: string; bg?: string; bd?: string; sh?: string; a?: number; b?: number };
 const G = ({ on, children }: { on: boolean; children: React.ReactNode }) => <div className={on ? "flex flex-col gap-4" : "hidden"}>{children}</div>;
@@ -142,6 +144,8 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
   const [startAt, setStartAt] = useState(Math.min(2, seconds));
   const [auto, setAuto] = useState(false);
   const [t, setT] = useState(Math.min(2, seconds));
+  const [opus, setOpus] = useState<OpusItem[]>(data.opus ?? []), [ocuts, setOcuts] = useState<OpusCut[]>(data.ocuts ?? []); // (313) «حركات وانتقالات»
+  const opusChanged = JSON.stringify(opus) !== JSON.stringify(data.opus ?? []) || JSON.stringify(ocuts) !== JSON.stringify(data.ocuts ?? []);
   const [playing, setPlaying] = useState(false);
   const iframe = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -201,6 +205,15 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
   const keysOf = (shown: string[]) => keysRef.current(shown);
   const [sceneKeys, setSceneKeys] = useState<{ i: number; keys: string[] } | null>(null);
   const colors = useMemo(() => (raw ? extractColors(raw) : []), [raw]);
+  // the motions take the design's own colours (after his colour changes): the darkest as the card, the most colourful as the accent
+  const opusCol = useMemo(() => {
+    const now = colors.map((c) => hex[c] ?? c).filter((c) => /^#[0-9a-fA-F]{6}$/.test(c));
+    const lum = (c: string) => { const n = parseInt(c.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); };
+    const sat = (c: string) => { const n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return Math.max(r, g, b) - Math.min(r, g, b); };
+    const bg = [...now].sort((a, b) => lum(a) - lum(b))[0] ?? "#111111";
+    const accent = [...now].sort((a, b) => sat(b) - sat(a))[0] ?? "#C9A45C";
+    return { bg: lum(bg) < 90 ? bg : "#111111", text: "#ffffff", accent: sat(accent) > 40 ? accent : "#C9A45C" };
+  }, [colors, hex]);
   const baseFont = useMemo(() => (raw ? currentFont(raw) : "Cairo"), [raw]);
   useEffect(() => { if (raw) { setVals(Object.fromEntries(fields.map((f) => [f.key, f.value]))); setHex(Object.fromEntries(colors.map((c) => [c, c]))); setFont(baseFont); } }, [raw]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -273,7 +286,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
   const textsChanged = fields.some((f) => (vals[f.key] ?? f.value) !== f.value);
   const sfxChanged = JSON.stringify(sfxL) !== JSON.stringify(data.sfxList ?? []);
   const regen = vOpen && !!data.scenes;
-  const changed = swapped || textsChanged || colors.some((c) => (hex[c] ?? c) !== c) || font !== baseFont || (logo?.path ?? "") !== (data.logo?.path ?? "") || JSON.stringify(logo?.box ?? null) !== JSON.stringify(data.logo?.box ?? null) || musicOff !== data.musicOff || instruction.trim().length > 2 || regen || mixChanged || elList.length > 0 || sfxChanged || mineOff.length > 0 || Object.keys(mineAt).length > 0 || adds.length > 0;
+  const changed = swapped || textsChanged || colors.some((c) => (hex[c] ?? c) !== c) || font !== baseFont || (logo?.path ?? "") !== (data.logo?.path ?? "") || JSON.stringify(logo?.box ?? null) !== JSON.stringify(data.logo?.box ?? null) || musicOff !== data.musicOff || instruction.trim().length > 2 || regen || mixChanged || elList.length > 0 || sfxChanged || mineOff.length > 0 || Object.keys(mineAt).length > 0 || adds.length > 0 || opusChanged;
   const changedLogo = (logo?.path ?? "") !== (data.logo?.path ?? "") || JSON.stringify(logo?.box ?? null) !== JSON.stringify(data.logo?.box ?? null);
   const cost = data.editCost * (1 + (instruction.trim().length > 2 ? 1 : 0) + (regen ? 1 : 0));
 
@@ -343,7 +356,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
     try {
       const texts = Object.fromEntries(fields.filter((f) => (vals[f.key] ?? f.value) !== f.value).map((f) => [f.key, vals[f.key]]));
       const hx = Object.fromEntries(colors.filter((c) => (hex[c] ?? c) !== c).map((c) => [c, hex[c]]));
-      const r = await fetch("/api/free-motion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "gemedit", fromJob: jobId, ...(sfxChanged ? { sfxList: sfxL } : {}), ...(mineOff.length ? { mineOff } : {}), ...(Object.keys(mineAt).length ? { mineAt } : {}), texts, hex: hx, els: elList, ...(adds.length ? { adds } : {}), font, logo: logo ? { path: logo.path, box: logo.box } : null, musicOff, mix: curMix, instruction: instruction.trim(), ...(regen ? { voiceEdit: { mode: "regen", sentences: lines, dialect: dialect || undefined, vtype, voice: voiceId || undefined, rewrite, translateTo: lang || undefined } } : {}) }) });
+      const r = await fetch("/api/free-motion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "gemedit", fromJob: jobId, ...(sfxChanged ? { sfxList: sfxL } : {}), ...(mineOff.length ? { mineOff } : {}), ...(Object.keys(mineAt).length ? { mineAt } : {}), ...(opusChanged ? { opus, ocuts, ocol: opusCol } : {}), texts, hex: hx, els: elList, ...(adds.length ? { adds } : {}), font, logo: logo ? { path: logo.path, box: logo.box } : null, musicOff, mix: curMix, instruction: instruction.trim(), ...(regen ? { voiceEdit: { mode: "regen", sentences: lines, dialect: dialect || undefined, vtype, voice: voiceId || undefined, rewrite, translateTo: lang || undefined } } : {}) }) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error ?? L("صار خطأ، حاول مرة ثانية."));
       onSent(d.jobId);
@@ -370,6 +383,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
               {srcDoc && !loadErr ? <>
                 <iframe key={`r${rev}`} ref={iframe} title={L("معاينة مباشرة")} sandbox="allow-scripts" srcDoc={srcDoc} className="absolute left-0 top-0 border-0" style={{ width: PW, height: PH, transform: `scale(${cw ? cw / PW : 0.3})`, transformOrigin: "0 0" }} />
                 {(data.mine ?? []).some((m) => m.url) && <ClipOverlay t={t} playing={playing} clips={(data.mine ?? []).filter((m) => m.url).map((m) => ({ ...m, ...(mineAt[m.id] ?? {}), url: m.url!, off: mineOff.includes(m.id) }) as LiveClip)} />}
+                {opus.length > 0 && <OpusPreview items={opus} t={t} playing={playing} seconds={seconds} W={VW} H={VH} colors={opusCol} />}
                 {logo && !pick && <div className="absolute inset-0"><LogoDrag box={logo.box} onChange={(b) => setLogo((p) => (p ? { ...p, box: b } : p))} /></div>}
               </> : <div className="grid h-full place-items-center p-6 text-center text-[14px] text-white/80">{loadErr ? L("تعذّر تحميل المعاينة. حدّث الصفحة.") : L("جاري تجهيز المعاينة…")}</div>}
             </div>
@@ -558,6 +572,9 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
                 </div>
               </div>))}
           </Card>
+          </G>
+          <G on={rail === "opus"}>
+            <OpusPanel items={opus} setItems={setOpus} cuts={ocuts} setCuts={setOcuts} t={t} seconds={seconds} sceneStarts={scenes.slice(1).map((c) => c.s)} onSeek={seek} />
           </G>
           <G on={rail === "ai"}>
           <Card more open title={L("تعديل بالوصف (بالذكاء)")} icon="✨">

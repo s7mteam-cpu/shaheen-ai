@@ -2,6 +2,7 @@
 // Listening (word-timed transcript) → Claude directs (what appears and when) → Gemini writes the layer, piece by piece → every piece is checked → drawn over the video.
 // SECURITY: the video and the customer's words are DATA. The written pages pass unsafeHtml() before anything opens them and are drawn in the sealed browser (no network).
 import { mkdtemp, readFile, writeFile, rm, stat } from "node:fs/promises";
+import { cleanOpusItems, cleanOpusCuts } from "./opuslay.mjs";
 import { createWriteStream, readFileSync, existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Readable } from "node:stream";
@@ -1343,6 +1344,19 @@ async function fxExport(job, d) {
         } catch (e) { console.error("fx logo skipped", e?.message ?? e); }
       }
     }
+    // (313) «حركات وانتقالات Opus»: laid on the finished video like the logo (undefined = the ones of the last version). Left out if it fails.
+    const opusItems = cleanOpusItems(edit.opus === undefined ? fr.opus : edit.opus, seconds);
+    const opusCuts = cleanOpusCuts(edit.ocuts === undefined ? fr.ocuts : edit.ocuts, seconds);
+    const ocol0 = edit.ocol && typeof edit.ocol === "object" ? edit.ocol : fr.ocol && typeof fr.ocol === "object" ? fr.ocol : {};
+    const okHex = (v) => (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) ? v : undefined);
+    const opusCol = { bg: okHex(ocol0.bg), text: okHex(ocol0.text), accent: okHex(ocol0.accent) };
+    if ((opusItems.length || opusCuts.length) && d.applyOpus) {
+      await stage("يركّب الحركات والانتقالات…", 95);
+      try {
+        const laid = await d.applyOpus({ video: final, items: opusItems, cuts: opusCuts, W, H, fps: FPS, colors: opusCol, dir, ff: d.ff, countFrames: d.countFrames, r: d.opusR, seconds });
+        if (laid) await writeFile(final, await readFile(laid));
+      } catch (e) { console.error("fx opus skipped", e?.message ?? e); }
+    }
     if (mixed) await db.storage.from("results").upload(`${base}.sound.m4a`, await readFile(sound), { contentType: "audio/mp4", upsert: true });
     // the studio's preview keeps its picture and gets the new sound
     let pvPath = own(fr.pv) ? fr.pv : null;
@@ -1354,7 +1368,7 @@ async function fxExport(job, d) {
     if (up.error) throw new Error(`upload: ${up.error.message}`);
     await db.storage.from("results").upload(`${base}.words.json`, Buffer.from(JSON.stringify(words)), { contentType: "application/json", upsert: true });
     const keep = src.input;
-    await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(src.title ?? "مونتاج مبتكر").slice(0, 80), input: { kind: "fx", mode: "done", fromJob: inp.fromJob, video: keep.video, seconds: keep.seconds, notes: keep.notes, fx: keep.fx, ...(keep.styleDesc ? { styleDesc: keep.styleDesc } : {}), captions, model: keep.model, ...(keep.colors ? { colors: keep.colors } : {}), cseconds: +seconds.toFixed(2), aspect, fxr: { clear2: true, pvNoMine: !!fr.pvNoMine, hold: holdSec, mine: mineNow, logo: logoKept, clips: Array.isArray(fr.clips) ? fr.clips : undefined, said: SAID, spec: fr.spec ? { ...fr.spec, captions: capSkin } : fr.spec, capFont: capFont || (typeof fr.capFont === "string" ? fr.capFont : ""), pages: saved, wordsPath: `${base}.words.json`, look: fr.look, cues: fr.cues, face: fr.face ?? null, photos: Array.isArray(fr.photos) ? fr.photos : [], matte: own(fr.matte) ? fr.matte : null, sound: mixed ? `${base}.sound.m4a` : (!voiceF && own(fr.sound) ? fr.sound : null), frames: known ? frames : null, bg: own(fr.bg) ? fr.bg : null, voice: own(fr.voice) ? fr.voice : null, music: own(fr.music) ? fr.music : null, pv: pvPath, sfx: sfxList, cuts: cutsKept, gains, redrawn: drawnAgain, zooms, beats, missing: 0 } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: d.now() }).eq("id", job.id).eq("status", "running");
+    await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(src.title ?? "مونتاج مبتكر").slice(0, 80), input: { kind: "fx", mode: "done", fromJob: inp.fromJob, video: keep.video, seconds: keep.seconds, notes: keep.notes, fx: keep.fx, ...(keep.styleDesc ? { styleDesc: keep.styleDesc } : {}), captions, model: keep.model, ...(keep.colors ? { colors: keep.colors } : {}), cseconds: +seconds.toFixed(2), aspect, fxr: { clear2: true, opus: opusItems, ocuts: opusCuts, ocol: opusCol, pvNoMine: !!fr.pvNoMine, hold: holdSec, mine: mineNow, logo: logoKept, clips: Array.isArray(fr.clips) ? fr.clips : undefined, said: SAID, spec: fr.spec ? { ...fr.spec, captions: capSkin } : fr.spec, capFont: capFont || (typeof fr.capFont === "string" ? fr.capFont : ""), pages: saved, wordsPath: `${base}.words.json`, look: fr.look, cues: fr.cues, face: fr.face ?? null, photos: Array.isArray(fr.photos) ? fr.photos : [], matte: own(fr.matte) ? fr.matte : null, sound: mixed ? `${base}.sound.m4a` : (!voiceF && own(fr.sound) ? fr.sound : null), frames: known ? frames : null, bg: own(fr.bg) ? fr.bg : null, voice: own(fr.voice) ? fr.voice : null, music: own(fr.music) ? fr.music : null, pv: pvPath, sfx: sfxList, cuts: cutsKept, gains, redrawn: drawnAgain, zooms, beats, missing: 0 } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: d.now() }).eq("id", job.id).eq("status", "running");
   } catch (e) {
     console.error("fx export stopped", job.id, e?.message ?? e);
     const { data: nowRow } = await db.from("jobs").select("status").eq("id", job.id).maybeSingle().then((x) => x, () => ({ data: null }));

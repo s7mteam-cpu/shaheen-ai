@@ -115,6 +115,10 @@ import { MontageVideo } from "../../src/remotion/MontageVideo";
 import { MFPS, totalFrames, type MontageSpec } from "../../src/remotion/montage";
 import { QuranVideo } from "../../src/remotion/QuranVideo";
 import { QFPS, qDims, qFrames, type QuranSpec } from "../../src/remotion/quran";
+import { OpusCutComp, OpusLayerComp } from "../../src/remotion/OpusLayer";
+
+// (313) Opus in the HTML studios: one motion on a see-through picture, and one transition between two parts of a video
+type OpusClipProps = { W: number; H: number; frames: number; fps: number };
 
 function Root() {
   return (
@@ -155,6 +159,32 @@ function Root() {
       calculateMetadata={({ props }) => {
         const p = props as unknown as QuranSpec;
         return { durationInFrames: qFrames(p), ...qDims(p.aspect) };
+      }}
+    />
+    <Composition
+      id="OpusClip"
+      component={OpusLayerComp as unknown as React.FC<Record<string, unknown>>}
+      fps={30}
+      durationInFrames={90}
+      width={1080}
+      height={1920}
+      defaultProps={{ items: [], colors: { bg: "#111111", text: "#ffffff", accent: "#C9A45C" } } as Record<string, unknown>}
+      calculateMetadata={({ props }) => {
+        const p = props as unknown as OpusClipProps;
+        return { durationInFrames: Math.max(1, p.frames), width: p.W, height: p.H, fps: p.fps };
+      }}
+    />
+    <Composition
+      id="OpusCut"
+      component={OpusCutComp as unknown as React.FC<Record<string, unknown>>}
+      fps={30}
+      durationInFrames={15}
+      width={1080}
+      height={1920}
+      defaultProps={{ a: "", b: "", name: "fade" } as Record<string, unknown>}
+      calculateMetadata={({ props }) => {
+        const p = props as unknown as OpusClipProps;
+        return { durationInFrames: Math.max(2, p.frames), width: p.W, height: p.H, fps: p.fps };
       }}
     />
     <Still

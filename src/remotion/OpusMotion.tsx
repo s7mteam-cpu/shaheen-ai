@@ -27,7 +27,9 @@ function useDef(id: string): Def | null {
   return def;
 }
 
-/** (312) meta.ex: the motion's other English words (labels, tickers, notes) replaced by Arabic or left empty, so no English shows in a customer's video */
+/** (312/313) meta.ex: the motion's other English words (labels, tickers, notes) replaced by Arabic or left empty when the video is Arabic.
+ *  The language follows the customer's own texts: Arabic letters in them (or no texts at all) = Arabic; only Latin letters = the motion's own English words stay. */
+const isLatinOnly = (xs: string[]) => xs.length > 0 && xs.every((x) => !/[\u0600-\u06FF]/.test(x)) && xs.some((x) => /[A-Za-z]/.test(x));
 /** colours of the video given to the motion's own colour props, by what the prop is for */
 function colourProps(meta: OpusMeta, c: { bg: string; text: string; accent: string }, transparent: boolean) {
   const out: Record<string, string> = {};
@@ -40,7 +42,7 @@ function colourProps(meta: OpusMeta, c: { bg: string; text: string; accent: stri
   return out;
 }
 
-export function OpusMotion({ id, texts, f, len, w, h, colors, transparent }: { id: string; texts?: string[]; f: number; len: number; w: number; h: number; colors: { bg: string; text: string; accent: string }; transparent: boolean }) {
+export function OpusMotion({ id, texts, f, len, w, h, colors, transparent, lang }: { lang?: "ar" | "en"; id: string; texts?: string[]; f: number; len: number; w: number; h: number; colors: { bg: string; text: string; accent: string }; transparent: boolean }) {
   const meta = opusMeta(id);
   const def = useDef(id);
   const cur = useCurrentFrame();
@@ -48,7 +50,8 @@ export function OpusMotion({ id, texts, f, len, w, h, colors, transparent }: { i
   if (!meta || !def) return null;
   const words: Record<string, string> = {};
   meta.tx.forEach((k, i) => { const v = texts?.[i]; if (typeof v === "string" && v.trim()) words[k] = v.trim(); });
-  const props = { ...def.defaultProps, ...(meta.ex ?? {}), ...(transparent ? meta.op : {}), ...colourProps(meta, colors, transparent), ...words };
+  const english = lang ? lang === "en" : isLatinOnly(Object.values(words));
+  const props = { ...def.defaultProps, ...(english ? {} : meta.ex ?? {}), ...(transparent ? meta.op : {}), ...colourProps(meta, colors, transparent), ...words };
   const C = def.component;
   const s = Math.min(w / W, h / H);
   return (

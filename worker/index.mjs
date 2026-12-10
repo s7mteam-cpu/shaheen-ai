@@ -6,6 +6,7 @@
 import { levelGain } from "./fxpro.mjs";
 import { animNote } from "./animstyles.mjs";
 import { fxJob } from "./fxflow.mjs";
+import { applyOpus, cleanOpusItems, cleanOpusCuts } from "./opuslay.mjs";
 import { skillFor, skillNote, joinTeam } from "./skills.mjs";
 import { sceneSfx } from "./sfxgen.mjs";
 import { layMine } from "./fxclips.mjs";
@@ -271,7 +272,7 @@ const PLAN_SYSTEM = () => `أنت مونتير محترف لريلز السوش�
  "music_prompt": "",                  // إذا ما فيه كلام أو فيه تعليق صوتي: وصف إنجليزي قصير لموسيقى خلفية مناسبة (إذا طلب العميل همهمة اكتب: soft female vocal humming)، وإلا ""
  "layout": "full|split|dynamic|circle|corner|card",  // split شاشة مقسومة (رسوم فوق والمتكلم تحت، ممتاز للشرح والتعليم) | dynamic المتكلم ملء الشاشة ويصغر لدائرة لما يطلع مشهد | circle المتكلم بدائرة والرسوم حوله | corner المتكلم بمربع صغير بالزاوية | card المتكلم ببطاقة. إذا العميل اختار شكل معيّن التزم فيه
  "graphics": [{"kind":"timer","at":0,"dur":3,"text":"","hl":"","sub":""}],  // مشاهد رسوم متحركة تشرح الكلام، "at" بتوقيت الفيديو الأصلي عند بداية الجملة، dur مثل مدة الجملة (2-5 ثواني). الأنواع: headline{text,hl,sub} عنوان كبير يطلع كلمة كلمة | timer{text,hl,sub} ساعة تدور (لما يذكر وقت أو سرعة) | counter{value,suffix,text} رقم يعدّ (أرقام ونسب) | steps{text,items[{label,icon}]} خطوات مرقّمة | checklist{text,items[{label}]} قائمة صح | compare{text,bad,good} الغلط مقابل الصح | icon{icon أو emoji,text,sub} أيقونة كبيرة مع جملة | flow{items[{icon,label}] من 2 إلى 3,text} أيقونات بينها أسهم (فكرة ← أداة ← نتيجة) | bars{text,suffix,items[{label,value}]} أعمدة | donut{value 0-100,text} دائرة نسبة | line{text,values[]} خط بياني | quote{text,sub} اقتباس | arrow{text} سهم يأشّر تحت. headline/quote/arrow تقبل fx: marker|circle|underline|typewriter (تأثير على كلمة hl). ومشاهد إضافية: cube{text,items[{label,icon}]} مكعب 3D يدور | globe{text} كرة أرضية | text3d{text,sub} نص 3D | plot{text,hl sin|cos|x2|linear|exp} رسم دالة | geometry{shape triangle|square|circle|hexagon,text,items[{label}],sub} | burst{text,icon} ختم «تم» مع انفجار (للإنجازات والنتائج) | confetti{text} احتفال (للعروض والمناسبات) | dotgrid{text,value} شبكة نقاط | sketchbars{text,items[{label,value}]} رسم بياني مرسوم باليد. وتجارية: price{text,values[السعر القديم,الجديد],suffix العملة,sub} | offer{value نسبة الخصم,hl,text,sub} | menu{text,items[{label,value السعر}],suffix} | rating{value نجوم 1-5,suffix مثل "4.9",text} | testimonial{text رأي العميل,sub اسمه,value نجوم} | contact{text,items[{label: "واتساب: 9xxxxxxx",icon phone|pin|chat}]} | hours{text,items[{label: "السبت-الخميس: 9ص-10م"}]} | specs{text,items[{label,value,icon}]} | appointment{text,value رقم اليوم 0-4,sub} | beforeafter{text,bad,good} | countdown{text,value ثواني,sub} | delivery{text,sub} | dish{emoji,text,sub} طبق بالبخار | shine{emoji,text,sub} لمعة على منتج | mist{text,sub} عطر ورذاذ | ecg{value,suffix,text} نبض | flight{items[{label من},{label إلى}],text} رحلة | scales{items[{label},{label}],text,value} ميزان | shutter{text} فلاش كاميرا | giftbox{text,sub} هدية تنفتح | house{text,sub} بيت ومفتاح | ring{value,text,icon} حلقة تقدم | map{text اسم المحل أو المنطقة,sub العنوان أو "حياكم"} خريطة ودبوس الموقع | route{items[{label من},{label إلى}],text,sub المدة مثل "15 دقيقة"} طريق يمشي على الخريطة. وللمحتوى التعليمي: definition{text المصطلح,sub المعنى,hl كلمة صغيرة فوق مثل "تعريف"} | quiz{text السؤال,items[{label}] 2-4 اختيارات,value رقم الجواب الصح من 1} | truefalse{text العبارة,value 1 صح أو 0 خطأ,sub التوضيح} | timeline{text,items[{label,icon}] 3-5 بالترتيب} | cycle{text,items[{label,icon}] 3-5 مراحل تتكرر} | mindmap{text الفكرة الرئيسية,items[{label,icon}] 3-6 فروع} | proscons{text,items[{label,value 1 ميزة أو 0 عيب}]} | equation{text معادلة بمسافات بين الرموز مثل "2 + 3 = 5",sub} | fraction{values[البسط,المقام],text} | vocab{text الكلمة,hl النطق,sub المعنى,good جملة مثال} | pyramid{text,items[{label}] من القاعدة للقمة 3-5} | table{text العنوان,items[{label: "البند: القيمة"}] 2-6} | fillblank{text جملة فيها ___ مكان الفراغ,good الجواب,sub}. الأيقونات: check,x,leaf,bread,bowl,heart,star,bolt,clock,phone,chat,gift,cart,tag,chart,shield,sparkle,pin,users,drop,book,bulb,video,camera,mic,money,rocket,target,brain,scissors,play,question,trophy,calendar,laptop,grad,eye,lock. بالشاشة المقسومة أو circle أو corner أو card أو dynamic: حط مشهد لأغلب الأفكار المهمة (مشهد كل 4-8 ثواني تقريباً)، والباقي تنعرض فيه كلمات المتكلم تلقائياً. بملء الشاشة: مشاهد قليلة (2-4) للأرقام والخطوات بس. النصوص من الكلام نفسه، قصيرة ومركّزة
- "graphics" (نوع إضافي، 311): {"kind":"opus","oid":"","otexts":[""],"at":0,"dur":4}  // حركة احترافية جاهزة من مكتبة Opus. استخدم 1 إلى 3 بالفيديو كله بس، لما تناسب الكلام فعلاً (رقم أو إحصائية أو عنوان قوي أو عرض أو مقارنة)، ولا تكررها. otexts نصوص عربية قصيرة جداً (1-4 كلمات) بنفس ترتيب أسماء النصوص المكتوبة جنب الحركة. اختر oid من هالقائمة فقط:
+ "graphics" (نوع إضافي، 311): {"kind":"opus","oid":"","otexts":[""],"at":0,"dur":4}  // حركة احترافية جاهزة من مكتبة Opus. استخدم 1 إلى 3 بالفيديو كله بس، لما تناسب الكلام فعلاً (رقم أو إحصائية أو عنوان قوي أو عرض أو مقارنة)، ولا تكررها. otexts نصوص قصيرة جداً (1-4 كلمات) بنفس لغة كلام الفيديو (عربي أو إنجليزي أو غيرها) بنفس ترتيب أسماء النصوص المكتوبة جنب الحركة. اختر oid من هالقائمة فقط:
 ${OPUS_AI_TEXT}
  "emojis": [{"e":"🔥","at":0,"dur":1.5}]  // إيموجي قليلة (3-6) عند لحظات مناسبة، "at" بتوقيت الفيديو الأصلي. للمحتوى الديني أو الجاد استخدم إيموجي محترمة قليلة (🤲 💡 ✅) أو لا شيء
 }
@@ -571,6 +572,14 @@ async function analyzeMontage(job) {
 // ---------- Rendering (motion + montage) ----------
 const here = dirname(fileURLToPath(import.meta.url));
 const serveUrl = await bundle({ entryPoint: join(here, "remotion", "entry.tsx"), publicDir: join(here, "..", "public") });
+
+// (313) Opus in the HTML studios: one motion (see-through) or one transition, rendered with the same bundle as every other video
+const opusR = {
+  async render(id, props, out, opts = {}) {
+    const composition = await selectComposition({ serveUrl, id, inputProps: props, chromiumOptions: { gl: "swangle" } });
+    await renderMedia({ composition, serveUrl, outputLocation: out, inputProps: props, concurrency: Number(process.env.RENDER_CONCURRENCY) || null, chromiumOptions: { gl: "swangle" }, ...opts });
+  },
+};
 
 // Memory-safe settings: long montages with many clips can exhaust RAM (the compositor gets SIGKILLed).
 const LOW_MEM = { concurrency: 1, offthreadVideoCacheSizeInBytes: 256 * 1024 * 1024, offthreadVideoThreads: 1, mediaCacheSizeInBytes: 256 * 1024 * 1024 };
@@ -1627,6 +1636,17 @@ async function gemEditJob(job) {
       for (const m of mc) await rm(m.file, { force: true }).catch(() => {});
       mineNow = mc.map(({ file, ...m }) => m);
     }
+    // (313) «حركات وانتقالات Opus»: as he left them in the studio (undefined = the ones of the last version), laid on the picture before the sound goes in
+    const opusItems = cleanOpusItems(inp.opus === undefined ? g.opus : inp.opus, seconds), opusCuts = cleanOpusCuts(inp.ocuts === undefined ? g.ocuts : inp.ocuts, seconds);
+    const opusCol = inp.ocol && typeof inp.ocol === "object" ? inp.ocol : (g.ocol ?? {});
+    if (opusItems.length || opusCuts.length) {
+      await stage("يركّب الحركات والانتقالات…", 80);
+      const odir = await mkdtemp(join(tmpdir(), "opus-"));
+      try {
+        const laid = await applyOpus({ video: outFile, items: opusItems, cuts: opusCuts, W, H, fps: 30, colors: opusCol, dir: odir, ff, countFrames, r: opusR, seconds });
+        if (laid) await writeFile(outFile, await readFile(laid));
+      } finally { await rm(odir, { recursive: true, force: true }); }
+    }
     let finalFile = outFile; let voicePath = null;
     const useVoice = voiceDone?.path ?? g.voicePath;
     const mixIn = inp.mix && typeof inp.mix === "object" ? inp.mix : (g.mix ?? {});
@@ -1660,7 +1680,7 @@ async function gemEditJob(job) {
     const up = await db.storage.from("results").upload(`${base}.mp4`, await readFile(finalFile), { contentType: "video/mp4", upsert: true });
     if (up.error) throw new Error(`upload: ${up.error.message}`);
     await db.storage.from("results").upload(`${base}.html`, Buffer.from(page), { contentType: "text/html", upsert: true });
-    await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(src.title ?? "تصميم مبتكر").slice(0, 80), input: { ...src.input, mode: "done", gem: { ...g, mine: mineNow, ...(Array.isArray(inp.sfxList) ? { sfx: inp.sfxList } : {}), usage: editUsage, htmlPath: `${base}.html`, voicePath, ...(voiceDone?.scenes ? { scenes: voiceDone.scenes } : {}), edited: true, logo: logoKeep, musicOff: inp.musicOff === true, mix: mixIn } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: now() }).eq("id", job.id);
+    await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(src.title ?? "تصميم مبتكر").slice(0, 80), input: { ...src.input, mode: "done", gem: { ...g, mine: mineNow, opus: opusItems, ocuts: opusCuts, ocol: { bg: /^#[0-9a-fA-F]{6}$/.test(String(opusCol.bg)) ? opusCol.bg : undefined, text: /^#[0-9a-fA-F]{6}$/.test(String(opusCol.text)) ? opusCol.text : undefined, accent: /^#[0-9a-fA-F]{6}$/.test(String(opusCol.accent)) ? opusCol.accent : undefined }, ...(Array.isArray(inp.sfxList) ? { sfx: inp.sfxList } : {}), usage: editUsage, htmlPath: `${base}.html`, voicePath, ...(voiceDone?.scenes ? { scenes: voiceDone.scenes } : {}), edited: true, logo: logoKeep, musicOff: inp.musicOff === true, mix: mixIn } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: now() }).eq("id", job.id);
   } catch (e) { console.error("gemini edit failed", e?.message ?? e); await fail(job, e); }
   finally { for (const f of [outFile, mixed, vf, mf, join(workDir, `gev2-${job.id}.mp3`), join(workDir, `gec-${job.id}.mp4`)]) await rm(f, { force: true }); }
 }
@@ -2480,7 +2500,7 @@ for (;;) {
   if (!claimed?.length) continue;
   setUsageJob(job);
   if (job.tool_id === "site-video") await captureJob(job);
-  else if (job.tool_id === "free-montage") await fxJob(job, { db, makeMusic, ff, probe, countFrames, streamSeconds, transcribe, sentences, faceTrack, fail, now, FREE_SIZE, htmlFontCss });
+  else if (job.tool_id === "free-montage") await fxJob(job, { db, makeMusic, ff, probe, countFrames, streamSeconds, transcribe, sentences, faceTrack, fail, now, FREE_SIZE, htmlFontCss, opusR, applyOpus });
   else if (POST_TOOLS.includes(job.tool_id)) await postJob(job);
   else if (job.tool_id === "free-motion" && job.input?.mode === "ingest") await ingestJob(job);
   else if (job.tool_id === "free-motion" && job.input?.mode === "tplpreview") await tplPreviewJob(job);
