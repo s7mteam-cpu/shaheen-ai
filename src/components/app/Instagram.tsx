@@ -175,7 +175,7 @@ function friendly(e: string) {
 }
 
 /** the small Instagram button of a work card (home, «أعمالي», a tool's recent works): opens the publish box in a window */
-export function IgCardButton({ jobId, story = false }: { jobId: string; story?: boolean }) {
+export function IgCardButton({ jobId, story = false, className }: { jobId: string; story?: boolean; className?: string }) {
   const [s] = useIgLink();
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState<{ st: "sending" | "done" | "failed" | "scheduled"; msg?: string; link?: string | null } | null>(null);
@@ -194,7 +194,7 @@ export function IgCardButton({ jobId, story = false }: { jobId: string; story?: 
   if (!s?.ready) return null;
   return <>
     {sent && <div className="fixed bottom-5 start-5 z-[80] max-w-[92vw]"><IgNote st={sent.st} msg={sent.msg} link={sent.link} onClose={() => setSent(null)} /></div>}
-    <button type="button" aria-label={L("انشر على إنستغرام")} title={L("انشر على إنستغرام")} onClick={() => (s.linked ? setOpen(true) : (window.location.href = `/api/instagram/connect?next=${encodeURIComponent(here())}`))} className="btn min-h-[42px] gap-1.5 border border-line px-3 py-2 text-[13px] text-navy-900"><IgGlyph size={17} />{L("انشر")}</button>
+    <button type="button" aria-label={L("انشر على إنستغرام")} title={L("انشر على إنستغرام")} onClick={() => (s.linked ? setOpen(true) : (window.location.href = `/api/instagram/connect?next=${encodeURIComponent(here())}`))} className={className ?? "btn min-h-[42px] gap-1.5 border border-line px-3 py-2 text-[13px] text-navy-900"}><IgGlyph size={17} />{L("انشر")}</button>
     {open && <div role="dialog" aria-modal="true" className="fixed inset-0 z-[90] grid place-items-center bg-black/55 p-4" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
       <div className="card relative max-h-[90dvh] w-full max-w-lg overflow-auto p-4">
         <button type="button" aria-label={L("إغلاق")} onClick={() => setOpen(false)} className="absolute end-3 top-3 text-[18px] text-subtle">✕</button>

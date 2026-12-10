@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { IgPublish } from "@/components/app/Instagram";
+import { IgCardButton, IgPublish } from "@/components/app/Instagram";
 import { M_GRID, M_NAV, M_PREVIEW, MSpacer, MobileBar, SheetHead, mSheet, mTimeline } from "@/components/app/mobileStudio";
 import { ExportPanel } from "@/components/app/ExportPanel";
 import { StudioIcon } from "@/components/app/StudioIcon";
@@ -359,6 +359,9 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
       <EditorFrame fill dark bare title={L("استوديو الفيديو الجاهز — شاهين")} actions={<div className="flex items-center gap-2">
         <button type="button" onClick={undo} disabled={!hist.current.past.length} title={L("تراجع (Ctrl+Z)")} className="rounded-lg border border-white/25 px-2.5 py-1.5 text-[13px] text-white disabled:opacity-40">↶ {L("تراجع")}</button>
         <button type="button" onClick={redo} disabled={!hist.current.fut.length} title={L("إعادة (Ctrl+Y)")} className="rounded-lg border border-white/25 px-2.5 py-1.5 text-[13px] text-white disabled:opacity-40">↷ {L("إعادة")}</button>
+        {/* (323) the finished video, right here: download it or publish it without leaving the studio */}
+        {data.downloadUrl && <a href={data.downloadUrl} download className="rounded-lg border border-white/25 px-2.5 py-1.5 text-[13px] text-white">⬇ {L("تنزيل")}</a>}
+        <IgCardButton jobId={jobId} className="flex items-center gap-1.5 rounded-lg border border-white/25 px-2.5 py-1.5 text-[13px] text-white" />
         <button type="button" disabled={busy || !changed || balance < cost} onClick={save} className="btn btn-gold px-5 py-2 text-[14px] shadow-lg disabled:opacity-60">
           {busy ? L("جاري الإرسال…") : LT(`🎞 احفظ كفيديو جديد (${cost} ريشة)`, `🎞 Save as a new video (${cost} credits)`)}
         </button></div>}>

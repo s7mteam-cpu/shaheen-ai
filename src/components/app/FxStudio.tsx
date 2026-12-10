@@ -1,5 +1,5 @@
 "use client";
-import { IgPublish } from "@/components/app/Instagram";
+import { IgCardButton, IgPublish } from "@/components/app/Instagram";
 import { M_GRID, M_NAV, M_PREVIEW, MSpacer, MobileBar, SheetHead, mSheet, mTimeline } from "@/components/app/mobileStudio";
 import { ExportPanel } from "@/components/app/ExportPanel";
 import { StudioIcon } from "@/components/app/StudioIcon";
@@ -21,7 +21,7 @@ import { FxTimeline, type TlRow, type TlPick } from "@/components/app/FxTimeline
 import { captionLayer, withCaps, injectPhotos, injectLibs, onlyLayer, FX_BEHIND, FX_EMPTY, FX_FILLER, type FxWord } from "@/lib/fxCaps";
 
 type Page = { a: number; b: number; html: string; els: ElEdit[] };
-type Data = { title: string; aspect: string; seconds: number; srcUrl: string; pages: Page[]; words: FxWord[]; captions: boolean; accent: string; editCost: number; photos?: Record<string, string>; /** «ورا المتحدث»: the cut-out speaker (a see-through video), when this montage has one */ matteUrl?: string; /** the montage's sound can be mixed again: which parts it has and their volumes (1 = as made) */ sound?: { sfx: boolean; music: boolean; gSfx: number; gMusic: number; list?: Sfx[] } | null; capSkin?: string; capFont?: string; logo?: Logo | null; brandLogo?: { path: string; url: string } | null; voiceUrl?: string; musicUrl?: string; mine?: Mine[]; mineUrls?: Record<string, string>; hold?: number };
+type Data = { downloadUrl?: string; title: string; aspect: string; seconds: number; srcUrl: string; pages: Page[]; words: FxWord[]; captions: boolean; accent: string; editCost: number; photos?: Record<string, string>; /** «ورا المتحدث»: the cut-out speaker (a see-through video), when this montage has one */ matteUrl?: string; /** the montage's sound can be mixed again: which parts it has and their volumes (1 = as made) */ sound?: { sfx: boolean; music: boolean; gSfx: number; gMusic: number; list?: Sfx[] } | null; capSkin?: string; capFont?: string; logo?: Logo | null; brandLogo?: { path: string; url: string } | null; voiceUrl?: string; musicUrl?: string; mine?: Mine[]; mineUrls?: Record<string, string>; hold?: number };
 type Mine = { id: string; s: number; e: number; mode: "side" | "full"; pos?: string; size?: string; motion?: string; note: string; seconds: number; from?: number; phase?: number; cx?: number; cy?: number };
 type MineAt = { s: number; e: number; pos?: string; size?: string; mode?: string; motion?: string };
 type Cue = { sel: string; s: number; e: number; text: string; texts?: string[] };
@@ -332,6 +332,9 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
       <div className="flex items-center gap-2">
         <Link href={`/app/tools/free-montage?job=${jobId}`} className="btn btn-outline px-3 py-2 text-[13px]">{L("رجوع")}</Link>
         <button type="button" disabled={!canUndo} onClick={() => restore(hist.current.at - 1)} title={L("تراجع (Ctrl+Z)")} className="btn btn-outline px-3 py-2 text-[13px] disabled:opacity-40">↶ {L("تراجع")}</button>
+        {/* (323) the finished video, right here: download it or publish it without leaving the studio */}
+        {data?.downloadUrl && <a href={data.downloadUrl} download className="btn btn-outline px-3 py-2 text-[13px]">⬇ {L("تنزيل")}</a>}
+        {data && <IgCardButton jobId={jobId} className="btn btn-outline gap-1.5 px-3 py-2 text-[13px]" />}
         <button type="button" disabled={!canRedo} onClick={() => restore(hist.current.at + 1)} title={L("إعادة (Ctrl+Shift+Z)")} className="btn btn-outline px-3 py-2 text-[13px] disabled:opacity-40">↷ {L("إعادة")}</button>
         <button type="button" disabled={!canExport} title={canExport ? undefined : L("غيّر شي أول (نص، لون، عنصر…) وبعدها يتفعل")} onClick={exportNow} className="btn btn-gold px-5 py-2 text-[14px] shadow-lg">{busy ? L("لحظات…") : `🎬 ${L("صدّر الفيديو")}${hasAsk ? ` (${data.editCost} ${L("ريشة")})` : ` (${L("مجاناً")})`}`}</button>
       </div>}>
