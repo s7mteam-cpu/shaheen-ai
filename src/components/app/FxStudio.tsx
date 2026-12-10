@@ -464,7 +464,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
             </div>
             <div className="flex flex-col gap-2 rounded-xl border border-line p-2.5">
               <span className="text-[13px] font-semibold">{L("➕ أضف صوت عند")} {mmss(t)}</span>
-              {!cat ? <button type="button" className="btn btn-outline self-start px-3 py-1.5 text-[13px]" onClick={() => fetch("/sfx/catalog.json").then((r) => r.json()).then((j) => setCat(j as Cat)).catch(() => {})}>{L("افتح مكتبة الأصوات (1300+)")}</button> : <>
+              {!cat ? <button type="button" className="btn btn-outline self-start px-3 py-1.5 text-[13px]" onClick={() => fetch("/sfx/catalog.json").then((r) => r.json()).then((j) => setCat(j as Cat)).catch(() => {})}>{L("افتح مكتبة الأصوات (5000+)")}</button> : <>
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("ابحث بالإنجليزي: whoosh، pop، click، impact، paper، rise…")} className="rounded-lg border border-line px-2 py-1.5 text-[13px]" dir="ltr" />
                 <label className="flex items-center gap-2 text-[12px]">{L("نمط أصوات الواجهة:")}<select value={pack} onChange={(e) => setPack(e.target.value)} className="rounded border border-line bg-white px-1.5 py-1">{cat.ui.packs.map((p) => <option key={p} value={p}>{p}</option>)}</select></label>
                 <div className="flex max-h-[200px] flex-col gap-1 overflow-y-auto">

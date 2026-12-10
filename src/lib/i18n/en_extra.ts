@@ -961,6 +961,7 @@ export const EN_EXTRA: Record<string, string> = {
   "ريلز فيديو من موقعي": "Reel: video from my website",
   "ريلز فيديو مبتكر من موقعي": "Reel: creative video from my website",
   "صورة بالذكاء": "AI image",
+  "صورة لحالها (بدون تصميم)": "Image only (no design)",
   "ريلز موشن": "Motion reel",
   "حلّل حسابي على إنستغرام": "Analyze my Instagram account",
   "شاهين ما يدخل على حسابك. الصق البايو وآخر منشوراتك (النص)، أو ارفع لقطات من حسابك أو من «الإحصائيات»، وهو يقرأها ويحلل نبرتك وأفضل ما ينفع لك، ويدخلها بخطة المحتوى الجديدة.": "Shaheen does not log in to your account. Paste your bio and recent captions, or upload screenshots of your account or Insights; Shaheen reads them, analyzes your tone and what works best, and uses it in your new content plan.",

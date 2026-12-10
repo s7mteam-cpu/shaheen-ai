@@ -1000,7 +1000,7 @@ async function tplFlowJob(job) {
 /** «مؤثرات الاستوديو»: the library sounds of the first version, laid again over a video exported from the studio (its own sound kept; a silent video gets the sounds alone) */
 async function addSfx({ video, sfx, seconds, out }) {
   const SFXD = join(here, "..", "public", "sfx");
-  const ev = (Array.isArray(sfx) ? sfx : []).filter((e) => typeof e?.rel === "string" && /^(kit\/[a-z0-9-]+|ui\/[a-z0-9-]+\/[a-z0-9-]+)\.mp3$/.test(e.rel) && Number.isFinite(Number(e?.t)) && Number(e.t) < seconds - 0.3 && existsSync(join(SFXD, e.rel))).slice(0, 40);
+  const ev = (Array.isArray(sfx) ? sfx : []).filter((e) => typeof e?.rel === "string" && /^(kit\/[a-z0-9-]+|ui\/[a-z0-9-]+\/[a-z0-9-]+|lib\/[a-z-]+\/[a-z0-9-]+)\.mp3$/.test(e.rel) && Number.isFinite(Number(e?.t)) && Number(e.t) < seconds - 0.3 && existsSync(join(SFXD, e.rel))).slice(0, 40);
   if (!ev.length) return "";
   const { stdout } = await run("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=index", "-of", "csv=p=0", video]).catch(() => ({ stdout: "" }));
   const hasA = String(stdout).trim().length > 0;
@@ -1013,7 +1013,7 @@ async function addSfx({ video, sfx, seconds, out }) {
 async function mixAv({ video, voice, music, seconds, out, sfx = [] }) {
   const args = ["-i", video, "-i", voice]; if (music) args.push("-i", music);
   // «مؤثرات صوتية»: a quiet whoosh when a scene starts and a ding on the last one, from public/sfx (missing files are skipped)
-  const SFXD = join(here, "..", "public", "sfx"), VOLS = { whoosh: 0.28, pop: 0.32, ding: 0.2 };
+  const SFXD = join(here, "..", "public", "sfx"), VOLS = { whoosh: 0.17, pop: 0.19, ding: 0.12 }; // (318) quieter
   const src = (e) => (typeof e?.file === "string" ? e.file : VOLS[e?.k] ? join(SFXD, `${e.k}.mp3`) : "");
   const ev = (Array.isArray(sfx) ? sfx : []).filter((e) => src(e) && Number.isFinite(Number(e?.t)) && Number(e.t) < seconds - 0.3 && existsSync(src(e))).slice(0, 40);
   const base = music

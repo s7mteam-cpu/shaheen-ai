@@ -88,7 +88,7 @@ export function itemRequest(x: PlanItem, prefs: PlanPrefs | null | undefined, sl
 export const TIMES = ["12:30 ظهراً", "4:30 عصراً", "11:00 مساءً"] as const;
 const DEFAULT_TIME: Record<string, string> = { post: TIMES[0], carousel: TIMES[1], reel: TIMES[2], ad: TIMES[0], anim: TIMES[2], site: TIMES[2], fsite: TIMES[2], image: TIMES[0], fpost: TIMES[0], fcarousel: TIMES[1], fad: TIMES[0], creative: TIMES[2], scenes: TIMES[2] };
 
-export const FORMAT_LABEL: Record<string, string> = { post: "بوست", reel: "ريلز موشن", carousel: "كاروسيل", ad: "إعلان", anim: "ريلز أنيميشن", site: "ريلز فيديو من موقعي", fpost: "بوست مبتكر", fcarousel: "كاروسيل مبتكر", fad: "إعلان مبتكر", creative: "ريلز موشن مبتكر", fsite: "ريلز فيديو مبتكر من موقعي", scenes: "مشاهد واقعية", image: "صورة بالذكاء" };
+export const FORMAT_LABEL: Record<string, string> = { post: "بوست", reel: "ريلز موشن", carousel: "كاروسيل", ad: "إعلان", anim: "ريلز أنيميشن", site: "ريلز فيديو من موقعي", fpost: "بوست مبتكر", fcarousel: "كاروسيل مبتكر", fad: "إعلان مبتكر", creative: "ريلز موشن مبتكر", fsite: "ريلز فيديو مبتكر من موقعي", scenes: "مشاهد واقعية", image: "صورة لحالها (بدون تصميم)" }; // (318) not the picture inside a post: that is «🎨 شكل منشورات الخطة» ← «مع صورة»
 export const FORMAT_TOOL: Record<string, string> = { post: "post", carousel: "carousel", ad: "ad-design", reel: "motion-video", anim: "anim-video", site: "site-video", fpost: "free-post", fcarousel: "free-carousel", fad: "free-ad", creative: "free-motion", fsite: "site-free", scenes: "real-scenes", image: "image" };
 export const DAYS: PlanItem["day"][] = ["السبت", "الاثنين", "الأربعاء"];
 /** Monday is always the reel; Saturday and Wednesday swap between a carousel and a post every week */

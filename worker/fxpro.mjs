@@ -11,7 +11,7 @@ const SFX_DIR = fileURLToPath(new URL("../public/sfx/", import.meta.url));
 const PEAK = new Map();
 const peakOf = (f) => PEAK.has(f) ? Promise.resolve(PEAK.get(f)) : new Promise((ok) => execFile("ffmpeg", ["-hide_banner", "-i", f, "-af", "volumedetect", "-f", "null", "-"], { timeout: 20_000 }, (err, _o, se) => { const m = /max_volume:\s*(-?[0-9.]+) dB/.exec(String(se ?? "")); const v = m ? Number(m[1]) : null; PEAK.set(f, v); ok(v); }));
 /** the gain that brings a sound file to about -9 dB at its loudest (the level a sound sits under a voice), scaled by the planner's softer/louder wish (v around 0.3) */
-export async function levelGain(f, v) { const pk = await peakOf(f); if (pk == null || pk <= -60) return null; const rel = Math.max(0.5, Math.min(1.4, (Number(v) || 0.3) / 0.3)); return Math.min(4, Math.pow(10, (-9 + 20 * Math.log10(rel) - pk) / 20)); }
+export async function levelGain(f, v) { const pk = await peakOf(f); if (pk == null || pk <= -60) return null; const rel = Math.max(0.5, Math.min(1.4, (Number(v) || 0.3) / 0.3)); return Math.min(4, Math.pow(10, (-14 + 20 * Math.log10(rel) - pk) / 20)); } // (318) sounds peak at -14 dB under the voice (was -9: too loud)
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : null; };
 
 /** the director's zoom moments → clean, sorted, not touching each other */
@@ -65,7 +65,7 @@ const VOL = { whoosh: 0.3, pop: 0.38, ding: 0.2 };
  *  gSfx / gMusic are the studio's volume sliders (1 = as made, 0 = off). Returns "" when nothing was added or it failed. */
 export async function mixSound({ d, voice, out, sfx = [], music = "", seconds, gSfx = 1, gMusic = 1 }) {
   const g1 = Math.min(2, Math.max(0, Number(gSfx) || 0)), g2 = Math.min(2, Math.max(0, Number(gMusic) || 0));
-  const file = (e) => typeof e?.f === "string" && /^(kit\/[a-z0-9-]+|ui\/[a-z0-9-]+\/[a-z0-9-]+)\.mp3$/.test(e.f) ? join(SFX_DIR, e.f) : VOL[e?.k] ? join(SFX_DIR, `${e.k}.mp3`) : ""; // «مكتبة الأصوات» files or the three house sounds
+  const file = (e) => typeof e?.f === "string" && /^(kit\/[a-z0-9-]+|ui\/[a-z0-9-]+\/[a-z0-9-]+|lib\/[a-z-]+\/[a-z0-9-]+)\.mp3$/.test(e.f) ? join(SFX_DIR, e.f) : VOL[e?.k] ? join(SFX_DIR, `${e.k}.mp3`) : ""; // «مكتبة الأصوات» files or the three house sounds
   const gain = (e) => (lvl.has(e) ? lvl.get(e) : typeof e?.f === "string" ? Math.min(0.95, Math.max(0.08, (Number(e.v) || 0.3) * 1.5)) : VOL[e.k] * 1.4); // heard clearly over his (now levelled) voice, still under it
   const ev = g1 > 0 ? sfx.filter((e) => file(e) && Number.isFinite(Number(e?.t)) && existsSync(file(e))).slice(0, 60) : [];
   // library sounds: brought to a clear level a few dB under his voice (peak about -9 dB, softer ones a little lower), whatever level the pack was recorded at

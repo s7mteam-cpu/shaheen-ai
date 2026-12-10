@@ -11,7 +11,7 @@ import { cleanEls, cleanAdds } from "@/lib/htmlKit";
 import { LIB_FONT_IDS } from "@/lib/fonts";
 const CAP_SKINS = ["bold", "punch", "clean", "highlight", "pill", "gradient", "neon", "editorial", "wipe", "weight", "blend", "glitch", "sparks", "squeeze", "texture", "camera", "depth", "slam", "tiktok", "box", "karaoke", "outline", "bounce", "reveal", "shadow3d", "duo", "marker", "zoom"];
 import { config } from "@/lib/tools/run";
-const SFX_FILE = /^(kit\/[a-z0-9-]+|ui\/[a-z0-9-]+\/[a-z0-9-]+)\.mp3$/; // a sound of our own library, never a path of the customer's choosing
+const SFX_FILE = /^(kit\/[a-z0-9-]+|ui\/[a-z0-9-]+\/[a-z0-9-]+|lib\/[a-z-]+\/[a-z0-9-]+)\.mp3$/; // a sound of our own library, never a path of the customer's choosing
 
 export const maxDuration = 30;
 const TOOL = "free-montage";
