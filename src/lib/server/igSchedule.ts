@@ -30,7 +30,7 @@ export async function schedulePlanItem(userId: string, jobId: string, x: Pick<Pl
     const admin = createAdminClient();
     const { data: acc } = await admin.from("ig_accounts").select("user_id").eq("user_id", userId).maybeSingle();
     if (!acc) return;
-    const at = planAtISO(x.date, x.time);
+    const at = planAtISO(x.date, x.time, prefs?.tz);
     if (!at || new Date(at).getTime() < Date.now() + 5 * 60_000) return;
     await scheduleIg(userId, jobId, { caption: String(x.caption ?? "").slice(0, 2200), kind: "feed", at, needsOk: mode === "ask" });
   } catch (e) { console.error("plan ig schedule", e); }

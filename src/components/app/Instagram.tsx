@@ -2,6 +2,7 @@
 import { L } from "@/lib/i18n/ui";
 import { useEffect, useRef, useState } from "react";
 import { MAX_TAGS, tagsIn } from "@/lib/hashtags";
+import { DEFAULT_TZ, localInTz, tzName } from "@/lib/tz";
 
 type Link = { ready: boolean; linked: boolean; username?: string | null; pick?: boolean; accounts?: { id: string; username: string | null; taken: boolean }[] };
 // one request for the whole page (many work cards ask the same thing)
@@ -81,7 +82,10 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
   const [when, setWhen] = useState<"now" | "later">("now");
   const [at, setAt] = useState("");
   const [okMode, setOkMode] = useState<"auto" | "ask">("auto");
-  const atMin = (() => { const d = new Date(Date.now() + 10 * 60_000); d.setSeconds(0, 0); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); })();
+  // (326) the box shows the clock of where he really is (from his internet address), not his computer's clock setting
+  const [tz, setTz] = useState(DEFAULT_TZ);
+  useEffect(() => { fetch("/api/instagram/publish?tz=1").then((r) => r.json()).then((d) => { if (typeof d?.tz === "string") setTz(d.tz); }).catch(() => null); }, []);
+  const atMin = localInTz(Date.now() + 10 * 60_000, tz);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   // «✨ اكتب لي كابشن»: written as soon as the box opens (from the texts of the design / the words of the video), and again on request
@@ -111,11 +115,11 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
   const send = async () => {
     setState({ st: "sending" });
     const later = when === "later" && at;
-    const r = await fetch("/api/instagram/publish", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobId, caption, ai, kind: where, ...(later ? { at: new Date(at).toISOString(), ok: okMode } : {}) }) }).catch(() => null);
+    const r = await fetch("/api/instagram/publish", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobId, caption, ai, kind: where, ...(later ? { atLocal: at, ok: okMode } : {}) }) }).catch(() => null);
     const d = r ? await r.json().catch(() => ({})) : {};
     if (!r?.ok || !d.id) { setState({ st: "failed", msg: L(d.error || "تعذّر النشر.") }); return; }
     if (d.scheduled) {
-      const m = `${L("✓ انجدول")}: ${new Date(at).toLocaleString("ar-KW", { dateStyle: "medium", timeStyle: "short" })}${okMode === "ask" ? ` · ${L("بيوصلك إشعار توافق عليه")}` : ""}`;
+      const m = `${L("✓ انجدول")}: ${at.replace("T", " ")} (${L("بتوقيت")} ${tzName(tz)})${okMode === "ask" ? ` · ${L("بيوصلك إشعار توافق عليه")}` : ""}`;
       setOpen(false);
       if (onScheduled) { onScheduled(m); return; }
       setState({ st: "scheduled", msg: m }); return;
@@ -153,7 +157,8 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
         <button type="button" aria-pressed={when === "later"} onClick={() => { setWhen("later"); if (!at) setAt(atMin); }} className="chip">🗓️ {L("جدولة")}</button>
       </div>
       {when === "later" && <div className="flex flex-col gap-2 rounded-xl bg-tint p-3 text-[13.5px]">
-        <input type="datetime-local" value={at} min={atMin} onChange={(e) => setAt(e.target.value)} className="field w-fit bg-white" aria-label={L("موعد النشر")} dir="ltr" />
+        <div className="flex flex-wrap items-center gap-2"><input type="datetime-local" value={at} min={atMin} onChange={(e) => setAt(e.target.value)} className="field w-fit bg-white" aria-label={L("موعد النشر")} dir="ltr" />
+          <span className="text-[12.5px] font-semibold text-navy-900">🕒 {L("بتوقيت")} {tzName(tz)}</span></div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" aria-pressed={okMode === "auto"} onClick={() => setOkMode("auto")} className="chip">{L("ينشر لحاله بالموعد")}</button>
           <button type="button" aria-pressed={okMode === "ask"} onClick={() => setOkMode("ask")} className="chip">{L("بموافقتي: يوصلني إشعار")}</button>

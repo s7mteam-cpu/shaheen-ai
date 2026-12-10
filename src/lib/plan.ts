@@ -1,3 +1,4 @@
+import { DEFAULT_TZ, validTz, zonedToUtc } from "@/lib/tz";
 import { ANIM_IDS } from "@/lib/animStyles";
 export type PlanItem = { week: number; day: "السبت" | "الاثنين" | "الأربعاء"; date: string; time?: string; format: PlanFormat; job?: string; /** (320) the animation style the plan writer chose for this topic (anim only) */ anim?: string; pillar: string; topic: string; hook: string; goal: string; prompt: string; caption: string };
 export type Analysis = { positioning: string; audience: string; voice: string; strengths: string[]; gaps: string[]; opportunities: string[]; differentiators: string[]; competitors: string };
@@ -17,6 +18,7 @@ export type PlanPrefs = {
   vgender?: "m" | "f" | "";
   vage?: "young" | "adult" | "senior" | "";
   tone?: string;
+  tz?: string;                      // (326) the customer's clock for plan posts on Instagram (saved with «igMode»)
   igMode?: "" | "ask" | "auto";     // (322) plan posts on Instagram: "" = he publishes himself, "ask" = at its time he is told and approves, "auto" = it goes by itself at its time
   animStyle?: string;               // (320) «ستايل الأنيميشن» of the plan: "" / "auto" = Shaheen picks the one that fits each topic, or one style id for all
   postPic?: boolean;                // (302) «شكل منشورات الخطة»: an AI picture with every post / ad (default no)
@@ -89,8 +91,9 @@ export function itemRequest(x: PlanItem, prefs: PlanPrefs | null | undefined, sl
 }
 /** best posting times in the Gulf */
 export const TIMES = ["12:30 ظهراً", "4:30 عصراً", "11:00 مساءً"] as const;
-/** (322) the moment a plan post goes out on Instagram: its day and time, Kuwait time (UTC+3). null = not a valid day. */
-export function planAtISO(date: string, time?: string): string | null {
+/** (322) the moment a plan post goes out on Instagram: its day and time on the customer's own clock (326: `tz`, from where he
+is connected; Kuwait when unknown). null = not a valid day. */
+export function planAtISO(date: string, time?: string, tz = DEFAULT_TZ): string | null {
   // the plan writes days as «D/M»: the year is the one that puts that day nearest to today
   const dm = /^(\d{1,2})\/(\d{1,2})$/.exec(date);
   if (dm) {
@@ -102,7 +105,8 @@ export function planAtISO(date: string, time?: string): string | null {
   const m = /(\d{1,2}):(\d{2})/.exec(time ?? "") ?? ["", "12", "30"];
   let h = Math.min(23, Number(m[1])); const mi = Math.min(59, Number(m[2]));
   if (/(عصر|مساء|ليل)/.test(time ?? "") && h < 12) h += 12;
-  return `${date}T${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}:00+03:00`;
+  const ms = zonedToUtc(`${date}T${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}`, validTz(tz) ?? DEFAULT_TZ);
+  return ms === null ? null : new Date(ms).toISOString();
 }
 const DEFAULT_TIME: Record<string, string> = { post: TIMES[0], carousel: TIMES[1], reel: TIMES[2], ad: TIMES[0], anim: TIMES[2], site: TIMES[2], fsite: TIMES[2], image: TIMES[0], fpost: TIMES[0], fcarousel: TIMES[1], fad: TIMES[0], creative: TIMES[2], scenes: TIMES[2] };
 

@@ -5,6 +5,7 @@ import { assignFieldIdentity } from "@/lib/server/assignIdentity";
 import { guardContent } from "@/lib/server/moderation";
 import { cleanColors, cleanFormats, PLAN_FORMATS, type PlanItem, type PlanPrefs } from "@/lib/plan";
 import { schedulePlanItem } from "@/lib/server/igSchedule";
+import { requestTz } from "@/lib/server/userTz";
 import { logEvent } from "@/lib/server/events";
 import { LIB_FONT_IDS } from "@/lib/fonts";
 import { industryById, customField, CUSTOM_FIELD } from "@/design/industries";
@@ -124,7 +125,8 @@ export async function tagPlanJob(jobId: string, plan: { week: number; day: strin
   // (322) «النشر على إنستغرام» in the plan settings: it is scheduled for its own day and time
   if (!error && post) {
     const { data: kit } = await admin.from("brand_kits").select("plan_prefs").eq("user_id", user.id).maybeSingle();
-    await schedulePlanItem(user.id, jobId, { date: tag.date, time: typeof post.time === "string" ? post.time.slice(0, 20) : undefined, format: tag.format as PlanItem["format"], caption: typeof post.caption === "string" ? post.caption : "" }, kit?.plan_prefs as PlanPrefs | null);
+    const pp = (kit?.plan_prefs as PlanPrefs | null) ?? null;
+    await schedulePlanItem(user.id, jobId, { date: tag.date, time: typeof post.time === "string" ? post.time.slice(0, 20) : undefined, format: tag.format as PlanItem["format"], caption: typeof post.caption === "string" ? post.caption : "" }, pp ? { ...pp, tz: await requestTz() } : pp);
   }
   revalidatePath("/app/works");
   return { ok: !error };
@@ -150,7 +152,7 @@ export async function savePlanPrefs(p: Partial<PlanPrefs>) {
   if (p.vage === "young" || p.vage === "adult" || p.vage === "senior" || p.vage === "") patch.vage = p.vage;
   if (Array.isArray(p.formats)) patch.formats = cleanFormats(p.formats);
   if (typeof p.tone === "string" && /^[a-z]{0,12}$/.test(p.tone)) patch.tone = p.tone;
-  if (p.igMode === "" || p.igMode === "ask" || p.igMode === "auto") patch.igMode = p.igMode; // (322)
+  if (p.igMode === "" || p.igMode === "ask" || p.igMode === "auto") { patch.igMode = p.igMode; patch.tz = await requestTz(); } // (322; 326: his clock, from where he is connected)
   if (typeof p.animStyle === "string" && (p.animStyle === "" || ANIM_IDS.includes(p.animStyle))) patch.animStyle = p.animStyle; // (320)
   if (typeof p.postPic === "boolean") patch.postPic = p.postPic;
   if (typeof p.useLogo === "boolean") patch.useLogo = p.useLogo;

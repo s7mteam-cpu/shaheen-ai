@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getL } from "@/lib/server/lang";
 import { IgGlyph } from "@/components/app/Instagram";
 import { IgScheduleActions } from "@/components/app/IgScheduleActions";
+import { requestTz } from "@/lib/server/userTz";
+import { tzName } from "@/lib/tz";
 
 export async function generateMetadata() { return { title: (await getL())("حالة النشر") }; }
 export const dynamic = "force-dynamic";
@@ -10,6 +12,7 @@ export const dynamic = "force-dynamic";
 /** «حالة النشر»: every «انشر على إنستغرام» he sent: waiting, being sent, published (with its link) or not published (with why) */
 export default async function Published() {
   const L = await getL();
+  const tz = await requestTz(); // (326) times on the clock of where he really is
   const supabase = await createClient();
   const { data: rows } = await supabase.from("ig_posts").select("*").order("created_at", { ascending: false }).limit(60);
   const ids = [...new Set((rows ?? []).map((r) => r.job_id))];
@@ -21,7 +24,7 @@ export default async function Published() {
   return (
     <div className="flex flex-col gap-5">
       <h1 className="flex items-center gap-2 text-[24px] font-bold text-navy-900 sm:text-[28px]"><IgGlyph size={26} />{L("حالة النشر")}</h1>
-      <p className="text-[14px] text-muted">{L("كل اللي نشرته على إنستغرام من شاهين. الصفحة تتحدث لما تفتحها.")}</p>
+      <p className="text-[14px] text-muted">{L("كل اللي نشرته على إنستغرام من شاهين. الصفحة تتحدث لما تفتحها.")} {L("المواعيد")} {L("بتوقيت")} {tzName(tz)}.</p>
       {!rows?.length ? <div className="card p-6 text-center text-[14px] text-subtle">{L("ما نشرت شي لسا. افتح أي تصميم أو فيديو جاهز واضغط «انشر على إنستغرام».")}</div> : (
         <div className="flex flex-col gap-2.5">
           {rows.map((r) => {
@@ -33,7 +36,7 @@ export default async function Published() {
                 <span className={`rounded-full px-3 py-1 text-[12.5px] font-bold ${cls}`}>{L(label)}</span>
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-[14.5px] font-semibold text-navy-900">{j?.title ?? L("تصميم")}{r.kind === "story" ? ` · ${L("ستوري")}` : ""}</span>
-                  <span className="text-[12.5px] text-subtle">{r.scheduled_at && (st === "scheduled" || st === "waiting") ? `${L("موعد النشر")}: ${new Date(r.scheduled_at).toLocaleString("ar-KW", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kuwait" })}${r.needs_ok ? ` · ${L("بموافقتك")}` : ` · ${L("تلقائي")}`}` : new Date(r.created_at).toLocaleString("ar-KW", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kuwait" })}</span>
+                  <span className="text-[12.5px] text-subtle">{r.scheduled_at && (st === "scheduled" || st === "waiting") ? `${L("موعد النشر")}: ${new Date(r.scheduled_at).toLocaleString("ar-KW", { dateStyle: "medium", timeStyle: "short", timeZone: tz })}${r.needs_ok ? ` · ${L("بموافقتك")}` : ` · ${L("تلقائي")}`}` : new Date(r.created_at).toLocaleString("ar-KW", { dateStyle: "medium", timeStyle: "short", timeZone: tz })}</span>
                   {st === "failed" && <span className="text-[12.5px] text-red-700">{stale(r) ? L("انقطع النشر. جرّب مرة ثانية.") : String(r.error ?? "").slice(0, 160)}</span>}
                 </div>
                 {(st === "scheduled" || st === "waiting") && <IgScheduleActions id={r.id} />}

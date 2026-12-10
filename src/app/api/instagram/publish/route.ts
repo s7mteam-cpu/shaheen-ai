@@ -5,6 +5,8 @@ import { guardContent } from "@/lib/server/moderation";
 import { tokenFor } from "@/lib/server/instagram";
 import { MAX_TAGS, tagsIn } from "@/lib/hashtags";
 import { scheduleIg } from "@/lib/server/igSchedule";
+import { requestTz } from "@/lib/server/userTz";
+import { zonedToUtc } from "@/lib/tz";
 
 export const maxDuration = 60;
 const uuid = (x: unknown) => (typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x) ? x : "");
@@ -18,7 +20,11 @@ export async function POST(req: Request) {
   if (!jobId) return NextResponse.json({ error: "طلب غير صالح." }, { status: 400 });
   const admin = createAdminClient();
   const { data: job } = await admin.from("jobs").select("id,status,output").eq("id", jobId).eq("user_id", user.id).maybeSingle();
-  const at = typeof b.at === "string" && b.at.length < 40 ? b.at : ""; // (322) «جدولة»: a time to publish at
+  // (322) «جدولة»: a time to publish at. (326) «atLocal» = the time he typed, on the clock of where he really is (his
+  // internet address), not his computer's clock setting
+  const tz = await requestTz();
+  const localMs = typeof b.atLocal === "string" ? zonedToUtc(b.atLocal, tz) : null;
+  const at = localMs ? new Date(localMs).toISOString() : typeof b.at === "string" && b.at.length < 40 ? b.at : "";
   // a scheduled send may wait for a work still being made (the plan's posts); a send now needs it finished
   if (!job || (at ? !["done", "queued", "running"].includes(job.status) : job.status !== "done")) return NextResponse.json({ error: "التصميم مو جاهز للنشر." }, { status: 400 });
   if (!(await tokenFor(user.id))) return NextResponse.json({ error: "اربط حساب إنستغرام أولاً.", link: true }, { status: 400 });
@@ -49,6 +55,7 @@ export async function POST(req: Request) {
 export async function GET(req: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: "سجّل دخولك أولاً." }, { status: 401 });
+  if (new URL(req.url).searchParams.get("tz") === "1") return NextResponse.json({ tz: await requestTz() }); // (326) the clock the «جدولة» box uses
   const id = uuid(new URL(req.url).searchParams.get("id"));
   if (!id) return NextResponse.json({ error: "طلب غير صالح." }, { status: 400 });
   const { data } = await createAdminClient().from("ig_posts").select("id,status,error,permalink,updated_at").eq("id", id).eq("user_id", user.id).maybeSingle();
