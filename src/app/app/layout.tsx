@@ -26,6 +26,7 @@ import { AppLock } from "@/components/app/AppLock";
 import { GuestShell } from "./GuestShell";
 import { SoonScreen } from "./soon/SoonScreen";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { ARAB_DIALECTS, countryOf } from "@/lib/countries";
 import { createClient } from "@/lib/supabase/server";
 import { CompleteProfile } from "@/components/app/CompleteProfile";
 import { normalizePhone } from "@/lib/phone";
@@ -63,7 +64,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     if (isUser) await endExpiredTrials(profile.id).catch(() => null);
     return isUser && !profile.is_suspended ? await trialStatus(profile.id, [deviceId]).catch(() => ({ state: "none" as const })) : { state: "none" as const };
   })();
-  const dialectP = Promise.resolve(createAdminClient().from("brand_kits").select("plan_prefs").eq("user_id", profile.id).maybeSingle()).then((r) => String((r.data?.plan_prefs as { dialect?: string } | null)?.dialect ?? ""), () => "");
+  const dialectP = Promise.resolve(createAdminClient().from("brand_kits").select("plan_prefs").eq("user_id", profile.id).maybeSingle()).then((r) => ({ dialect: String((r.data?.plan_prefs as { dialect?: string } | null)?.dialect ?? ""), hasKit: !!r.data || !!r.error }), () => ({ dialect: "", hasKit: true }));
   const notesP = Promise.resolve(createAdminClient().from("notifications").select("id,kind,title,body,link,read_at,created_at").eq("user_id", profile.id).order("created_at", { ascending: false }).limit(20));
   const contentP = Promise.all([getContent(), getTools()]);
   const tplHiddenP = templatesHidden();
@@ -79,11 +80,28 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!profile.phone && !imp) {
     const { data: { user } } = await (await createClient()).auth.getUser();
     const fromSignup = normalizePhone(String(user?.user_metadata?.phone ?? ""), String(user?.user_metadata?.country ?? "") || null);
-    if (fromSignup) await createAdminClient().from("profiles").update({ phone: fromSignup }).eq("id", profile.id);
+    if (fromSignup) { await createAdminClient().from("profiles").update({ phone: fromSignup }).eq("id", profile.id); profile.phone = fromSignup; }
     else needContact = true;
   }
   // «التجربة المجانية»: end it if its time is up, then offer it / show the countdown at the very top (above the menu on phones)
-  const dialectPref = await dialectP;
+  const kitNow = await dialectP;
+  let dialectPref = kitNow.dialect;
+  // (321) his identity starts filled: the WhatsApp number he signed up with as its contact number, and the dialect of his country.
+  // Once only, when he has no identity yet: what he changes or clears later in «هويتي» stays as he left it.
+  if (profile.role === "user" && !imp && profile.phone && !kitNow.hasKit) { // a new account (no identity yet); older accounts keep their identity as it is
+    try {
+      const admin = createAdminClient();
+      const pp: Record<string, unknown> = {};
+      {
+        const ctry = countryOf(profile.country ?? "");
+        const dia = ctry.code !== "XX" && ARAB_DIALECTS.some((x) => x[0] === ctry.dialect) ? ctry.dialect : "";
+        const ph = String(profile.phone), local = ctry.dial && ph.startsWith(ctry.dial) ? ph.slice(ctry.dial.length) : ph;
+        const patch = { handle: local.slice(0, 60), plan_prefs: { ...pp, seeded: true, ...(!pp.dialect && dia ? { dialect: dia } : {}) } };
+        const r = await admin.from("brand_kits").insert({ user_id: profile.id, ...patch });
+        if (!r.error && !dialectPref && !pp.dialect && dia) dialectPref = dia;
+      }
+    } catch { /* the identity is filled next time */ }
+  }
   const [autoWeekly, access, trial, notesRes, [content, tools0], tplHidden] = await Promise.all([autoWeeklyP, accessP, trialP, notesP, contentP, tplHiddenP]);
   // the welcome screen: a customer with no plan (and no running trial), except on the pages where he pays
   const here = (await headers()).get("x-path") ?? "";

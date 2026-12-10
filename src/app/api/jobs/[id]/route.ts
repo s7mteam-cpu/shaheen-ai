@@ -4,6 +4,7 @@ import { saveFromUrl, signedResultUrls } from "@/lib/providers/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { omniCheck, veoCheck } from "@/lib/providers/google";
 import { failJob, finishJob } from "@/lib/server/jobs";
+import { deleteJobs } from "@/lib/server/deleteJobs";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -37,6 +38,9 @@ export async function GET(_: Request, { params }: Ctx) {
 export async function DELETE(_: Request, { params }: Ctx) {
   const { id } = await params;
   const supabase = await createClient();
-  const { error } = await supabase.from("jobs").delete().eq("id", id);
-  return NextResponse.json({ ok: !error });
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ ok: false, error: "سجّل دخولك أول." }, { status: 401 });
+  const r = await deleteJobs(user.id, [id]); // (321) the feather history no longer blocks the delete
+  if (r.deleted.length) return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: false, error: r.busy ? "هذا العمل لسا قيد التجهيز، احذفه بعد ما يخلص." : "ما قدرنا نحذفه الحين. جرّب مرة ثانية." }, { status: 400 });
 }

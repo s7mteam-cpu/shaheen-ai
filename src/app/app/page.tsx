@@ -6,6 +6,7 @@ import { getToolsL } from "@/lib/data";
 import { mainTools } from "@/lib/toolPairs";
 import { extraPricing } from "@/lib/server/pricing";
 import { WorkCard } from "@/components/app/WorkCard";
+import { WorksGrid } from "@/components/app/WorksGrid";
 import { listWorks } from "@/lib/works";
 import { getL } from "@/lib/server/lang";
 import { createClient } from "@/lib/supabase/server";
@@ -61,7 +62,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             {filters.map(([v, l]) => <Link key={v} href={v ? `/app?c=${v}` : "/app"} scroll={false} aria-pressed={c === v} className="chip shrink-0 whitespace-nowrap">{L(l)}</Link>)}
           </div>
           {works.length > 0
-            ? <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-4">{works.map((w) => <WorkCard key={w.id} w={w} />)}</div>
+            ? <WorksGrid key={c || "all"} works={works} search={false} grid="grid grid-cols-1 gap-3.5 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-4" /> /* (321) «حدّد واحذف» */
             : <p className="rounded-2xl border-[1.5px] border-dashed border-field bg-white p-10 text-center text-subtle">{L("ليست لديك أعمال")}</p>}
         </section>
       )}

@@ -31,17 +31,19 @@ const status: Record<string, [string, string]> = {
 };
 
 /** (302) the 🗑️ on the card's corner deletes the work (asks first), on the home page and in «أعمالي». onDelete = told after it is gone. */
-export function WorkCard({ w: initial, onDelete }: { w: Work; onDelete?: (id: string) => void }) {
+/** pick = «حدّد واحذف» (321): while on, the corner shows a tick box instead of the 🗑️ */
+export function WorkCard({ w: initial, onDelete, pick }: { w: Work; onDelete?: (id: string) => void; pick?: { on: boolean; picked: boolean; toggle: () => void } }) {
   const [w, setW] = useState(initial);
   const [ask, setAsk] = useState(false);
   const [gone, setGone] = useState(false);
   const [busyDel, setBusyDel] = useState(false);
+  const [delErr, setDelErr] = useState("");
   const router = useRouter();
   async function remove() {
     setBusyDel(true);
     const r = await fetch(`/api/jobs/${w.id}`, { method: "DELETE" }).then((x) => x.json()).catch(() => null);
     setBusyDel(false); setAsk(false);
-    if (!r?.ok) return;
+    if (!r?.ok) { setDelErr(r?.error || L("ما قدرنا نحذفه الحين. جرّب مرة ثانية.")); setTimeout(() => setDelErr(""), 5000); return; }
     setGone(true); onDelete?.(w.id); router.refresh();
   }
   const pending = w.status === "queued" || w.status === "running";
@@ -64,7 +66,9 @@ export function WorkCard({ w: initial, onDelete }: { w: Work; onDelete?: (id: st
       <div className="relative aspect-[16/10] bg-tint sm:aspect-square">
         {w.expired ? <div className="flex h-full flex-col items-center justify-center gap-2 p-5 text-center text-sm text-subtle"><span className="text-[34px]" aria-hidden>🕒</span>{L("انتهت مدة حفظ هذا الملف وتم حذفه")}</div> : first ? <Media f={first} className="h-full" /> : pending ? <div className="flex h-full items-center p-5"><Progress value={w.progress ?? 0} label={w.status === "queued" && !w.progress ? L("في الطابور…") : L("جاري المعالجة…")} /></div> : <div className="flex h-full items-center justify-center text-sm text-subtle">{L(label)}…</div>}
         <span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-xs font-bold ${cls}`}>{L(label)}</span>
-        {!pending && !ask && <button type="button" aria-label={L("حذف")} title={L("حذف")} onClick={() => setAsk(true)} className="absolute left-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-red-700 shadow ring-1 ring-black/10 hover:bg-red-50"><Icon name="trash" size={16} /></button>}
+        {pick?.on && !pending && <button type="button" role="checkbox" aria-checked={pick.picked} aria-label={L("حدّد")} onClick={pick.toggle} className={`absolute inset-0 z-[2] flex items-start justify-start p-3 ${pick.picked ? "bg-navy-900/25" : ""}`}><span className={`flex h-9 w-9 items-center justify-center rounded-lg border-2 text-[18px] font-bold shadow ${pick.picked ? "border-navy-800 bg-navy-800 text-white" : "border-white bg-white/90 text-transparent"}`}>✓</span></button>}
+        {delErr && <span role="alert" className="absolute inset-x-3 bottom-3 z-[3] rounded-lg bg-red-600 px-3 py-2 text-center text-[13px] font-bold text-white">{delErr}</span>}
+        {!pick?.on && !pending && !ask && <button type="button" aria-label={L("حذف")} title={L("حذف")} onClick={() => setAsk(true)} className="absolute left-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-red-700 shadow ring-1 ring-black/10 hover:bg-red-50"><Icon name="trash" size={16} /></button>}
         {ask && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-navy-900/80 p-4 text-center text-white">
             <b className="text-[15px]">{L("حذف هذا العمل نهائياً؟")}</b>
