@@ -1,5 +1,6 @@
 "use server";
 import { cleanTags } from "@/lib/hashtags";
+import { ANIM_IDS } from "@/lib/animStyles";
 import { assignFieldIdentity } from "@/lib/server/assignIdentity";
 import { guardContent } from "@/lib/server/moderation";
 import { cleanColors, cleanFormats, PLAN_FORMATS, type PlanPrefs } from "@/lib/plan";
@@ -143,6 +144,7 @@ export async function savePlanPrefs(p: Partial<PlanPrefs>) {
   if (p.vage === "young" || p.vage === "adult" || p.vage === "senior" || p.vage === "") patch.vage = p.vage;
   if (Array.isArray(p.formats)) patch.formats = cleanFormats(p.formats);
   if (typeof p.tone === "string" && /^[a-z]{0,12}$/.test(p.tone)) patch.tone = p.tone;
+  if (typeof p.animStyle === "string" && (p.animStyle === "" || ANIM_IDS.includes(p.animStyle))) patch.animStyle = p.animStyle; // (320)
   if (typeof p.postPic === "boolean") patch.postPic = p.postPic;
   if (typeof p.useLogo === "boolean") patch.useLogo = p.useLogo;
   if (p.carPics !== undefined && [0, 1, 2, 99].includes(Number(p.carPics))) patch.carPics = Number(p.carPics);

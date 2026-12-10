@@ -1,5 +1,5 @@
 import { ANIM_IDS } from "@/lib/animStyles";
-export type PlanItem = { week: number; day: "السبت" | "الاثنين" | "الأربعاء"; date: string; time?: string; format: PlanFormat; job?: string; pillar: string; topic: string; hook: string; goal: string; prompt: string; caption: string };
+export type PlanItem = { week: number; day: "السبت" | "الاثنين" | "الأربعاء"; date: string; time?: string; format: PlanFormat; job?: string; /** (320) the animation style the plan writer chose for this topic (anim only) */ anim?: string; pillar: string; topic: string; hook: string; goal: string; prompt: string; caption: string };
 export type Analysis = { positioning: string; audience: string; voice: string; strengths: string[]; gaps: string[]; opportunities: string[]; differentiators: string[]; competitors: string };
 export type Plan = { month: string; start?: string; scope?: "week" | "month"; made?: string; items: PlanItem[] }; // made = the day it was written (yyyy-mm-dd)
 export type Slot = { day: PlanItem["day"]; date: string; format: PlanItem["format"] };
@@ -17,6 +17,7 @@ export type PlanPrefs = {
   vgender?: "m" | "f" | "";
   vage?: "young" | "adult" | "senior" | "";
   tone?: string;
+  animStyle?: string;               // (320) «ستايل الأنيميشن» of the plan: "" / "auto" = Shaheen picks the one that fits each topic, or one style id for all
   postPic?: boolean;                // (302) «شكل منشورات الخطة»: an AI picture with every post / ad (default no)
   carPics?: number;                 // AI pictures on the first N slides of a carousel: 0 none (default), 1, 2, or 99 = all
   useLogo?: boolean;                // his logo on the designs (default yes)
@@ -59,7 +60,8 @@ export function itemRequest(x: PlanItem, prefs: PlanPrefs | null | undefined, sl
     return { url: "/api/free-motion", body: { useLogo: true, useStyle: true, idea: x.prompt, seconds: 30, aspect: "9:16", dialect, voiceover: prefs?.voiceover !== false, music: true, useIdentity: false, ...(prefs?.voice ? { voice: prefs.voice } : {}) } };
   }
   if (x.format === "anim") {
-    const style = ANIM_IDS[(x.week * 7 + x.day.length + x.topic.length) % ANIM_IDS.length];
+    // (320) his own style for the whole plan, else the one the plan writer chose for this topic, else (older plans) one in turn
+    const style = prefs?.animStyle && ANIM_IDS.includes(prefs.animStyle) ? prefs.animStyle : x.anim && ANIM_IDS.includes(x.anim) ? x.anim : ANIM_IDS[(x.week * 7 + x.day.length + x.topic.length) % ANIM_IDS.length];
     return { url: "/api/free-motion", body: { idea: x.prompt, aspect: "9:16", seconds: 30, dialect, voiceover: prefs?.voiceover !== false, animTool: true, anim: style, ...(prefs?.voice ? { voice: prefs.voice } : {}) } };
   }
   if (x.format === "fpost" || x.format === "fcarousel" || x.format === "fad") {
@@ -108,7 +110,7 @@ export function normaliseWeek(raw: unknown, week: number, slots: Slot[]): PlanIt
     const o = (list[i] ?? {}) as Record<string, unknown>;
     const t = str(o.time, 30);
     const time = TIMES.find((x) => t && (x === t || t.includes(x.slice(0, 4)) || (t.includes("ظهر") && x.includes("ظهر")) || (t.includes("عصر") && x.includes("عصر")) || (t.includes("مساء") && x.includes("مساء")) || (t.includes("11") && x.startsWith("11")))) ?? DEFAULT_TIME[sl.format];
-    return { week, day: sl.day, date: sl.date, time, format: sl.format, pillar: str(o.pillar, 40), job: undefined, topic: str(o.topic, 160), hook: str(o.hook, 200), goal: str(o.goal, 120), prompt: str(o.prompt, 1100), caption: str(o.caption, 900) };
+    return { week, day: sl.day, date: sl.date, time, format: sl.format, pillar: str(o.pillar, 40), job: undefined, topic: str(o.topic, 160), hook: str(o.hook, 200), goal: str(o.goal, 120), prompt: str(o.prompt, 1100), ...(sl.format === "anim" && ANIM_IDS.includes(String(o.anim)) ? { anim: String(o.anim) } : {}), caption: str(o.caption, 900) };
   }).filter((x) => x.topic && x.prompt);
 }
 /** ISO date (yyyy-mm-dd) of the first Saturday of the plan. */

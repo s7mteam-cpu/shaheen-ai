@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { ANIM_STYLES } from "@/lib/animStyles";
 import { useState } from "react";
 import { L, LT } from "@/lib/i18n/ui";
 import { clearPlan, savePlan, savePlanPrefs, setAutoWeekly, tagPlanJob } from "@/app/app/brand/actions";
@@ -215,6 +216,12 @@ export function PlanBoard({ identityName, plan: p0, analysis: a0, cost, weekCost
                 <div className="flex flex-wrap gap-2">{([[false, "بدون صورة"], [true, "مع صورة"]] as [boolean, string][]).map(([v, l]) => <button key={l} type="button" aria-pressed={!!prefs.postPic === v} onClick={() => setPref({ postPic: v })} className={chip(!!prefs.postPic === v)}>{L(l)}{v && (unit.pic ?? 0) > 0 ? ` (+${unit.pic})` : ""}</button>)}</div></div>
               <div className="flex flex-col gap-2"><b>🗂️ {L("صور بالذكاء الاصطناعي بالكاروسيل")}</b>
                 <div className="flex flex-wrap gap-2">{([[0, "بدون صور"], [1, "الشريحة الأولى"], [2, "الأولى والثانية"], [99, "كل الشرائح"]] as [number, string][]).map(([v, l]) => { const on = (Number(prefs.carPics) || 0) === v; const n = Math.min(CAROUSEL_SLIDES, v); return <button key={v} type="button" aria-pressed={on} onClick={() => setPref({ carPics: v })} className={chip(on)}>{L(l)}{n > 0 && (unit.pic ?? 0) > 0 ? ` (+${n * (unit.pic ?? 0)})` : ""}</button>; })}</div></div>
+              <div className="flex flex-col gap-2"><b>🎞️ {L("ستايل الأنيميشن")}</b>
+                <span className="text-[13px] text-subtle">{L("لريلز الأنيميشن بالخطة: شاهين يختار الأنسب لكل موضوع، أو اختر ستايل واحد لكل منشوراتك.")}</span>
+                <select value={prefs.animStyle && prefs.animStyle !== "auto" ? prefs.animStyle : ""} onChange={(e) => setPref({ animStyle: e.target.value })} className="field max-w-[340px] bg-white" aria-label={L("ستايل الأنيميشن")}>
+                  <option value="">{L("✨ شاهين يختار الأنسب لكل موضوع")}</option>
+                  {ANIM_STYLES.map((a) => <option key={a.id} value={a.id}>{a.icon} {L(a.name)}</option>)}
+                </select></div>
               <div className="flex flex-col gap-2"><b>🌌 {L("خلفيات الكاروسيل الجاهز")}</b>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" aria-pressed={bg === "shapes"} onClick={() => pickBg("shapes")} className={chip(bg === "shapes")}>{L("زخارف مصمّمة")}</button>
