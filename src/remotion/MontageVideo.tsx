@@ -3,6 +3,7 @@ import { AbsoluteFill, Audio, Easing, Img, OffthreadVideo, Sequence, interpolate
 import { GraphicView, Words, isLight, panelBackground, themeFor } from "./Graphics";
 import { CAPTION_Y, MFPS, captionLines, cutTimes, faceAt, gradeFilter, introFrames, outroFrames, videoSeconds, type Graphic, type MontageSpec, type Seg } from "./montage";
 import { elsCss } from "./spec";
+import { OpusShot, opusAt, opusFrames } from "./opusFx";
 
 const ease = Easing.bezier(0.22, 1, 0.36, 1);
 
@@ -77,15 +78,30 @@ function Footage({ m }: { m: MontageSpec }) {
     }
   }
   let off = 0;
+  // (310) Opus transitions: each cut gets a real transition; a shot borrows half of it from its own footage before / after, so cuts stay at the same second
+  const segLens = m.segments.map((g) => Math.max(1, Math.round((g.e - g.s) * MFPS)));
+  const cutFx = m.segments.map((_, i) => (i < m.segments.length - 1 ? opusAt(m.opus, i, m.segments.length) : null));
+  const cutLen = cutFx.map((n, i) => (n ? opusFrames(n, MFPS, segLens[i], segLens[i + 1]) : 0));
   return (
     <AbsoluteFill style={{ transform: `translate(${shift}%, ${dy}%) rotate(${rot}deg) scale(${scale})`, transformOrigin: "50% 38%", filter: [gradeFilter(m), blur ? `blur(${blur}px)` : "", glitch].filter((x) => x && x !== "none").join(" ") || "none" }}>
       {m.segments.map((g, i) => {
         const from = Math.round(off * MFPS);
         const len = Math.max(1, Math.round((g.e - g.s) * MFPS));
         off += g.e - g.s;
-        return (
+        const inLen = i > 0 ? cutLen[i - 1] : 0, outLen = cutLen[i];
+        if (!inLen && !outLen) return (
           <Sequence key={i} from={from} durationInFrames={len} premountFor={MFPS}>
             <SegmentVideo m={m} g={g} i={i} />
+          </Sequence>
+        );
+        const before = Math.min(Math.floor(inLen / 2), Math.floor(g.s * MFPS)), after = outLen - Math.floor(outLen / 2);
+        const g2 = { ...g, s: g.s - before / MFPS, e: g.e + after / MFPS };
+        const total = len + before + after;
+        return (
+          <Sequence key={i} from={from - before} durationInFrames={total} premountFor={MFPS}>
+            <OpusShot head={i > 0 ? cutFx[i - 1] : null} headLen={Math.min(inLen, total)} tail={cutFx[i]} tailLen={Math.min(outLen, total)} len={total}>
+              <SegmentVideo m={m} g={g2} i={i} />
+            </OpusShot>
           </Sequence>
         );
       })}
@@ -368,7 +384,7 @@ function ProgressBar({ m, u, frames }: { m: MontageSpec; u: number; frames: numb
 function Sfx({ m }: { m: MontageSpec }) {
   if (!m.sfx) return null;
   const at = (s: number) => Math.max(0, Math.round(s * MFPS));
-  const cuts = m.transition && m.transition !== "none" ? cutTimes(m) : [];
+  const cuts = (m.transition && m.transition !== "none") || m.opus ? cutTimes(m) : [];
   return (
     <>
       {m.titles.map((x, i) => <Sequence key={`t${i}`} from={at(x.at - 0.12)} durationInFrames={20} layout="none"><Audio src={staticFile("sfx/whoosh.mp3")} volume={0.5} /></Sequence>)}

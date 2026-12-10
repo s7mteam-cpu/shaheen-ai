@@ -38,6 +38,7 @@ export type MontageSpec = {
   music?: Music | null;
   // Pro touches (optional so older drafts keep working)
   transition?: Transition;                                       // at every cut / clip change
+  opus?: string;                                                 // (310) a real Opus transition at every cut ("mix" = a different one each cut); old «transition» is then off
   logo?: { path: string; url: string; on: boolean; pos: Corner; box?: { x: number; y: number; w: number } | null } | null;
   emojis?: Emoji[];
   sfx?: boolean;                                                  // whoosh on titles/cuts, pop on emojis

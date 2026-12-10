@@ -28,6 +28,7 @@ import { MontageTimeline, type TSel } from "@/components/app/MontageTimeline";
 import { MontageInspector } from "@/components/app/MontageInspector";
 import { BeatPanel, GrainPicker, StickerPanel, StockSearch } from "@/components/app/MontageExtras";
 import { SITE_GROUPS, SITE_STYLES, lookFor, siteStyleById } from "@/remotion/siteStyles";
+import { OPUS_TRANSITIONS } from "@/remotion/opusList";
 import { BOARD_STYLES, DSTYLES, DSTYLE_BOARD, DARK_BOARDS, CAPTION_STYLES, GRAPHIC_KINDS, LAYOUTS, TRANSITIONS, TITLE_STYLES, EMOJIS, GRADES, MFPS, SUB_LANGS, dimensions, introFrames, montageTexts, setMontageText, totalFrames, videoSeconds, type CaptionPos, type CaptionStyle, type Corner, type GraphicKind, type MontageSpec, type Transition } from "@/remotion/montage";
 import { FontPicker } from "./FontPicker";
 import { Progress } from "@/components/app/Progress";
@@ -557,7 +558,19 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
           </div>
 
           <Sub>{L("الانتقال عند كل قطع")}</Sub>
-          <div className="flex flex-wrap gap-2">{transitions.map(([v, l]) => <button key={v} type="button" aria-pressed={(spec.transition ?? "none") === v} onClick={() => setSpec({ ...spec, transition: v })} className="chip">{L(l)}</button>)}</div>
+          <div className="flex flex-wrap gap-2">{transitions.map(([v, l]) => <button key={v} type="button" aria-pressed={!spec.opus && (spec.transition ?? "none") === v} onClick={() => setSpec({ ...spec, transition: v, opus: undefined })} className="chip">{L(l)}</button>)}</div>
+          {/* (310) the 96 professional transitions of Opus: one for every cut, or a different one at each cut */}
+          <div className="flex flex-col gap-2 rounded-2xl bg-tint p-3">
+            <span className="text-[13.5px] font-bold">✨ {L("انتقالات احترافية")} ({OPUS_TRANSITIONS.length})</span>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" aria-pressed={spec.opus === "mix"} onClick={() => setSpec({ ...spec, opus: "mix", transition: "none" })} className="chip">🎲 {L("منوّع: انتقال مختلف بكل قطع")}</button>
+            </div>
+            <select value={spec.opus && spec.opus !== "mix" ? spec.opus : ""} onChange={(e) => setSpec({ ...spec, opus: e.target.value || undefined, transition: e.target.value ? "none" : spec.transition })} className="field bg-white text-[14px]" aria-label={L("انتقالات احترافية")}>
+              <option value="">{L("اختر انتقال واحد لكل القطعات…")}</option>
+              {OPUS_TRANSITIONS.map(([v, l]) => <option key={v} value={v}>{L(l)}</option>)}
+            </select>
+            <span className="text-[12px] text-subtle">{L("انتقال حقيقي بين اللقطتين، والمعاينة فوق تتحدث على طول.")}</span>
+          </div>
 
           <Sub>{L("ستايل النصوص على الفيديو")}</Sub>
           <div className="flex flex-wrap gap-2">{TITLE_STYLES.map(([v, l]) => <button key={v} type="button" aria-pressed={spec.titles.length > 0 && spec.titles.every((t) => (t.style ?? "pill") === v)} onClick={() => setSpec({ ...spec, titles: spec.titles.map((t) => ({ ...t, style: v })) })} className="chip">{L(l)}</button>)}</div>

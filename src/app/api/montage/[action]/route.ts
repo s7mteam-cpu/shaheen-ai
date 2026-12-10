@@ -1,5 +1,6 @@
 import { DIALECT_NAME, pickVoice, typeToGA, withTone, type VoiceItem } from "@/lib/voiceMatch";
 import { audioKind } from "@/lib/server/gvoice";
+import { cleanOpus } from "@/remotion/opusList";
 import { NextResponse } from "next/server";
 import { extraPricing } from "@/lib/server/pricing";
 import { resolveTerrain } from "@/lib/server/maptiler";
@@ -117,6 +118,7 @@ function sanitize(base0: MontageSpec, s: Partial<MontageSpec>, userId = ""): Mon
     videoVolume: typeof s.videoVolume === "number" ? clamp(s.videoVolume, 0, 1) : base.videoVolume ?? 1,
     vo: s.vo === null ? null : base.vo ? { ...base.vo, url: "", on: s.vo ? !!s.vo.on : base.vo.on } : null,
     transition: ok(TRANSITIONS, s.transition) ?? base.transition ?? "none",
+    opus: "opus" in (s as object) ? cleanOpus((s as { opus?: unknown }).opus) : cleanOpus(base.opus), // (310) the Opus transitions
     logo: (() => {
       // the customer may add their own logo in the studio (an upload of theirs), move and resize it
       const path = typeof s.logo?.path === "string" && userId && s.logo.path.startsWith(`${userId}/`) && !s.logo.path.includes("..") ? s.logo.path : base.logo?.path;
