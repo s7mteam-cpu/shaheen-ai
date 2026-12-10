@@ -100,11 +100,31 @@ export const OPUS_TRANSITIONS: [string, string, number][] = [
 const NAMES = new Set(OPUS_TRANSITIONS.map((x) => x[0]));
 /** «🎲 منوّع»: short, lively ones that suit a reel (no long or text-drawing ones) */
 export const OPUS_MIX = ["push-blur:whip", "iris", "blob", "zoom:snap", "tear", "flash:plain", "glitch", "ripple", "bands", "diagonal", "push-blur", "dots", "xray", "wipe:soft", "zoom", "iris:ring", "diagonal:band", "blinds", "scan:tear", "shockwave", "portal", "expand", "strip:shutter", "dots:halftone", "ball", "stripes", "flip", "wave", "slide", "bar"];
-export const cleanOpus = (v: unknown): string | undefined => (v === "mix" || (typeof v === "string" && NAMES.has(v)) ? (v as string) : undefined);
+/** (315) Shaheen picks the transitions: the customer only says «with transitions» or not, and the video's feel decides the family */
+export const OPUS_MOODS = {
+  calm: ["fade", "wipe:soft", "blob:fog", "bands", "iris:bloom", "dots:bokeh", "slide", "bands:line", "flash"],
+  energetic: ["push-blur:whip", "zoom:snap", "shockwave", "flash:plain", "diagonal:band", "glitch", "expand", "bar", "push-blur", "scan:tear", "ripple", "stripes"],
+  elegant: ["fade", "iris:ring", "wipe:soft", "bands:center", "strip:shutter", "flash", "blinds:open", "slide", "iris:medallion"],
+  playful: ["blob", "ball", "dots", "wave", "tear", "flip", "iris:marker", "brush", "blob:bubble", "stripes"],
+  tech: ["glitch", "scan", "mosaic", "xray", "crt:on", "dots:halftone", "bands:rows", "scan:tear", "tracking"],
+  story: ["page-turn", "wipe:brush", "brush", "blob:ink", "tear:peel", "occluder:clouds", "fade", "iris"],
+} as const;
+export type OpusMood = keyof typeof OPUS_MOODS;
+export const MOOD_IDS = Object.keys(OPUS_MOODS) as OpusMood[];
+export const MOOD_AR: Record<OpusMood, string> = { calm: "هادي", energetic: "حماسي", elegant: "فخم", playful: "مرح", tech: "تقني", story: "قصصي" };
+const AUTO = /^auto:(calm|energetic|elegant|playful|tech|story)(?::(\d{1,2}))?$/;
+export const cleanMood = (v: unknown): OpusMood => (MOOD_IDS.includes(v as OpusMood) ? (v as OpusMood) : "elegant");
+/** "auto:<mood>" (Shaheen picks, a different one at each cut), "auto:<mood>:<n>" (another round of the same family), "mix", or one name */
+export const cleanOpus = (v: unknown): string | undefined => (v === "mix" || (typeof v === "string" && (NAMES.has(v) || AUTO.test(v))) ? (v as string) : undefined);
+export const opusMoodOf = (opus: string | undefined): OpusMood | null => { const m = AUTO.exec(opus ?? ""); return m ? (m[1] as OpusMood) : null; };
+/** the next round of the same family («🎲 غيّر») */
+export const opusNext = (opus: string | undefined): string => { const m = AUTO.exec(opus ?? ""); return m ? `auto:${m[1]}:${(Number(m[2] ?? 0) + 1) % 50}` : "auto:elegant:1"; };
 
 /** the transition at cut number i (0 = between the first and the second shot), or null */
 export function opusAt(opus: string | undefined, i: number, seed = 0): string | null {
   if (!opus) return null;
+  const m = AUTO.exec(opus);
+  if (m) { const list = OPUS_MOODS[m[1] as OpusMood]; return list[(i * 7 + Number(m[2] ?? 0) * 3) % list.length]; }
   if (opus !== "mix") return NAMES.has(opus) ? opus : null;
   return OPUS_MIX[(i * 7 + seed) % OPUS_MIX.length];
 }

@@ -6,7 +6,7 @@
 import { levelGain } from "./fxpro.mjs";
 import { animNote } from "./animstyles.mjs";
 import { fxJob } from "./fxflow.mjs";
-import { applyOpus, cleanOpusItems, cleanOpusCuts } from "./opuslay.mjs";
+import { applyOpus, cleanMood, moodCuts, spread } from "./opuslay.mjs";
 import { skillFor, skillNote, joinTeam } from "./skills.mjs";
 import { sceneSfx } from "./sfxgen.mjs";
 import { layMine } from "./fxclips.mjs";
@@ -274,6 +274,7 @@ const PLAN_SYSTEM = () => `أنت مونتير محترف لريلز السوش�
  "graphics": [{"kind":"timer","at":0,"dur":3,"text":"","hl":"","sub":""}],  // مشاهد رسوم متحركة تشرح الكلام، "at" بتوقيت الفيديو الأصلي عند بداية الجملة، dur مثل مدة الجملة (2-5 ثواني). الأنواع: headline{text,hl,sub} عنوان كبير يطلع كلمة كلمة | timer{text,hl,sub} ساعة تدور (لما يذكر وقت أو سرعة) | counter{value,suffix,text} رقم يعدّ (أرقام ونسب) | steps{text,items[{label,icon}]} خطوات مرقّمة | checklist{text,items[{label}]} قائمة صح | compare{text,bad,good} الغلط مقابل الصح | icon{icon أو emoji,text,sub} أيقونة كبيرة مع جملة | flow{items[{icon,label}] من 2 إلى 3,text} أيقونات بينها أسهم (فكرة ← أداة ← نتيجة) | bars{text,suffix,items[{label,value}]} أعمدة | donut{value 0-100,text} دائرة نسبة | line{text,values[]} خط بياني | quote{text,sub} اقتباس | arrow{text} سهم يأشّر تحت. headline/quote/arrow تقبل fx: marker|circle|underline|typewriter (تأثير على كلمة hl). ومشاهد إضافية: cube{text,items[{label,icon}]} مكعب 3D يدور | globe{text} كرة أرضية | text3d{text,sub} نص 3D | plot{text,hl sin|cos|x2|linear|exp} رسم دالة | geometry{shape triangle|square|circle|hexagon,text,items[{label}],sub} | burst{text,icon} ختم «تم» مع انفجار (للإنجازات والنتائج) | confetti{text} احتفال (للعروض والمناسبات) | dotgrid{text,value} شبكة نقاط | sketchbars{text,items[{label,value}]} رسم بياني مرسوم باليد. وتجارية: price{text,values[السعر القديم,الجديد],suffix العملة,sub} | offer{value نسبة الخصم,hl,text,sub} | menu{text,items[{label,value السعر}],suffix} | rating{value نجوم 1-5,suffix مثل "4.9",text} | testimonial{text رأي العميل,sub اسمه,value نجوم} | contact{text,items[{label: "واتساب: 9xxxxxxx",icon phone|pin|chat}]} | hours{text,items[{label: "السبت-الخميس: 9ص-10م"}]} | specs{text,items[{label,value,icon}]} | appointment{text,value رقم اليوم 0-4,sub} | beforeafter{text,bad,good} | countdown{text,value ثواني,sub} | delivery{text,sub} | dish{emoji,text,sub} طبق بالبخار | shine{emoji,text,sub} لمعة على منتج | mist{text,sub} عطر ورذاذ | ecg{value,suffix,text} نبض | flight{items[{label من},{label إلى}],text} رحلة | scales{items[{label},{label}],text,value} ميزان | shutter{text} فلاش كاميرا | giftbox{text,sub} هدية تنفتح | house{text,sub} بيت ومفتاح | ring{value,text,icon} حلقة تقدم | map{text اسم المحل أو المنطقة,sub العنوان أو "حياكم"} خريطة ودبوس الموقع | route{items[{label من},{label إلى}],text,sub المدة مثل "15 دقيقة"} طريق يمشي على الخريطة. وللمحتوى التعليمي: definition{text المصطلح,sub المعنى,hl كلمة صغيرة فوق مثل "تعريف"} | quiz{text السؤال,items[{label}] 2-4 اختيارات,value رقم الجواب الصح من 1} | truefalse{text العبارة,value 1 صح أو 0 خطأ,sub التوضيح} | timeline{text,items[{label,icon}] 3-5 بالترتيب} | cycle{text,items[{label,icon}] 3-5 مراحل تتكرر} | mindmap{text الفكرة الرئيسية,items[{label,icon}] 3-6 فروع} | proscons{text,items[{label,value 1 ميزة أو 0 عيب}]} | equation{text معادلة بمسافات بين الرموز مثل "2 + 3 = 5",sub} | fraction{values[البسط,المقام],text} | vocab{text الكلمة,hl النطق,sub المعنى,good جملة مثال} | pyramid{text,items[{label}] من القاعدة للقمة 3-5} | table{text العنوان,items[{label: "البند: القيمة"}] 2-6} | fillblank{text جملة فيها ___ مكان الفراغ,good الجواب,sub}. الأيقونات: check,x,leaf,bread,bowl,heart,star,bolt,clock,phone,chat,gift,cart,tag,chart,shield,sparkle,pin,users,drop,book,bulb,video,camera,mic,money,rocket,target,brain,scissors,play,question,trophy,calendar,laptop,grad,eye,lock. بالشاشة المقسومة أو circle أو corner أو card أو dynamic: حط مشهد لأغلب الأفكار المهمة (مشهد كل 4-8 ثواني تقريباً)، والباقي تنعرض فيه كلمات المتكلم تلقائياً. بملء الشاشة: مشاهد قليلة (2-4) للأرقام والخطوات بس. النصوص من الكلام نفسه، قصيرة ومركّزة
  "graphics" (نوع إضافي، 311): {"kind":"opus","oid":"","otexts":[""],"at":0,"dur":4}  // حركة احترافية جاهزة من مكتبة Opus. استخدم 1 إلى 3 بالفيديو كله بس، لما تناسب الكلام فعلاً (رقم أو إحصائية أو عنوان قوي أو عرض أو مقارنة)، ولا تكررها. otexts نصوص قصيرة جداً (1-4 كلمات) بنفس لغة كلام الفيديو (عربي أو إنجليزي أو غيرها) بنفس ترتيب أسماء النصوص المكتوبة جنب الحركة. اختر oid من هالقائمة فقط:
 ${OPUS_AI_TEXT}
+ "transition_mood": "calm|energetic|elegant|playful|tech|story",  // إحساس الفيديو (هادي، حماسي، فخم، مرح، تقني، قصصي): المنصة تختار انتقالات بين اللقطات من هالعائلة
  "emojis": [{"e":"🔥","at":0,"dur":1.5}]  // إيموجي قليلة (3-6) عند لحظات مناسبة، "at" بتوقيت الفيديو الأصلي. للمحتوى الديني أو الجاد استخدم إيموجي محترمة قليلة (🤲 💡 ✅) أو لا شيء
 }
 إذا وصلتك صور من الفيديو (مع توقيتها): استخدمها لتفهم المحتوى، واختر أحلى اللقطات وأوضحها، واكتب عناوين تصف اللي يبين بالصورة (مثلاً اسم الطبق أو المنتج) بدون مبالغة.
@@ -517,7 +518,7 @@ async function analyzeMontage(job) {
       intro: { on: cards && !!plan?.intro?.on, title: String(plan?.intro?.title || kit?.business_name || "").slice(0, 60), subtitle: String(plan?.intro?.subtitle ?? "").slice(0, 60) },
       outro: { on: cards && (!!plan?.outro?.on || (!speech && !!kit)), title: String(plan?.outro?.title || "تابعنا للمزيد").slice(0, 60), subtitle: String(plan?.outro?.subtitle || kit?.handle || "").slice(0, 60) },
       music: null,
-      transition: "none", opus: local.length > 1 ? "mix" : undefined, // (311) real Opus transitions, a different one at each cut (the old cut effects stay in the studio)
+      transition: "none", opus: local.length > 1 && job.input.transitions !== false ? `auto:${cleanMood(plan?.transition_mood)}` : undefined, // (315) the customer says only «with transitions» or not; Shaheen picks the family that fits the feel, a different one at each cut
       logo: kit?.logo_url ? { path: kit.logo_url, url: "", on: true, pos: "tl" } : null,
       face, track: face.length >= 3 && meta.width > meta.height * 1.05 && aspect !== "16:9",
       grade: ["none", "natural", "vivid", "warm", "cinematic", "pop", "reels", "luxury", "cool", "sunset", "bw"].includes(plan?.grade) ? plan.grade : "natural",
@@ -1344,6 +1345,8 @@ async function gemFlowJob(job) {
 - علّم المشهد الذي فيه المقاطع في SCENES بـ "clips":true.
 في الصفحة نفسها: اترك أماكن الصناديق فاضية تماماً في أوقاتها (لا نص ولا بطاقة ولا إطار فوقها أو تحتها)، وخلفية ذلك المشهد هادئة، وأي عنوان لمقطع اكتبه خارج صندوقه (فوقه أو تحته) وفي نفس ثوانيه.`;
   const ideaFull = (contactsTxt ? `${idea}\nحسابات التواصل (تظهر كما هي): ${contactsTxt}` : idea) + photoTxt + clipTxt;
+  // (315) «انتقالات احترافية»: the platform lays a real transition at the start of every scene, so the designer cuts cleanly between scenes (no two transitions on top of each other)
+  const cutNote = cust && inp.transitions === true ? "تعليمات المنصة (مهمة): المنصة تضيف بنفسها انتقالاً احترافياً بين كل مشهد والذي يليه، بالضبط عند بداية كل مشهد. لذلك اجعل الانتقال بين المشاهد قطعاً نظيفاً مباشراً: لا تلاشي ولا مسح ولا انزلاق ولا تكبير يعبر من مشهد لآخر، ولا عنصر يبقى ظاهراً من المشهد السابق. داخل كل مشهد حرّك كما تشاء، وابدأ دخول العناصر بعد نحو 0.4 ثانية من بداية المشهد، واترك عناصر المشهد ظاهرة ثابتة حتى آخر لحظة فيه بلا حركة خروج (انتقال المنصة هو اللي يُخرجها).\n\n" : "";
   const voiceIn = inp.voice && typeof inp.voice.id === "string" ? inp.voice : null;
   let vo = null, musicBuf = null, sentsOrig = [];
   const workDir = join(here, ".free"); await mkdir(workDir, { recursive: true });
@@ -1391,7 +1394,7 @@ async function gemFlowJob(job) {
     let retry = "", page = "";
     for (let attempt = 1; attempt <= 2; attempt++) { // a third try only when the first two had a serious defect (the loop stops as soon as a page passes)
       await stage(`يبني التصميم (Gemini) · محاولة ${attempt}…`, 25 + attempt * 10);
-      const g = await geminiHtml({ plan, idea: ideaFull, retry, model: inp.model, images: [...(photoRes?.thumbs ?? []), ...(styleIn?.images ?? [])], ...(shots || skillTxt || styleIn || animTxt || refsRes ? { user: geminiPrompt(plan, ideaFull, retry) + (siteRes ? shotNote(inp.aspect, !!shots.data.logo) : "") + (photoRes ? (photoRes.stock ? stockNote(photoRes.labels) : photoNote(photoRes.labels, inp.aspect)) : "") + animTxt + styleNote(styleIn) + skillNote(skillTxt) + (refsRes?.txt ?? "") } : {}) });
+      const g = await geminiHtml({ plan, idea: ideaFull, retry, model: inp.model, images: [...(photoRes?.thumbs ?? []), ...(styleIn?.images ?? [])], ...(shots || skillTxt || styleIn || animTxt || refsRes || cutNote ? { user: cutNote + geminiPrompt(plan, ideaFull, retry) + (siteRes ? shotNote(inp.aspect, !!shots.data.logo) : "") + (photoRes ? (photoRes.stock ? stockNote(photoRes.labels) : photoNote(photoRes.labels, inp.aspect)) : "") + animTxt + styleNote(styleIn) + skillNote(skillTxt) + (refsRes?.txt ?? "") } : {}) });
       // SECURITY: the raw answer is checked BEFORE anything reads or opens it; a page with forbidden code is never prepared, opened or recorded
       g.html = normalizeLibs(g.html);
       const unsafe0 = unsafeHtml(g.html);
@@ -1449,6 +1452,22 @@ async function gemFlowJob(job) {
       if (laid) { await writeFile(outFile, await readFile(laid)); await rm(laid, { force: true }); mineKept = mc.map(({ file, ...m }) => m); console.log(`motion clips laid ${mineKept.length}`); }
       for (const m of mc) await rm(m.file, { force: true }).catch(() => {});
     }
+    // (315) «انتقالات احترافية»: one family that fits the video's feel, a real transition at the start of every scene (the designer cut cleanly there)
+    let transKeep = null;
+    if (cust && inp.transitions === true) {
+      const starts = (Array.isArray(meta.plan?.scenes) ? meta.plan.scenes : []).slice(1).map((x) => Number(x?.start));
+      const times = spread(starts, seconds, 2);
+      if (times.length) {
+        await stage("يضيف الانتقالات…", 88);
+        const odir = await mkdtemp(join(tmpdir(), "opus-"));
+        try {
+          const mood = cleanMood(meta.plan?.mood);
+          const laid = await applyOpus({ video: outFile, cuts: moodCuts(times, mood, 0), items: [], W, H, fps: 30, dir: odir, ff, countFrames, r: opusR, seconds });
+          if (laid) { await writeFile(outFile, await readFile(laid)); transKeep = { on: true, mood, v: 0, at: times }; console.log(`gem transitions laid ${times.length} (${mood})`); }
+        } catch (e) { console.error("gem transitions skipped", e?.message ?? e); }
+        finally { await rm(odir, { recursive: true, force: true }); }
+      }
+    }
     let finalFile = outFile; let sfxKeep = [];
     if (vo) {
       await stage("يركّب الصوت والموسيقى…", 92);
@@ -1473,7 +1492,7 @@ async function gemFlowJob(job) {
     if (up.error) throw new Error(`upload: ${up.error.message}`);
     await db.storage.from("results").upload(`${base}.html`, Buffer.from(page), { contentType: "text/html", upsert: true });
     if (cust) {
-      await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(meta.plan?.title || inp.brand?.name || "تصميم مبتكر").slice(0, 80), input: { ...inp, mode: "done", cseconds: seconds, gem: { htmlPath: `${base}.html`, mine: mineKept, sfx: sfxKeep, voicePath: vo?.path ?? null, musicPath: musicBuf ? `${base}.music.mp3` : null, scenes: vo ? (meta.plan?.scenes ?? []).map((x, i) => ({ start: x.start, end: x.end, text: String(sentsOrig[i] ?? x.narration ?? "").slice(0, 300) })) : null, model: meta.attempts.at(-1)?.model ?? null, usage: meta.attempts.map((a) => a.usage ?? null), timings: meta.timings, ...(shots ? { shots: shots.paths, ...(shots.stockQ ? { stockQ: shots.stockQ } : {}) } : {}), ...(logoLay ? { logo: { path: inp.logoPath, box: { x: logoLay.x, y: logoLay.y, w: logoLay.w } } } : {}) } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: now() }).eq("id", job.id);
+      await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(meta.plan?.title || inp.brand?.name || "تصميم مبتكر").slice(0, 80), input: { ...inp, mode: "done", cseconds: seconds, gem: { htmlPath: `${base}.html`, trans: transKeep, mine: mineKept, sfx: sfxKeep, voicePath: vo?.path ?? null, musicPath: musicBuf ? `${base}.music.mp3` : null, scenes: vo ? (meta.plan?.scenes ?? []).map((x, i) => ({ start: x.start, end: x.end, text: String(sentsOrig[i] ?? x.narration ?? "").slice(0, 300) })) : null, model: meta.attempts.at(-1)?.model ?? null, usage: meta.attempts.map((a) => a.usage ?? null), timings: meta.timings, ...(shots ? { shots: shots.paths, ...(shots.stockQ ? { stockQ: shots.stockQ } : {}) } : {}), ...(logoLay ? { logo: { path: inp.logoPath, box: { x: logoLay.x, y: logoLay.y, w: logoLay.w } } } : {}) } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: now() }).eq("id", job.id);
     }
   } catch (e) { console.error("gemini flow failed", e?.message ?? e); meta.error = String(e?.message ?? e).slice(0, 400); if (cust) { await fail(job, e); } }
   finally {
@@ -1636,16 +1655,23 @@ async function gemEditJob(job) {
       for (const m of mc) await rm(m.file, { force: true }).catch(() => {});
       mineNow = mc.map(({ file, ...m }) => m);
     }
-    // (313) «حركات وانتقالات Opus»: as he left them in the studio (undefined = the ones of the last version), laid on the picture before the sound goes in
-    const opusItems = cleanOpusItems(inp.opus === undefined ? g.opus : inp.opus, seconds), opusCuts = cleanOpusCuts(inp.ocuts === undefined ? g.ocuts : inp.ocuts, seconds);
-    const opusCol = inp.ocol && typeof inp.ocol === "object" ? inp.ocol : (g.ocol ?? {});
-    if (opusItems.length || opusCuts.length) {
-      await stage("يركّب الحركات والانتقالات…", 80);
-      const odir = await mkdtemp(join(tmpdir(), "opus-"));
-      try {
-        const laid = await applyOpus({ video: outFile, items: opusItems, cuts: opusCuts, W, H, fps: 30, colors: opusCol, dir: odir, ff, countFrames, r: opusR, seconds });
-        if (laid) await writeFile(outFile, await readFile(laid));
-      } finally { await rm(odir, { recursive: true, force: true }); }
+    // (315) «انتقالات احترافية»: the same scenes as the first version; in the studio he may only turn them off / on or try another round (🎲)
+    let transKeep = g.trans && typeof g.trans === "object" && Array.isArray(g.trans.at) ? g.trans : null;
+    if (transKeep) {
+      const on = typeof inp.transOn === "boolean" ? inp.transOn : transKeep.on !== false;
+      const v = Number.isInteger(inp.transV) && inp.transV >= 0 && inp.transV < 50 ? inp.transV : (Number(transKeep.v) || 0);
+      const newAt = Array.isArray(voiceDone?.scenes) ? voiceDone.scenes.slice(1).map((x) => Number(x?.start)).filter(Number.isFinite) : null; // a new narration moved the scenes
+      transKeep = { ...transKeep, on, v, ...(newAt?.length ? { at: newAt } : {}) };
+      const times = on ? spread(transKeep.at, seconds, 2) : [];
+      if (times.length) {
+        await stage("يضيف الانتقالات…", 80);
+        const odir = await mkdtemp(join(tmpdir(), "opus-"));
+        try {
+          const laid = await applyOpus({ video: outFile, cuts: moodCuts(times, transKeep.mood, v), items: [], W, H, fps: 30, dir: odir, ff, countFrames, r: opusR, seconds });
+          if (laid) await writeFile(outFile, await readFile(laid));
+        } catch (e) { console.error("gem edit transitions skipped", e?.message ?? e); }
+        finally { await rm(odir, { recursive: true, force: true }); }
+      }
     }
     let finalFile = outFile; let voicePath = null;
     const useVoice = voiceDone?.path ?? g.voicePath;
@@ -1680,7 +1706,7 @@ async function gemEditJob(job) {
     const up = await db.storage.from("results").upload(`${base}.mp4`, await readFile(finalFile), { contentType: "video/mp4", upsert: true });
     if (up.error) throw new Error(`upload: ${up.error.message}`);
     await db.storage.from("results").upload(`${base}.html`, Buffer.from(page), { contentType: "text/html", upsert: true });
-    await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(src.title ?? "تصميم مبتكر").slice(0, 80), input: { ...src.input, mode: "done", gem: { ...g, mine: mineNow, opus: opusItems, ocuts: opusCuts, ocol: { bg: /^#[0-9a-fA-F]{6}$/.test(String(opusCol.bg)) ? opusCol.bg : undefined, text: /^#[0-9a-fA-F]{6}$/.test(String(opusCol.text)) ? opusCol.text : undefined, accent: /^#[0-9a-fA-F]{6}$/.test(String(opusCol.accent)) ? opusCol.accent : undefined }, ...(Array.isArray(inp.sfxList) ? { sfx: inp.sfxList } : {}), usage: editUsage, htmlPath: `${base}.html`, voicePath, ...(voiceDone?.scenes ? { scenes: voiceDone.scenes } : {}), edited: true, logo: logoKeep, musicOff: inp.musicOff === true, mix: mixIn } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: now() }).eq("id", job.id);
+    await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(src.title ?? "تصميم مبتكر").slice(0, 80), input: { ...src.input, mode: "done", gem: { ...g, mine: mineNow, trans: transKeep, ...(Array.isArray(inp.sfxList) ? { sfx: inp.sfxList } : {}), usage: editUsage, htmlPath: `${base}.html`, voicePath, ...(voiceDone?.scenes ? { scenes: voiceDone.scenes } : {}), edited: true, logo: logoKeep, musicOff: inp.musicOff === true, mix: mixIn } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: now() }).eq("id", job.id);
   } catch (e) { console.error("gemini edit failed", e?.message ?? e); await fail(job, e); }
   finally { for (const f of [outFile, mixed, vf, mf, join(workDir, `gev2-${job.id}.mp3`), join(workDir, `gec-${job.id}.mp4`)]) await rm(f, { force: true }); }
 }

@@ -108,6 +108,7 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
   const pickStyle = (id: string) => setStyles((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id].slice(-2))); // up to two: they are merged into one look
   const [styleDesc, setStyleDesc] = useState("");
   const [captions, setCaptions] = useState(true);
+  const [trans, setTrans] = useState(true); // (315) «انتقالات احترافية»: Shaheen picks them, the customer only says yes or no
   const [useIdentity, setUseIdentity] = useState(hasKit);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -189,7 +190,7 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
     e.preventDefault();
     if (!video || busy) return;
     setBusy(true); setErr("");
-    const r = await fetch("/api/free-montage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ video: video.path, seconds: Math.ceil(video.seconds), limit, notes, styles, styleDesc, depth, captions, useIdentity, behind: behind && behindCost >= 0, aiImages: aiImages && imagesCost >= 0, clips: aiImages && clips && imagesCost >= 0, ...(aiImages && imagesCost >= 0 ? { picN: picCount, ...(clips ? { clipN: clipCount } : {}) } : {}), sfx, moves, tight, ...(wantBg ? { bg: bgText.trim() } : {}), music: music && !ownMusic && musicCost >= 0, ...(ownMusic ? { musicFile: ownMusic.path } : {}), myClips: mine.map((x) => ({ path: x.path, note: x.note.trim() })), hold, cleanVoice, ...(ref ? { refVideo: ref.path } : {}), photos: photos.map((x) => ({ path: x.path, note: x.note })) }) }).catch(() => null);
+    const r = await fetch("/api/free-montage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ video: video.path, seconds: Math.ceil(video.seconds), limit, notes, styles, styleDesc, depth, captions, transitions: trans, useIdentity, behind: behind && behindCost >= 0, aiImages: aiImages && imagesCost >= 0, clips: aiImages && clips && imagesCost >= 0, ...(aiImages && imagesCost >= 0 ? { picN: picCount, ...(clips ? { clipN: clipCount } : {}) } : {}), sfx, moves, tight, ...(wantBg ? { bg: bgText.trim() } : {}), music: music && !ownMusic && musicCost >= 0, ...(ownMusic ? { musicFile: ownMusic.path } : {}), myClips: mine.map((x) => ({ path: x.path, note: x.note.trim() })), hold, cleanVoice, ...(ref ? { refVideo: ref.path } : {}), photos: photos.map((x) => ({ path: x.path, note: x.note })) }) }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
     setBusy(false);
     if (!r || !r.ok || !d?.jobId) { setErr(L(d?.error ?? "تعذّر بدء المونتاج.")); return; }
@@ -320,6 +321,7 @@ export function FxStart({ costPerMinute, minCost = 0, balance, hasKit, maxSecond
       </div>}
       {behindCost >= 0 && <label className="flex items-start gap-3"><input type="checkbox" checked={behind} onChange={(e) => setBehind(e.target.checked)} className="mt-1 h-5 w-5" /><span className="text-[15px]">{L("عناصر ورا المتحدث ✨")}{behindCost > 0 ? ` (+${behindCost} ${L("ريشة لكل دقيقة")})` : ""}<span className="block text-[12px] text-subtle">{L("شاهين يقصّك من الخلفية ويحط كلمات وأشكال كبيرة وراك، فتطلع بعمق حقيقي. ياخذ وقت أطول، وفيديوك يمر على خدمة قص خارجية.")}</span></span></label>}
       <label className="flex items-center gap-3"><input type="checkbox" checked={captions} onChange={(e) => setCaptions(e.target.checked)} className="h-5 w-5" /><span className="text-[15px]">{L("ترجمة عربية متحركة كلمة كلمة")}</span></label>
+      <label className="flex items-start gap-3"><input type="checkbox" checked={trans} onChange={(e) => setTrans(e.target.checked)} className="mt-1 h-5 w-5" /><span className="text-[15px]">{L("انتقالات احترافية")} ✨<span className="block text-[12px] text-subtle">{L("شاهين يختار الانتقالات اللي تناسب جو الفيديو، وتطلع عند القطعات: لما يقص السكتات، وعند الصور والمقاطع اللي تغطي الشاشة.")}</span></span></label>
       {hasKit && <label className="flex items-center gap-3"><input type="checkbox" checked={useIdentity} onChange={(e) => setUseIdentity(e.target.checked)} className="h-5 w-5" /><span className="text-[15px]">{L("استخدم ألوان هويتي")}</span></label>}
       {err && <p className="text-[14px] text-red-700">{err}</p>}
       <button disabled={busy || uploading || !video || !descOk || balance < cost} className="btn btn-gold py-3.5 text-[16px]">{busy ? L("لحظات…") : `✨ ${L("ابدأ المونتاج")} (${video ? "" : `${L("من")} `}${cost} ${L("ريشة")})`}</button>

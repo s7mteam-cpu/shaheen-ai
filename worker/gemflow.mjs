@@ -32,7 +32,7 @@ Answer with ONE JSON object only, no markdown: {"title":"","text":"","scenes":[{
 export async function planVideo({ idea, seconds, brand, mode, dialectLabel }) {
   const withScenes = mode === "scenes" || mode === "full";
   const out = await claude({
-    system: (mode === "full" ? EDITOR_FULL : withScenes ? EDITOR_SCENES : EDITOR) + (dialectLabel ? `\nThe spoken narration (and the "text") must be written in this Arabic dialect, simple and clear, in clean "white" spelling close to standard Arabic: ${dialectLabel}.` : ""),
+    system: (mode === "full" ? EDITOR_FULL : withScenes ? EDITOR_SCENES : EDITOR) + '\nAlso put in the same JSON object a "mood" key: the feel of this video, exactly one of calm, energetic, elegant, playful, tech, story.' + (dialectLabel ? `\nThe spoken narration (and the "text") must be written in this Arabic dialect, simple and clear, in clean "white" spelling close to standard Arabic: ${dialectLabel}.` : ""),
     user: `<brief>\n${String(idea).slice(0, 3600)}\n</brief>\nVideo length: ${seconds} seconds.\nBusiness name: ${brand || "not given"}`,
     maxTokens: mode === "full" ? 5000 : withScenes ? 3500 : 1500, model: process.env.GEM_DIRECTOR_MODEL || process.env.FREE_MODEL || "claude-sonnet-5-5", signal: AbortSignal.timeout(120_000),
   });
@@ -43,7 +43,7 @@ export async function planVideo({ idea, seconds, brand, mode, dialectLabel }) {
   let scenes = (Array.isArray(j.scenes) && withScenes ? j.scenes : []).slice(0, 14).map((x) => ({ narration: clean(x.narration, 300), onScreen: (Array.isArray(x.onScreen) ? x.onScreen : []).slice(0, 3).map((t) => clean(t, 60)).filter(Boolean), visual: mode === "full" ? clean(x.visual, 400) : "", photo: withScenes && /^[a-z][a-z0-9 ',-]{2,58}$/i.test(String(x.photo ?? "").trim()) ? String(x.photo).trim() : "", w: Math.max(1, Number(x.end) - Number(x.start) || 5) }));
   if (scenes.length < 2) scenes = [];
   else { const total = scenes.reduce((t, x) => t + x.w, 0); let at = 0; scenes = scenes.map((x, i) => { const len = (x.w / total) * seconds; const o = { n: i + 1, start: Math.round(at * 10) / 10, end: i === scenes.length - 1 ? seconds : Math.round((at + len) * 10) / 10, narration: x.narration, onScreen: x.onScreen, visual: x.visual, ...(x.photo ? { photo: x.photo } : {}) }; at += len; return o; }); }
-  return { title: clean(j.title, 80), text, seconds, scenes };
+  return { title: clean(j.title, 80), text, seconds, scenes, mood: ["calm", "energetic", "elegant", "playful", "tech", "story"].includes(j.mood) ? j.mood : "elegant" };
 }
 
 const RULES0 = `أنت مصمم موشن جرافيك محترف. ستصلك فكرة فيديو ونص جاهز ومدة بالثواني. أنت من يقرر كل شيء بصريًا: الألوان، الأسلوب، عدد المشاهد، الحركة. صمّم الفيديو كملف HTML واحد، وأعطني الكود كاملًا فقط داخل كتلة واحدة (\`\`\`html) بدون أي شرح.

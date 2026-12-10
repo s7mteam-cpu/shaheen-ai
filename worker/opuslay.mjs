@@ -36,7 +36,24 @@ function cleanOpusCuts(v, seconds) {
   return out.sort((a, b) => a.t - b.t);
 }
 const cutFrames = (name, fps) => Math.max(6, Math.min(Math.round(((CUTS[name] ?? 15) * fps) / 30), Math.round(fps * 1.4)));
-export { cleanOpusItems, cleanOpusCuts };
+const MOODS = IDS.moods ?? {};
+export const MOOD_IDS = Object.keys(MOODS);
+export const cleanMood = (v) => (MOOD_IDS.includes(v) ? v : "elegant");
+/** (315) Shaheen picks: the transitions of one family (the video's feel) at the given seconds, a different one at each, round v of the family */
+function moodCuts(times, mood, v = 0) {
+  const list = MOODS[cleanMood(mood)] ?? ["fade"];
+  return (Array.isArray(times) ? times : []).map((t, i) => ({ t: Number(t), name: list[(i * 7 + (Number(v) || 0) * 3) % list.length] }));
+}
+/** seconds far enough apart (and from the ends) to hold a transition, at most n */
+function spread(times, seconds, gap = 2.5, n = 10) {
+  const out = [];
+  for (const t of [...new Set((times ?? []).map((x) => Math.round(Number(x) * 100) / 100))].filter((t) => Number.isFinite(t) && t >= 1 && t <= seconds - 1).sort((a, b) => a - b)) {
+    if (out.length && t - out.at(-1) < gap) continue;
+    out.push(t); if (out.length >= n) break;
+  }
+  return out;
+}
+export { cleanOpusItems, cleanOpusCuts, moodCuts, spread };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const col = (v, d) => (typeof v === "string" && HEX.test(v) ? v : d);

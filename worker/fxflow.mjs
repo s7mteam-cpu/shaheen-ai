@@ -2,7 +2,7 @@
 // Listening (word-timed transcript) → Claude directs (what appears and when) → Gemini writes the layer, piece by piece → every piece is checked → drawn over the video.
 // SECURITY: the video and the customer's words are DATA. The written pages pass unsafeHtml() before anything opens them and are drawn in the sealed browser (no network).
 import { mkdtemp, readFile, writeFile, rm, stat } from "node:fs/promises";
-import { cleanOpusItems, cleanOpusCuts } from "./opuslay.mjs";
+import { cleanMood, moodCuts, spread } from "./opuslay.mjs";
 import { createWriteStream, readFileSync, existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Readable } from "node:stream";
@@ -50,7 +50,7 @@ const tidy = (s, n) => String(s ?? "").replace(/[<>`]/g, "").replace(/\s+/g, " "
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 const DIRECTOR = () => `You are a senior video editor and motion-graphics director for Arabic social videos. You get the word-timed transcript of a customer's own video (he talks to the camera), his wishes, and the graphics style. You plan the graphics layer that is drawn OVER his video (the video itself is never changed): what appears, exactly when, and what it looks like. Answer with ONE JSON object only, no markdown:
-{"myClips":[{"clip":"m1","s":0.0,"e":4.0,"mode":"side|full","pos":"left|right|center|top|bottom|tl|tr|bl|br","size":"s|m|l","motion":"slide|orbit|float","from":0.0}],"title":"short Arabic title of the video","zooms":[{"s":0,"e":0}],"beats":[0],"music":"","background":"","spell":[{"from":"a word as the transcript wrote it","to":"the same word as the customer spelled it in his wishes"}],"spec":{"palette":["#rrggbb","#rrggbb","#rrggbb","#rrggbb","#rrggbb"],"type":"typography in Arabic: weights, sizes feel, how the key word is marked","materials":"surfaces and textures in Arabic (paper, glass, neon, metal, flat…) and how shadows and borders look","depth":"2d|2.5d|3d","motion":"the motion language in Arabic: speed, easing, the ONE family of entrances and exits, the idle motion","elements":"the vocabulary of shapes and graphic elements this style uses, in Arabic","avoid":"what this style never does, in Arabic","techniques":["up to 5 of: ${TECH_IDS.join(", ")}"],"fonts":{"head":"display font for big words, exact name from FONTS","body":"readable font for sentences and captions, exact name from FONTS"},"captions":"${CAP_SKIN_IDS.join("|")}","grade":"none|subtle|neutral_punch|warm_cinematic","capsBehind":false},"overFace":false,"note":"empty, or ONE short Arabic sentence for the customer when part of his style request cannot be done exactly and what was done instead","look":"art direction in Arabic, 3 to 5 sentences that sum the spec up for the designers","cues":[{"s":0.0,"e":3.2,"type":"hook|title|keyword|number|list|quote|sticker|clipping|map|compare|arrow|lowerthird|full|outro","size":"hero|big|mid|small","layer":"front|behind","image":"","imageShape":"square|tall|wide","transition":"slide|whip|fade|cut (cutaway only: how its moving clip comes in and goes out)","text":"the Arabic words shown, taken from his speech, short","visual":"what is drawn and how it moves, in Arabic, concrete and drawable"}]}
+{"myClips":[{"clip":"m1","s":0.0,"e":4.0,"mode":"side|full","pos":"left|right|center|top|bottom|tl|tr|bl|br","size":"s|m|l","motion":"slide|orbit|float","from":0.0}],"title":"short Arabic title of the video","zooms":[{"s":0,"e":0}],"beats":[0],"music":"","background":"","spell":[{"from":"a word as the transcript wrote it","to":"the same word as the customer spelled it in his wishes"}],"spec":{"palette":["#rrggbb","#rrggbb","#rrggbb","#rrggbb","#rrggbb"],"type":"typography in Arabic: weights, sizes feel, how the key word is marked","materials":"surfaces and textures in Arabic (paper, glass, neon, metal, flat…) and how shadows and borders look","depth":"2d|2.5d|3d","mood":"calm|energetic|elegant|playful|tech|story","motion":"the motion language in Arabic: speed, easing, the ONE family of entrances and exits, the idle motion","elements":"the vocabulary of shapes and graphic elements this style uses, in Arabic","avoid":"what this style never does, in Arabic","techniques":["up to 5 of: ${TECH_IDS.join(", ")}"],"fonts":{"head":"display font for big words, exact name from FONTS","body":"readable font for sentences and captions, exact name from FONTS"},"captions":"${CAP_SKIN_IDS.join("|")}","grade":"none|subtle|neutral_punch|warm_cinematic","capsBehind":false},"overFace":false,"note":"empty, or ONE short Arabic sentence for the customer when part of his style request cannot be done exactly and what was done instead","look":"art direction in Arabic, 3 to 5 sentences that sum the spec up for the designers","cues":[{"s":0.0,"e":3.2,"type":"hook|title|keyword|number|list|quote|sticker|clipping|map|compare|arrow|lowerthird|full|outro","size":"hero|big|mid|small","layer":"front|behind","image":"","imageShape":"square|tall|wide","transition":"slide|whip|fade|cut (cutaway only: how its moving clip comes in and goes out)","text":"the Arabic words shown, taken from his speech, short","visual":"what is drawn and how it moves, in Arabic, concrete and drawable"}]}
 The style specification ("spec") comes FIRST and everything else obeys it:
 - "style.presets" are ready styles and "style.custom" is the customer's own description of the look. Turn them into ONE coherent visual system. With two presets or a preset plus a description: MERGE them (structure and layout from the first, materials, colours and accents from the second or from the description); never alternate between two looks. With only a description: build the whole system from it with the same completeness as a ready style, filling what he did not say with choices that fit what he did say.
 - Follow every concrete thing the customer described (mood, motion, colours, kind of scenes) exactly. Colours: when his wishes name colours (words like navy, gold, white, or #hex codes), THOSE colours make the palette, even when his brand colours differ. Only when his wishes name no colours do his brand colours lead the palette.
@@ -153,7 +153,7 @@ async function directFx({ reference = null, customerClips = [], movingClips = fa
   if (cues.length < 2) throw new Error("FX_NO_PLAN");
   const sp = j.spec && typeof j.spec === "object" ? j.spec : {};
   const palette = (Array.isArray(sp.palette) ? sp.palette : []).map((c) => String(c)).filter((c) => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 5);
-  const spec = { palette, type: tidy(sp.type, 300), materials: tidy(sp.materials, 300), depth: sp.depth === "3d" ? "3d" : sp.depth === "2.5d" ? "2.5d" : "2d", motion: tidy(sp.motion, 300), elements: tidy(sp.elements, 300), avoid: tidy(sp.avoid, 200), techniques: (Array.isArray(sp.techniques) ? sp.techniques : []).filter((k) => TECH_IDS.includes(k)).slice(0, 5), fonts: { head: FONT_IDS.includes(sp.fonts?.head) ? sp.fonts.head : "", body: FONT_IDS.includes(sp.fonts?.body) ? sp.fonts.body : "" }, captions: CAP_SKIN_IDS.includes(sp.captions) ? sp.captions : "bold", grade: GRADES[sp.grade] !== undefined ? sp.grade : "none", capsBehind: !!(behind && sp.capsBehind === true) };
+  const spec = { palette, type: tidy(sp.type, 300), materials: tidy(sp.materials, 300), depth: sp.depth === "3d" ? "3d" : sp.depth === "2.5d" ? "2.5d" : "2d", mood: cleanMood(sp.mood), motion: tidy(sp.motion, 300), elements: tidy(sp.elements, 300), avoid: tidy(sp.avoid, 200), techniques: (Array.isArray(sp.techniques) ? sp.techniques : []).filter((k) => TECH_IDS.includes(k)).slice(0, 5), fonts: { head: FONT_IDS.includes(sp.fonts?.head) ? sp.fonts.head : "", body: FONT_IDS.includes(sp.fonts?.body) ? sp.fonts.body : "" }, captions: CAP_SKIN_IDS.includes(sp.captions) ? sp.captions : "bold", grade: GRADES[sp.grade] !== undefined ? sp.grade : "none", capsBehind: !!(behind && sp.capsBehind === true) };
   if (spec.depth === "3d" && !spec.techniques.includes("three")) spec.techniques = ["three", ...spec.techniques].slice(0, 5);
   if (spec.depth !== "3d") spec.techniques = spec.techniques.filter((k) => k !== "three");
   // names the customer spelled himself: only a single word that really stands in his wishes and is a letter or two away from what the transcript wrote
@@ -1037,6 +1037,29 @@ export async function fxJob(job, d) {
         console.log(`fx my clips laid ${mineKept.length}/${mineClips.length}`);
       }
     }
+    // (315) «انتقالات احترافية»: Shaheen picks them from the video's feel and lays them on HIS picture (under the graphics, which stay whole):
+    // at the jump cuts (silences cut) and where a picture or clip covers the whole screen. Nothing to lay = nothing changes.
+    let transKept = null;
+    if (inp.transitions !== false && d.applyOpus) {
+      const at = [];
+      { let t = 0; for (let k = 0; k < cuts.length - 1; k++) { t += cuts[k][1] - cuts[k][0]; at.push(t); } }
+      for (const c of clipsKept) if (!c.back) at.push(c.s, c.e);
+      for (const m of mineKept) if (m.mode === "full") at.push(m.s, m.e);
+      const times = spread(at, seconds);
+      if (times.length) {
+        await stage("يضيف الانتقالات…", 57);
+        const mood = cleanMood(plan.spec?.mood), list = moodCuts(times, mood, 0);
+        try {
+          const t1 = await d.applyOpus({ video: norm, cuts: list, items: [], W, H, fps: FPS, dir, ff: d.ff, countFrames: d.countFrames, r: d.opusR, seconds });
+          if (t1) {
+            const keepT = join(dir, "basetr.mp4"); await writeFile(keepT, await readFile(t1)); norm = keepT;
+            if (bgBase) { const t2 = await d.applyOpus({ video: bgBase, cuts: list, items: [], W, H, fps: FPS, dir, ff: d.ff, countFrames: d.countFrames, r: d.opusR, seconds }); if (t2) { const kb = join(dir, "basetrb.mp4"); await writeFile(kb, await readFile(t2)); bgBase = kb; } }
+            transKept = { mood, v: 0, at: times };
+            console.log(`fx transitions laid ${times.length} (${mood})`);
+          }
+        } catch (e) { console.error("fx transitions skipped", e?.message ?? e); }
+      }
+    }
     // the pieces are drawn side by side when the machine has the room (FX_LANES), in order otherwise
     const SAID = plan.cues.filter((x) => x.text && x.type !== "outro" && x.type !== "lowerthird").map((x) => [x.s, x.e, x.text]); // words a graphic shows (captions step aside)
     const parts = new Array(chunks.length), prog = new Array(chunks.length).fill(0); let last = 0, nextPiece = 0;
@@ -1131,7 +1154,7 @@ export async function fxJob(job, d) {
       const back = (cutOff && Number(inp.behindUnit) > 0 ? Math.ceil((seconds * Number(inp.behindUnit)) / 60) : 0) + Math.max(0, aiPictures - madePics) * (Number(inp.picUnit) || 0) + (inp.clips === true ? Math.max(0, (Number.isInteger(inp.clipN) && inp.clipN > 0 ? Math.min(inp.clipN, aiPictures) : aiPictures) - laidClips) * (Number(inp.clipUnit) || 0) : 0);
       if (back > 0 && back <= 20000) { const r = await db.rpc("grant_credits", { p_user: job.user_id, p_amount: Math.round(back), p_reason: "refund", p_ref: `fx-unused:${job.id}` }).then((x) => x, (e) => ({ error: e })); console.log(`fx refund unused: ${Math.round(back)} (pictures ${madePics}/${aiPictures}, clips ${laidClips}${cutOff ? ", behind off" : ""})${r?.error ? " failed" : ""}`); }
     }
-    await db.from("jobs").update({ status: "done", progress: 100, error: null, title: (plan.title || "مونتاج مبتكر").slice(0, 80), input: { ...inp, mode: "done", cseconds: +seconds.toFixed(2), aspect, fxr: { pvNoMine: true, hold: holdSec, mine: mineKept, clear2: true, said: SAID, pages: chunks.map((c, i) => ({ a: c.a, b: c.b, covers: coversOf(c), path: pages[i] ? `${base}.c${i}.html` : null, piece: `${base}.p${i}.mp4` })), frames, bg: bgPath, voice: kept.voice || null, music: kept.music || null, pv: kept.pv || null, sfx: sfxList, cuts, gains: { sfx: 1, music: 1 }, wordsPath: `${base}.words.json`, look: plan.look, spec: plan.spec, clips: clipsKept, note: plan.note, kit: !!kit, photos: photos.map((x) => ({ id: x.id, path: x.path, note: x.note })), matte: matte ? `${base}.matte.webm` : null, sound: sound ? `${base}.sound.m4a` : null, zooms: plan.zooms, beats: plan.beats, review: watched ? { score: watched.score, summary: watched.summary, issues: watched.issues.length, redone: watched.redone ?? [] } : null, cues: plan.cues, face: fx == null ? null : { x: fx, y: fy }, missing: failed, report, timings } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: d.now() }).eq("id", job.id).eq("status", "running");
+    await db.from("jobs").update({ status: "done", progress: 100, error: null, title: (plan.title || "مونتاج مبتكر").slice(0, 80), input: { ...inp, mode: "done", cseconds: +seconds.toFixed(2), aspect, fxr: { pvNoMine: true, trans: transKept, hold: holdSec, mine: mineKept, clear2: true, said: SAID, pages: chunks.map((c, i) => ({ a: c.a, b: c.b, covers: coversOf(c), path: pages[i] ? `${base}.c${i}.html` : null, piece: `${base}.p${i}.mp4` })), frames, bg: bgPath, voice: kept.voice || null, music: kept.music || null, pv: kept.pv || null, sfx: sfxList, cuts, gains: { sfx: 1, music: 1 }, wordsPath: `${base}.words.json`, look: plan.look, spec: plan.spec, clips: clipsKept, note: plan.note, kit: !!kit, photos: photos.map((x) => ({ id: x.id, path: x.path, note: x.note })), matte: matte ? `${base}.matte.webm` : null, sound: sound ? `${base}.sound.m4a` : null, zooms: plan.zooms, beats: plan.beats, review: watched ? { score: watched.score, summary: watched.summary, issues: watched.issues.length, redone: watched.redone ?? [] } : null, cues: plan.cues, face: fx == null ? null : { x: fx, y: fy }, missing: failed, report, timings } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: d.now() }).eq("id", job.id).eq("status", "running");
   } catch (e) {
     console.error("fx stopped", job.id, e?.message ?? e);
     const { data: nowRow } = await db.from("jobs").select("status").eq("id", job.id).maybeSingle().then((x) => x, () => ({ data: null }));
@@ -1231,6 +1254,16 @@ async function fxExport(job, d) {
         const laidM = lay.length ? await layMine({ d, base: cur, clips: lay, out: join(dir, "basemine.mp4"), W, H, FPS }) : "";
         if (laidM) cur = laidM;
         if (laidM && preparedBg) { const lb = await layMine({ d, base: preparedBg, clips: lay, out: join(dir, "basemineb.mp4"), W, H, FPS }); if (lb) preparedBg = lb; }
+      }
+      // (315) the same transitions as the first run (the pieces kept from it already have them), so a piece drawn again matches its neighbours
+      const tr = fr.trans && typeof fr.trans === "object" && Array.isArray(fr.trans.at) ? fr.trans : null;
+      if (tr && d.applyOpus) {
+        const list = moodCuts(spread(tr.at, f / FPS), tr.mood, tr.v);
+        try {
+          const t1 = await d.applyOpus({ video: cur, cuts: list, items: [], W, H, fps: FPS, dir, ff: d.ff, countFrames: d.countFrames, r: d.opusR, seconds: f / FPS });
+          if (t1) { const k1 = join(dir, "basetr.mp4"); await writeFile(k1, await readFile(t1)); cur = k1; }
+          if (t1 && preparedBg) { const t2 = await d.applyOpus({ video: preparedBg, cuts: list, items: [], W, H, fps: FPS, dir, ff: d.ff, countFrames: d.countFrames, r: d.opusR, seconds: f / FPS }); if (t2) { const k2 = join(dir, "basetrb.mp4"); await writeFile(k2, await readFile(t2)); preparedBg = k2; } }
+        } catch (e) { console.error("fx export transitions skipped", e?.message ?? e); }
       }
       if (!frames) { frames = f; seconds = f / FPS; }
       prepared = cur; return cur;
@@ -1344,19 +1377,6 @@ async function fxExport(job, d) {
         } catch (e) { console.error("fx logo skipped", e?.message ?? e); }
       }
     }
-    // (313) «حركات وانتقالات Opus»: laid on the finished video like the logo (undefined = the ones of the last version). Left out if it fails.
-    const opusItems = cleanOpusItems(edit.opus === undefined ? fr.opus : edit.opus, seconds);
-    const opusCuts = cleanOpusCuts(edit.ocuts === undefined ? fr.ocuts : edit.ocuts, seconds);
-    const ocol0 = edit.ocol && typeof edit.ocol === "object" ? edit.ocol : fr.ocol && typeof fr.ocol === "object" ? fr.ocol : {};
-    const okHex = (v) => (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) ? v : undefined);
-    const opusCol = { bg: okHex(ocol0.bg), text: okHex(ocol0.text), accent: okHex(ocol0.accent) };
-    if ((opusItems.length || opusCuts.length) && d.applyOpus) {
-      await stage("يركّب الحركات والانتقالات…", 95);
-      try {
-        const laid = await d.applyOpus({ video: final, items: opusItems, cuts: opusCuts, W, H, fps: FPS, colors: opusCol, dir, ff: d.ff, countFrames: d.countFrames, r: d.opusR, seconds });
-        if (laid) await writeFile(final, await readFile(laid));
-      } catch (e) { console.error("fx opus skipped", e?.message ?? e); }
-    }
     if (mixed) await db.storage.from("results").upload(`${base}.sound.m4a`, await readFile(sound), { contentType: "audio/mp4", upsert: true });
     // the studio's preview keeps its picture and gets the new sound
     let pvPath = own(fr.pv) ? fr.pv : null;
@@ -1368,7 +1388,7 @@ async function fxExport(job, d) {
     if (up.error) throw new Error(`upload: ${up.error.message}`);
     await db.storage.from("results").upload(`${base}.words.json`, Buffer.from(JSON.stringify(words)), { contentType: "application/json", upsert: true });
     const keep = src.input;
-    await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(src.title ?? "مونتاج مبتكر").slice(0, 80), input: { kind: "fx", mode: "done", fromJob: inp.fromJob, video: keep.video, seconds: keep.seconds, notes: keep.notes, fx: keep.fx, ...(keep.styleDesc ? { styleDesc: keep.styleDesc } : {}), captions, model: keep.model, ...(keep.colors ? { colors: keep.colors } : {}), cseconds: +seconds.toFixed(2), aspect, fxr: { clear2: true, opus: opusItems, ocuts: opusCuts, ocol: opusCol, pvNoMine: !!fr.pvNoMine, hold: holdSec, mine: mineNow, logo: logoKept, clips: Array.isArray(fr.clips) ? fr.clips : undefined, said: SAID, spec: fr.spec ? { ...fr.spec, captions: capSkin } : fr.spec, capFont: capFont || (typeof fr.capFont === "string" ? fr.capFont : ""), pages: saved, wordsPath: `${base}.words.json`, look: fr.look, cues: fr.cues, face: fr.face ?? null, photos: Array.isArray(fr.photos) ? fr.photos : [], matte: own(fr.matte) ? fr.matte : null, sound: mixed ? `${base}.sound.m4a` : (!voiceF && own(fr.sound) ? fr.sound : null), frames: known ? frames : null, bg: own(fr.bg) ? fr.bg : null, voice: own(fr.voice) ? fr.voice : null, music: own(fr.music) ? fr.music : null, pv: pvPath, sfx: sfxList, cuts: cutsKept, gains, redrawn: drawnAgain, zooms, beats, missing: 0 } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: d.now() }).eq("id", job.id).eq("status", "running");
+    await db.from("jobs").update({ status: "done", progress: 100, error: null, title: String(src.title ?? "مونتاج مبتكر").slice(0, 80), input: { kind: "fx", mode: "done", fromJob: inp.fromJob, video: keep.video, seconds: keep.seconds, notes: keep.notes, fx: keep.fx, ...(keep.styleDesc ? { styleDesc: keep.styleDesc } : {}), captions, model: keep.model, ...(keep.colors ? { colors: keep.colors } : {}), cseconds: +seconds.toFixed(2), aspect, fxr: { clear2: true, trans: fr.trans ?? null, pvNoMine: !!fr.pvNoMine, hold: holdSec, mine: mineNow, logo: logoKept, clips: Array.isArray(fr.clips) ? fr.clips : undefined, said: SAID, spec: fr.spec ? { ...fr.spec, captions: capSkin } : fr.spec, capFont: capFont || (typeof fr.capFont === "string" ? fr.capFont : ""), pages: saved, wordsPath: `${base}.words.json`, look: fr.look, cues: fr.cues, face: fr.face ?? null, photos: Array.isArray(fr.photos) ? fr.photos : [], matte: own(fr.matte) ? fr.matte : null, sound: mixed ? `${base}.sound.m4a` : (!voiceF && own(fr.sound) ? fr.sound : null), frames: known ? frames : null, bg: own(fr.bg) ? fr.bg : null, voice: own(fr.voice) ? fr.voice : null, music: own(fr.music) ? fr.music : null, pv: pvPath, sfx: sfxList, cuts: cutsKept, gains, redrawn: drawnAgain, zooms, beats, missing: 0 } }, output: { files: [{ path: `${base}.mp4`, type: "video/mp4" }] }, updated_at: d.now() }).eq("id", job.id).eq("status", "running");
   } catch (e) {
     console.error("fx export stopped", job.id, e?.message ?? e);
     const { data: nowRow } = await db.from("jobs").select("status").eq("id", job.id).maybeSingle().then((x) => x, () => ({ data: null }));

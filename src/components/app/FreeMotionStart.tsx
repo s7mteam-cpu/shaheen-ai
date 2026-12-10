@@ -32,6 +32,7 @@ export function FreeMotionStart({ costPer15, editCost, balance, kitLogo, kit, vo
   const [idea, setIdea] = useState("");
   const [brand, setBrand] = useState(kit?.name ?? "");
   const [useIdentity, setUseIdentity] = useState(true);
+  const [trans, setTrans] = useState(true); // (315) «انتقالات احترافية»: Shaheen picks them, the customer only says yes or no
   const [useStyle, setUseStyle] = useState(true);
   const [anim, setAnim] = useState(animTool ? "paper" : "");
   const [aspect, setAspect] = useState("9:16");
@@ -109,7 +110,7 @@ export function FreeMotionStart({ costPer15, editCost, balance, kitLogo, kit, vo
       return;
     }
     setBusy(true);
-    const r = await fetch("/api/free-motion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea, aspect, seconds: secs ?? seconds, myClips: myClips.map((x) => ({ path: x.path, note: x.note.trim() })), photos: photos.map((p) => ({ path: p.path, bucket: p.bucket, label: p.label })), brand, colors, useIdentity, useStyle, ...(animTool ? { animTool: true, anim } : {}), font, contact, voiceover, dialect, vtype, voice: voiceId || undefined, music: withMusic }) });
+    const r = await fetch("/api/free-motion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idea, aspect, seconds: secs ?? seconds, transitions: !animTool && trans, myClips: myClips.map((x) => ({ path: x.path, note: x.note.trim() })), photos: photos.map((p) => ({ path: p.path, bucket: p.bucket, label: p.label })), brand, colors, useIdentity, useStyle, ...(animTool ? { animTool: true, anim } : {}), font, contact, voiceover, dialect, vtype, voice: voiceId || undefined, music: withMusic }) });
     const d = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) { setError(d.error ?? L("تعذّر البدء.")); return; }
@@ -184,6 +185,7 @@ export function FreeMotionStart({ costPer15, editCost, balance, kitLogo, kit, vo
       </div>
       {hasStyle && <label className="flex items-start gap-2.5 text-[14px]"><input type="checkbox" checked={useStyle} onChange={(e) => setUseStyle(e.target.checked)} className="mt-1 size-4" /><span><span className="font-semibold">{L("صمّم بأسلوبي ✨")}</span><span className="block text-[13px] text-subtle">{L("شاهين يستلهم من وصف ذوقك وصورك المرجعية المحفوظة في «هويتي».")}</span></span></label>}
       <label className="flex items-center gap-2 text-[14px] font-semibold"><input type="checkbox" checked={useIdentity} onChange={(e) => setUseIdentity(e.target.checked)} className="h-4 w-4 accent-navy-700" />{L("طبّق هويتي (ألوانها)")}</label>
+      {!animTool && <label className="flex items-start gap-2 text-[14px] font-semibold"><input type="checkbox" checked={trans} onChange={(e) => setTrans(e.target.checked)} className="mt-1 h-4 w-4 accent-navy-700" /><span>{L("انتقالات احترافية بين المشاهد")} ✨<span className="block text-[12px] font-normal text-subtle">{L("شاهين يختار الانتقالات اللي تناسب جو الفيديو.")}</span></span></label>}
       {useIdentity ? <div className="flex flex-col gap-2"><span className="font-semibold">{L("ألوان هويتك")}</span>{colorRow(colors)}</div> : <p className="text-[13px] text-subtle">{L("بدون هويتك: المصمم يختار الألوان المناسبة للفكرة، وإذا كتبت ألوان بالنص يلتزم بها. تقدر تغيّرها بعد التصميم.")}</p>}
       <label className="flex items-center gap-2 text-[14px]">{L("الخط")}<select value={font} onChange={(e) => setFont(e.target.value)} className="field w-40">{FONT_LIBRARY.map((f) => <option key={f.id} value={f.id}>{L(f.label)}</option>)}</select></label>
       <div className="flex flex-col gap-2"><span className="font-semibold">{L("حسابات التواصل (اختياري)")}</span>{contactRow(contact, setContact)}</div>
