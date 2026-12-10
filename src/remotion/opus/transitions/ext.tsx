@@ -1,5 +1,5 @@
-// @ts-nocheck
 /* eslint-disable */
+// @ts-nocheck
 // Opus Motion Library (MIT, (c) 2026 Govindu Sasanka) — vendored unchanged except this header. See ./LICENSE.
 // Variants added to the original transition types (round 2): blob fog / ink / bubble, strip shutter, page-turn curl3d,
 // dots halftone, wipe brush / mist / soft, diagonal band / strips, bands rows / cols / quarter, slide scroll,

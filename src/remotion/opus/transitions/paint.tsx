@@ -1,5 +1,5 @@
-// @ts-nocheck
 /* eslint-disable */
+// @ts-nocheck
 // Opus Motion Library (MIT, (c) 2026 Govindu Sasanka) — vendored unchanged except this header. See ./LICENSE.
 // Adapted from ClaudeAnimationBase/src/timeline.js (brushWipe), lemo-opuscar/styles/silkscreen-poster/demo/engine/silk.js
 // (wipeRegion, squeegee), mg-styles-15/demos/07-liquid (flood sheets) + 18-hanazi (candy wipe), lemo-opuscar risograph

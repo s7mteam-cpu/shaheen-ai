@@ -1,5 +1,5 @@
-// @ts-nocheck
 /* eslint-disable */
+// @ts-nocheck
 // Opus Motion Library (MIT, (c) 2026 Govindu Sasanka) — vendored unchanged except this header. See ./LICENSE.
 // Adapted from lemo-opuscar/styles/art-deco/demo/film.js (splitOpen, revolve) and
 // lemo-opuscar/styles/paper-lantern/demo/src/shots/s17_sushi.js (cloudCurtain) (MIT, © LemoLab) — see THIRD_PARTY_NOTICES.md

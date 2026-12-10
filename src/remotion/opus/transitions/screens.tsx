@@ -1,5 +1,5 @@
-// @ts-nocheck
 /* eslint-disable */
+// @ts-nocheck
 // Opus Motion Library (MIT, (c) 2026 Govindu Sasanka) — vendored unchanged except this header. See ./LICENSE.
 // Adapted from lemo-opuscar/styles/*/demo/crt.js + core/post/crt.js (power on/off, VHS track/roll), mg-styles-15/demos/
 // 10-synthwave + 20-pixel (PWR table) and pdoom-video/app/src/scenes/shoggoth.ts (CRT collapse) (MIT, © their authors) —

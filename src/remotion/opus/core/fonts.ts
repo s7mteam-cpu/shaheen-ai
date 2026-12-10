@@ -1,5 +1,5 @@
-// @ts-nocheck
 /* eslint-disable */
+// @ts-nocheck
 // Opus Motion Library (MIT, (c) 2026 Govindu Sasanka) — vendored; only the font loading below is changed (lazy). See ./LICENSE.
 import {loadFont as inter} from '@remotion/google-fonts/Inter';
 import {loadFont as archivo} from '@remotion/google-fonts/ArchivoBlack';

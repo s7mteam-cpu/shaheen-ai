@@ -1,5 +1,5 @@
-// @ts-nocheck
 /* eslint-disable */
+// @ts-nocheck
 // Opus Motion Library (MIT, (c) 2026 Govindu Sasanka) — vendored unchanged except this header. See ./LICENSE.
 // Iris extensions (round 2). Ideas from lemo-opuscar midcentury-toon (medallion iris), silent-film (iris hold),
 // mg-styles-15 08-morph (field bloom), marker-iris, x5 rock iris and the character-rig / pdoom shape iris — all

@@ -1,5 +1,5 @@
-// @ts-nocheck
 /* eslint-disable */
+// @ts-nocheck
 // Opus Motion Library (MIT, (c) 2026 Govindu Sasanka) — vendored unchanged except this header. See ./LICENSE.
 import React, {useId} from 'react';
 import {AbsoluteFill, continueRender, delayRender, Easing, useVideoConfig} from 'remotion';
