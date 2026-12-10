@@ -11,33 +11,53 @@ export type WorkFile = { url: string; type: string; caption?: string };
 export type Work = { /** (324) a draft with no finished video yet: his own uploaded video, shown as the card's picture */ cover?: string; id: string; title: string | null; tool_id: string; toolName: string; status: string; created_at: string; files: WorkFile[]; error?: string | null; progress?: number; plan?: { day: string; date: string; format: string }; expired?: boolean; daysLeft?: number };
 
 /**
- * (324) a work's video with its own «⛶ كبّر / ✕ صغّر» button: the same button (or Esc, or a double tap) brings it back
- * to the card. The browser's own full-screen button is hidden here: on some computers it opened the video in full
- * screen and pressing it again did nothing, so the customer could only get back with the browser's back arrow.
- * The card shows a picture from the video (half a second in) instead of a black box, so he sees what each video is.
+ * (324) a work's video with Shaheen's own player bar: ▶ · time · the line · 🔊 · ⛶. The browser's own bar is not used:
+ * on some computers its full-screen button opened the video and pressing it again did nothing. Here the same ⛶ button,
+ * in the same place, opens and closes full screen (Esc and a double tap too). The card shows a picture from the video
+ * (half a second in) instead of a black box. iPhone: its own player, closed with its own «تم».
  */
 function CardVideo({ url, className = "" }: { url: string; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
+  const vid = useRef<HTMLVideoElement>(null);
   const [full, setFull] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [t, setT] = useState(0);
+  const [dur, setDur] = useState(0);
   useEffect(() => {
     const on = () => setFull(!!box.current && document.fullscreenElement === box.current);
     document.addEventListener("fullscreenchange", on);
     return () => document.removeEventListener("fullscreenchange", on);
   }, []);
-  const toggle = () => {
+  const toggleFull = () => {
     const el = box.current;
     if (!el) return;
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => null);
     else if (el.requestFullscreen) void el.requestFullscreen().catch(() => null);
-    else (el.querySelector("video") as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null)?.webkitEnterFullscreen?.(); // iPhone: its own player, closed with its own «تم»
+    else (vid.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null)?.webkitEnterFullscreen?.();
   };
+  const togglePlay = () => { const v = vid.current; if (!v) return; if (v.paused) void v.play().catch(() => null); else v.pause(); };
+  const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const btn = "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/15";
   return (
-    <div ref={box} className={`relative bg-black ${full ? "flex items-center justify-center" : ""}`}>
-      <video src={url.includes("#") ? url : `${url}#t=0.5`} controls playsInline preload="metadata" controlsList="nofullscreen" disablePictureInPicture onDoubleClick={toggle} className={full ? "h-full max-h-screen w-full object-contain" : `w-full bg-black ${className}`} />
-      <button type="button" onClick={toggle} aria-label={full ? L("صغّر") : L("كبّر الشاشة")} title={full ? L("صغّر") : L("كبّر الشاشة")}
-        className={`absolute z-[3] flex items-center justify-center rounded-full bg-black/60 font-bold text-white ${full ? "end-5 top-5 h-12 min-w-12 px-4 text-[15px]" : "bottom-14 end-3 h-9 w-9 text-[16px]"}`}>
-        {full ? `✕ ${L("صغّر")}` : "⛶"}
-      </button>
+    <div ref={box} className={`group relative bg-black ${full ? "flex items-center justify-center" : ""} ${className}`}>
+      <video ref={vid} src={url.includes("#") ? url : `${url}#t=0.5`} playsInline preload="metadata" disablePictureInPicture
+        onClick={togglePlay} onDoubleClick={toggleFull} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
+        onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} onLoadedMetadata={(e) => setDur(e.currentTarget.duration || 0)} onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
+        className={full ? "h-full max-h-screen w-full cursor-pointer object-contain" : "h-full w-full cursor-pointer bg-black object-contain"} />
+      <div dir="ltr" className={`absolute inset-x-0 bottom-0 z-[3] flex flex-col gap-1 bg-gradient-to-t from-black/80 to-transparent px-3 pb-2 pt-6 ${full ? "px-8 pb-6" : ""}`}>
+        <input type="range" min={0} max={dur || 0} step={0.05} value={Math.min(t, dur || 0)} aria-label={L("وقت الفيديو")}
+          onChange={(e) => { const v = vid.current; if (v) { v.currentTime = Number(e.target.value); setT(v.currentTime); } }} className="h-1 w-full cursor-pointer accent-white" />
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={togglePlay} aria-label={playing ? L("إيقاف") : L("تشغيل")} className={btn}>{playing ? <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg> : <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z" /></svg>}</button>
+          <span className="text-[13px] tabular-nums text-white">{fmt(t)}{dur ? ` / ${fmt(dur)}` : ""}</span>
+          <span className="flex-1" />
+          <button type="button" onClick={() => { const v = vid.current; if (v) v.muted = !v.muted; }} aria-label={muted ? L("شغّل الصوت") : L("اكتم الصوت")} className={btn}>{muted ? <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9zm12.6 3 2.7-2.7-1.4-1.4-2.7 2.7-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4z" /></svg> : <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9zm11.5 3A4.5 4.5 0 0 0 13 8v8a4.5 4.5 0 0 0 2.5-4zM13 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z" /></svg>}</button>
+          <button type="button" onClick={toggleFull} aria-label={full ? L("صغّر") : L("كبّر الشاشة")} title={full ? L("صغّر") : L("كبّر الشاشة")} className={btn}>{full
+            ? <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></svg>
+            : <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>}</button>
+        </div>
+      </div>
     </div>
   );
 }
