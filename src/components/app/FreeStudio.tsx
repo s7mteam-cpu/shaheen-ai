@@ -1,6 +1,6 @@
 "use client";
 import { StudioIcon } from "@/components/app/StudioIcon";
-import { GROUPS, StageHint, TimelineHead } from "@/components/app/studioLayout";
+import { GROUPS, StageHint, TimelineCard } from "@/components/app/studioLayout";
 import { L } from "@/lib/i18n/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -73,6 +73,7 @@ export function FreeStudio({ jobId, data, busy, kitLogo, editCost, balance, onRe
   const [ready, setReady] = useState(false);
   const [runErr, setRunErr] = useState("");
   const [rail, setRail] = useState<Rail>("texts");
+  const [tlOpen, setTlOpen] = useState(false); // (327) on a phone the timeline starts folded into a slim bar
   const [playing, setPlaying] = useState(false);
   const [frame, setFrame] = useState(0);
   const [msg, setMsg] = useState<string | null>(data.editError || null);
@@ -330,11 +331,12 @@ export function FreeStudio({ jobId, data, busy, kitLogo, editCost, balance, onRe
       </aside>
     </div>
     <div className="flex shrink-0 flex-col gap-2">
-      <TimelineHead />
-      <FreeTimeline compact beats={data.beats} total={data.cseconds} playhead={frame / 30} trim={trim} onTrim={setTrim} disabled={!!busy}
+      <TimelineCard open={tlOpen} onOpen={() => setTlOpen(true)} onClose={() => setTlOpen(false)} t={frame / 30} total={data.cseconds} onSeek={(sec) => seek(Math.round(sec * 30))}>
+        <FreeTimeline compact beats={data.beats} total={data.cseconds} playhead={frame / 30} trim={trim} onTrim={setTrim} disabled={!!busy}
         voice={data.voiceUrl ? { at: OFFSET, dur: Math.max(1, data.cseconds - OFFSET - 1.2) } : null} music={!!data.musicUrl && musicOn}
         own={own ? { at: own.at ?? 0, len: (own.end ?? own.dur ?? 3) - (own.start ?? 0), name: own.name } : null}
         onOwnMove={(at) => setOwn((p) => (p ? { ...p, at: +at.toFixed(2) } : p))} onSeek={(sec) => seek(Math.round(sec * 30))} />
+      </TimelineCard>
     </div>
     </div>
     </EditorFrame>

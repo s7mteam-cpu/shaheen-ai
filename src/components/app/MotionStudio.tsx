@@ -1,6 +1,6 @@
 "use client";
 import { IgPublish } from "@/components/app/Instagram";
-import { GROUPS, StageHint, TimelineHead } from "@/components/app/studioLayout";
+import { GROUPS, StageHint, TimelineCard } from "@/components/app/studioLayout";
 import { VoicePick } from "@/components/app/VoicePick";
 import { ExportPanel } from "@/components/app/ExportPanel";
 import { StudioIcon } from "@/components/app/StudioIcon";
@@ -46,6 +46,7 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
   const [spec, setSpec] = useState<MotionSpec>(initial);
   const [tab, setTab] = useState<"lib" | "ai">("lib");
   const [rail, setRail] = useState<Rail>("texts");
+  const [tlOpen, setTlOpen] = useState(false); // (327) on a phone the timeline starts folded into a slim bar
   const [instruction, setInstruction] = useState("");
   const [musicPrompt, setMusicPrompt] = useState("");
   const [voiceText, setVoiceText] = useState(() => initial.voice?.text ?? narration(initial));
@@ -310,8 +311,9 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
       </aside>
     </div>
     <div className="flex shrink-0 flex-col gap-2">
-      <TimelineHead />
-      <SceneTimeline spec={spec} setSpec={setSpec} player={player} sel={sel} setSel={setSel} />
+      <TimelineCard open={tlOpen} onOpen={() => setTlOpen(true)} onClose={() => setTlOpen(false)}>
+        <SceneTimeline spec={spec} setSpec={setSpec} player={player} sel={sel} setSel={setSel} />
+      </TimelineCard>
     </div>
     </div>
     </EditorFrame>

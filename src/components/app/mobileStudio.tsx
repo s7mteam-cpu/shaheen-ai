@@ -30,11 +30,11 @@ export function SheetHead({ title, onClose }: { title: string; onClose: () => vo
 }
 
 /** the phone's control bar under the video */
-export function MobileBar({ tlOpen, onTl, propsOn, onProps }: { tlOpen: boolean; onTl: () => void; propsOn: boolean; onProps: () => void }) {
+/** (327) the timeline has its own folding bar now (TimelineCard), so this bar keeps the element settings only */
+export function MobileBar({ propsOn, onProps }: { propsOn: boolean; onProps: () => void }) {
   const b = (on: boolean) => `flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 text-[12.5px] font-bold ${on ? "border-[var(--st-gold)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-[var(--st-line)] text-[var(--st-text)]"}`;
   return (
     <div className="order-5 flex shrink-0 items-center justify-center gap-2 border-t border-[var(--st-line)] bg-[var(--st-panel)] px-2 py-1.5 lg:hidden">
-      <button type="button" aria-pressed={tlOpen} onClick={onTl} className={b(tlOpen)}>⏱ {L(tlOpen ? "إخفاء الخط الزمني" : "الخط الزمني")}</button>
       <button type="button" onClick={onProps} className={b(propsOn)}>⚙️ {L("الخصائص")}</button>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 import { IgPublish } from "@/components/app/Instagram";
-import { GROUPS, StageHint, TimelineHead } from "@/components/app/studioLayout";
+import { GROUPS, StageHint, TimelineCard } from "@/components/app/studioLayout";
 import { VoicePick } from "@/components/app/VoicePick";
 import { typeOfVoice } from "@/lib/voiceMatch";
 import { ExportPanel } from "@/components/app/ExportPanel";
@@ -74,6 +74,7 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
   const player = useRef<PlayerRef>(null);
   const lastOpus = useRef<string | undefined>(undefined); // (315) the transitions he turned off, back as they were when he turns them on
   const [tab, setTab] = useState<Tab>("texts");
+  const [tlOpen, setTlOpen] = useState(false); // (327) on a phone the timeline starts folded into a slim bar
   const [tsel, setTsel] = useState<TSel>(null);
   /** Phone only: which tool sheet is slid up from the bottom (like CapCut). Desktop ignores it. */
   const [sheet, setSheet] = useState<null | "tab" | "sel">(null);
@@ -773,8 +774,9 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
       </aside>
     </div>
     <div className="order-2 flex shrink-0 flex-col gap-2 lg:order-none">
-      <TimelineHead />
-      <MontageTimeline spec={spec} setSpec={setSpec} player={player} tracks={tracks} sel={tsel} setSel={setTsel} />
+      <TimelineCard open={tlOpen} onOpen={() => setTlOpen(true)} onClose={() => setTlOpen(false)}>
+        <MontageTimeline spec={spec} setSpec={setSpec} player={player} tracks={tracks} sel={tsel} setSel={setTsel} />
+      </TimelineCard>
     </div>
     </div></EditorFrame>
     </>

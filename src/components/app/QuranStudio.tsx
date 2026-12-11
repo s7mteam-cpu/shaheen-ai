@@ -16,7 +16,7 @@ import { MAX_AYAT, QFPS, Q_FONTS, Q_STYLES, SURAHS, qDims, qFrames, type QAyah, 
 import { createClient } from "@/lib/supabase/client";
 import { EditorFrame } from "@/components/app/EditorFrame";
 import { QuranTimeline } from "@/components/app/QuranTimeline";
-import { StageHint, TimelineHead } from "@/components/app/studioLayout";
+import { StageHint, TimelineCard } from "@/components/app/studioLayout";
 import type { PlayerRef } from "@remotion/player";
 
 type Rail = "quran" | "bg" | "look";
@@ -57,6 +57,7 @@ export function QuranStudio({ costPer30, balance }: { costPer30: number; balance
   const [busy, setBusy] = useState<string | null>(null);
   const [job, setJob] = useState<{ id: string; status: string; progress: number; url?: string } | null>(null);
   const [rail, setRail] = useState<Rail>("quran");
+  const [tlOpen, setTlOpen] = useState(false); // (327) on a phone the timeline starts folded into a slim bar
   const player = useRef<PlayerRef>(null);
   const seq = useRef(0);
   const count = SURAHS[spec.surah - 1][1];
@@ -283,8 +284,9 @@ export function QuranStudio({ costPer30, balance }: { costPer30: number; balance
       </aside>
     </div>
     <div className="flex shrink-0 flex-col gap-2">
-      <TimelineHead />
-      <QuranTimeline spec={spec} player={player} total={seconds} />
+      <TimelineCard open={tlOpen} onOpen={() => setTlOpen(true)} onClose={() => setTlOpen(false)}>
+        <QuranTimeline spec={spec} player={player} total={seconds} />
+      </TimelineCard>
     </div>
     </div>
     </EditorFrame>

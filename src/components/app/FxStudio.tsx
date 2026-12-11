@@ -1,6 +1,6 @@
 "use client";
 import { IgCardButton, IgPublish } from "@/components/app/Instagram";
-import { M_GRID, M_NAV, M_PREVIEW, MSpacer, MobileBar, SheetHead, mSheet, mTimeline } from "@/components/app/mobileStudio";
+import { M_GRID, M_NAV, M_PREVIEW, MSpacer, MobileBar, SheetHead, mSheet } from "@/components/app/mobileStudio";
 import { ExportPanel } from "@/components/app/ExportPanel";
 import { StudioIcon } from "@/components/app/StudioIcon";
 import { L } from "@/lib/i18n/ui";
@@ -18,7 +18,7 @@ import { DEFAULT_LOGO_BOX, LogoDrag, LogoSize, type LogoBox } from "@/components
 import { uploadImage } from "@/components/app/DesignStart";
 import { EditorFrame } from "@/components/app/EditorFrame";
 import { FxTimeline, type TlRow, type TlPick } from "@/components/app/FxTimeline";
-import { GROUPS, StageHint, SubTabs, TimelineHead, type Group } from "@/components/app/studioLayout";
+import { GROUPS, StageHint, SubTabs, TimelineCard, type Group } from "@/components/app/studioLayout";
 import { captionLayer, withCaps, injectPhotos, injectLibs, onlyLayer, FX_BEHIND, FX_EMPTY, FX_FILLER, type FxWord } from "@/lib/fxCaps";
 
 type Page = { a: number; b: number; html: string; els: ElEdit[] };
@@ -89,7 +89,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const [cues, setCues] = useState<Record<number, Cue[]>>({}); // the cards of each piece, as the page itself reports them
   const [picked, setPicked] = useState<TlPick>(null);
   const [ms, setMS] = useState<null | "panel" | "props">(null); // the phone's bottom sheet (279)
-  const [mTl, setMTl] = useState(true); // (327) the timeline shows on a phone from the start
+  const [mTl, setMTl] = useState(false); // (327) on a phone the timeline starts folded into a slim bar
   useEffect(() => { if (picked && typeof window !== "undefined" && window.innerWidth < 1024) setMS("props"); }, [picked]);
   const keysFor = (shown: string[]) => keysRef.current(shown);
   const pendSel = useRef<{ k: number; sel: string } | null>(null); // a card chosen on the timeline in another piece: chosen once that piece is open
@@ -375,7 +375,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
         {!canExport && !busy && <p className="rounded-lg bg-[var(--st-on-bg)] px-3 py-1.5 text-center text-[12px] font-bold text-[var(--st-gold)]">{hasAsk && balance < data.editCost ? L("رصيدك ما يكفي لطلب الذكاء.") : L("زر التصدير يتفعل بعد ما تغيّر شي: نص، لون، عنصر أو كلمة بالترجمة.")}</p>}
       </div>
 
-      <MobileBar tlOpen={mTl} onTl={() => setMTl((x) => !x)} propsOn={ms === "props"} onProps={() => setMS(ms === "props" ? null : "props")} />
+      <MobileBar propsOn={ms === "props"} onProps={() => setMS(ms === "props" ? null : "props")} />
       <div className={`order-3 flex min-w-0 flex-col gap-2.5 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 text-[var(--st-text)] lg:order-2 lg:min-h-0 lg:overflow-y-auto lg:border-l ${mSheet(ms === "panel")}`}>
         <SheetHead title={L(GROUPS[group][1])} onClose={() => setMS(null)} />
         <h3 className="mb-1 text-[14px] font-black text-[var(--st-gold)]">{L(GROUPS[group][1])}</h3>
@@ -539,7 +539,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
         <details className="mt-auto rounded-xl border border-[var(--st-line)] p-2"><summary className="cursor-pointer text-[12.5px] font-bold">📐 {L("صدّر بمقاس أو جودة ثانية (ببلاش)")}</summary><div className="mt-2"><ExportPanel jobId={jobId} seconds={data.seconds ?? 0} /></div></details><div className="mt-2"><IgPublish jobId={jobId} /></div>
       </aside>
     </div>
-    <div className={`shrink-0 ${mTimeline(mTl)}`}><TimelineHead /><FxTimeline total={seconds} t={t} playing={playing} onToggle={toggle} onSeek={seek} rows={tlRows} picked={picked} onPick={tlPick} onMove={tlMove} onDelete={tlDelete} onPlayItem={(_, id) => { const x = sfx?.[Number(id)]; if (x) play1(sfxUrl(x)); }} /></div>
+    <TimelineCard open={mTl} onOpen={() => setMTl(true)} onClose={() => setMTl(false)} t={t} total={seconds} onSeek={seek}><FxTimeline total={seconds} t={t} playing={playing} onToggle={toggle} onSeek={seek} rows={tlRows} picked={picked} onPick={tlPick} onMove={tlMove} onDelete={tlDelete} onPlayItem={(_, id) => { const x = sfx?.[Number(id)]; if (x) play1(sfxUrl(x)); }} /></TimelineCard>
     <MSpacer /></div></EditorFrame>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { IgCardButton, IgPublish } from "@/components/app/Instagram";
-import { M_GRID, M_NAV, M_PREVIEW, MSpacer, MobileBar, SheetHead, mSheet, mTimeline } from "@/components/app/mobileStudio";
+import { M_GRID, M_NAV, M_PREVIEW, MSpacer, MobileBar, SheetHead, mSheet } from "@/components/app/mobileStudio";
 import { ExportPanel } from "@/components/app/ExportPanel";
 import { StudioIcon } from "@/components/app/StudioIcon";
 import { L, LT } from "@/lib/i18n/ui";
@@ -37,7 +37,7 @@ import { VoicePick } from "@/components/app/VoicePick";
 import type { Music } from "@/remotion/montage";
 import { FontPicker } from "./FontPicker";
 import { ClipOverlay, type LiveClip } from "@/components/app/ClipOverlay";
-import { GROUPS, StageHint, TimelineHead, type Group } from "@/components/app/studioLayout";
+import { GROUPS, StageHint, TimelineCard, type Group } from "@/components/app/studioLayout";
 
 type SavedMix = { voiceVol?: number; musicVol?: number; trim?: Trim; own?: (Music & { url: string }) | null };
 export type GemData = {
@@ -123,7 +123,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
   const [adds, setAdds] = useState<AddCard[]>([]); // «أضف نص» (274)
   const [tlPicked, setTlPicked] = useState<TlPick>(null);
   const [ms, setMS] = useState<null | "panel" | "props">(null); // the phone's bottom sheet (279)
-  const [mTl, setMTl] = useState(true); // (327) on a phone the timeline shows under the video from the start
+  const [mTl, setMTl] = useState(false); // (327) on a phone the timeline starts folded into a slim bar, so the video gets the room
   const [selEl, setSelEl] = useState<{ sel: string; text: string; keys?: string[] } | null>(null);
   useEffect(() => { if ((tlPicked || selEl) && typeof window !== "undefined" && window.innerWidth < 1024) setMS("props"); }, [tlPicked, selEl]); // eslint-disable-line react-hooks/exhaustive-deps
   // «أصوات الموشن» (each kept sound: remove, move, add from the library; heard live while the preview plays), «مقاطعك» (remove), «المشاهد» (as the page reports them)
@@ -391,7 +391,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
           </div>
         </div>
 
-        <MobileBar tlOpen={mTl} onTl={() => setMTl((x) => !x)} propsOn={ms === "props"} onProps={() => setMS(ms === "props" ? null : "props")} />
+        <MobileBar propsOn={ms === "props"} onProps={() => setMS(ms === "props" ? null : "props")} />
         <div className={`order-3 flex min-w-0 flex-col gap-2.5 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 lg:order-2 lg:min-h-0 lg:overflow-y-auto lg:border-l ${mSheet(ms === "panel")}`}>
           <SheetHead title={L(RAIL.find((x) => x[0] === rail)?.[2] ?? "")} onClose={() => setMS(null)} />
           <h3 className="mb-1 text-[14px] font-black text-[var(--st-gold)]">{L(RAIL.find((r) => r[0] === rail)?.[2] ?? "")}</h3>
@@ -657,10 +657,9 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
           </div></details>
         </aside>
       </div>
-      <div className={`flex shrink-0 flex-col ${mTimeline(mTl)}`}>
-        <TimelineHead />
+      <TimelineCard open={mTl} onOpen={() => setMTl(true)} onClose={() => setMTl(false)} t={t} total={seconds} onSeek={seek}>
         <FxTimeline total={seconds} t={t} playing={playing} onToggle={toggle} onSeek={seek} rows={tlRows} picked={tlPicked} onPick={tlPick} onMove={tlMove} onDelete={tlDelete} onPlayItem={(row, id) => { if (row !== "sfx") return; const x = sfxL[Number(id)]; if (x) { try { void new Audio(`/sfx/${x.rel}`).play(); } catch {} } }} />
-      </div>
+      </TimelineCard>
       <MSpacer />
       </div>
       </EditorFrame>
