@@ -81,6 +81,20 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
   const [plats, setPlats] = useState<SocialItem[]>([]); // (344) every shown platform, as small cards with a tick box
   const [nope, setNope] = useState(""); // a card that cannot be ticked (not linked) flashes red
   useEffect(() => { void fetchSocial().then((x) => setPlats(x.filter((p) => p.shown))); }, []);
+  // (345) «تيك توك»: ticked → what his account allows (fresh from TikTok), and his choices. TikTok's rules: no default for
+  // «مين يشوفه», comments/duet/stitch off until he turns them on, and the branded-content question.
+  const ttLinked = !!plats.find((p) => p.key === "tiktok")?.linked;
+  const [toTt, setToTt] = useState(false);
+  const [tt, setTt] = useState<{ loading?: boolean; error?: string; c?: TtCreator | null }>({});
+  const [ttPriv, setTtPriv] = useState("");
+  const [ttCom, setTtCom] = useState(false), [ttDuet, setTtDuet] = useState(false), [ttStitch, setTtStitch] = useState(false);
+  const [ttBrand, setTtBrand] = useState(false), [ttOwn, setTtOwn] = useState(false), [ttPaid, setTtPaid] = useState(false);
+  useEffect(() => {
+    if (!toTt || tt.c || tt.loading) return;
+    setTt({ loading: true });
+    fetch("/api/tiktok").then((r) => r.json()).then((d) => setTt({ c: d?.creator ?? null, error: d?.creator ? undefined : L(d?.error || "ما قدرنا نوصل لحساب تيك توك.") })).catch(() => setTt({ error: L("ما قدرنا نوصل لحساب تيك توك.") }));
+  }, [toTt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ttReadyToSend = !toTt || (!!tt.c && !!ttPriv && (!ttBrand || ttOwn || ttPaid) && !(ttPaid && ttPriv === "SELF_ONLY"));
   // where: «منشور» (a video goes as a reel) / «ستوري» / both
   const [where, setWhere] = useState<"feed" | "story" | "both">(story ? "story" : "feed");
   const igOn = !!s?.linked && toIg, fbOn = !!s?.fb && toFb; // (341) where it goes
@@ -109,9 +123,11 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
   };
   useEffect(() => { if (open && !caption && !asStory) write(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const nTags = tagsIn(caption).length;
-  if (!s?.ready && !s?.fb) return null;
-  if (!s.linked && !s.fb && s.pick) return <a href="/app/brand" className="btn btn-outline w-fit gap-2 px-4 py-2 text-[14px]"><IgGlyph />{L("اختار حساب إنستغرام من «هويتي» عشان تنشر")}</a>;
-  if (!s.linked && !s.fb) return <a href="/app/brand#social" className="btn btn-outline w-fit gap-2 px-4 py-2 text-[14px]"><IgGlyph />{L("اربط حساباتك للنشر المباشر")}</a>;
+  const tagCap = igOn && nTags > MAX_TAGS; // (345) the 5-hashtag cap is Instagram's own
+  if (!s?.ready && !s?.fb && !ttLinked) return null;
+  if (!s) return null;
+  if (!s.linked && !s.fb && !ttLinked && s.pick) return <a href="/app/brand" className="btn btn-outline w-fit gap-2 px-4 py-2 text-[14px]"><IgGlyph />{L("اختار حساب إنستغرام من «هويتي» عشان تنشر")}</a>;
+  if (!s.linked && !s.fb && !ttLinked) return <a href="/app/brand#social" className="btn btn-outline w-fit gap-2 px-4 py-2 text-[14px]"><IgGlyph />{L("اربط حساباتك للنشر المباشر")}</a>;
   const poll = (ids: string[]) => {
     timer.current = setTimeout(async () => {
       const all = await Promise.all(ids.map((id) => fetch(`/api/instagram/publish?id=${id}`).then((r) => r.json()).catch(() => null)));
@@ -123,7 +139,7 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
   const send = async () => {
     setState({ st: "sending" });
     const later = when === "later" && at;
-    const r = await fetch("/api/instagram/publish", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobId, caption, ai, kind: where, ig: igOn, fb: fbOn, ...(later ? { atLocal: at, ok: okMode } : {}) }) }).catch(() => null);
+    const r = await fetch("/api/instagram/publish", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobId, caption, ai, kind: where, ig: igOn, fb: fbOn, ...(toTt ? { tt: { privacy: ttPriv, comment: ttCom, duet: ttDuet, stitch: ttStitch, brandOwn: ttBrand && ttOwn, brandPaid: ttBrand && ttPaid, agree: true } } : {}), ...(later ? { atLocal: at, ok: okMode } : {}) }) }).catch(() => null);
     const d = r ? await r.json().catch(() => ({})) : {};
     if (!r?.ok || !d.id) { setState({ st: "failed", msg: L(d.error || "تعذّر النشر.") }); return; }
     if (d.scheduled) {
@@ -139,7 +155,7 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
     poll(ids);
   };
   if (!open && state.st !== "idle") return <IgNote st={state.st} msg={state.msg} link={state.link} onClose={() => setState({ st: "idle" })} />;
-  if (!open) return <button type="button" onClick={() => setOpen(true)} className="btn btn-gold w-fit gap-2 px-5 py-2.5"><IgGlyph />{s.fb ? " 📘" : ""}{L("انشر")} {s.linked && <span dir="ltr" className="text-[12px] opacity-80">@{s.username}</span>}</button>;
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="btn btn-gold w-fit gap-2 px-5 py-2.5"><IgGlyph />{s.fb ? " 📘" : ""}{ttLinked ? " 🎵" : ""}{L("انشر")} {s.linked && <span dir="ltr" className="text-[12px] opacity-80">@{s.username}</span>}</button>;
   return (
     <div className="flex flex-col gap-2.5 rounded-2xl border border-line p-4">
       <span className="flex items-center gap-2 text-[14px] font-bold text-navy-900">📤 {L("انشر")}</span>
@@ -148,12 +164,12 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
         <span className="text-[13px] font-semibold text-navy-900">{L("على وين؟")}</span>
         <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
           {plats.map((p) => {
-            const can = p.key === "instagram" ? !!s.linked : p.key === "facebook" ? !!s.fb : false;
-            const on = p.key === "instagram" ? igOn : p.key === "facebook" ? fbOn : false;
+            const can = p.key === "instagram" ? !!s.linked : p.key === "facebook" ? !!s.fb : p.key === "tiktok" ? ttLinked : false;
+            const on = p.key === "instagram" ? igOn : p.key === "facebook" ? fbOn : p.key === "tiktok" ? toTt : false;
             const red = nope === p.key;
             return (
               <button key={p.key} type="button" role="checkbox" aria-checked={on} aria-disabled={!can}
-                onClick={() => { if (!can) { setNope(p.key); setTimeout(() => setNope((x) => (x === p.key ? "" : x)), 2200); return; } if (p.key === "instagram") setToIg(!toIg); else setToFb(!toFb); }}
+                onClick={() => { if (!can) { setNope(p.key); setTimeout(() => setNope((x) => (x === p.key ? "" : x)), 2200); return; } if (p.key === "instagram") setToIg(!toIg); else if (p.key === "tiktok") setToTt(!toTt); else setToFb(!toFb); }}
                 className={`relative flex flex-col items-center gap-1 rounded-xl border px-1 pb-1.5 pt-2 text-center transition ${red ? "border-red-500 bg-red-50" : on ? "border-gold-500 bg-gold-500/10" : "border-line hover:border-navy-300"}`}>
                 <span className={`absolute end-1 top-1 grid size-4 place-items-center rounded border text-[10px] leading-none ${red ? "border-red-500 text-red-600" : on ? "border-gold-600 bg-gold-500 text-navy-950" : "border-line bg-white"}`}>{red ? "✕" : on ? "✓" : ""}</span>
                 <SocialIcon k={p.key} size={26} />
@@ -163,7 +179,7 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
             );
           })}
         </div>
-        {nope && <p role="status" className="text-[12px] font-semibold text-red-700">{["instagram", "facebook"].includes(nope) ? L("هالحساب مش مربوط. اربطه من «هويتي» أول.") : L("هالمنصة لسا مش مربوطة، قريباً بتقدر تربطها.")} <a href="/app/brand#social" className="underline">{L("هويتي")}</a></p>}
+        {nope && <p role="status" className="text-[12px] font-semibold text-red-700">{["instagram", "facebook", "tiktok"].includes(nope) ? L("هالحساب مش مربوط. اربطه من «هويتي» أول.") : L("هالمنصة لسا مش مربوطة، قريباً بتقدر تربطها.")} <a href="/app/brand#social" className="underline">{L("هويتي")}</a></p>}
       </div>
       {!asStory && <>
         <textarea data-novoice value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={2200} rows={6} disabled={writing} className="field" placeholder={writing ? L("شاهين يكتب الكابشن…") : L("اكتب الكابشن والهاشتاقات…")} />
@@ -172,7 +188,7 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
           <span className={nTags > MAX_TAGS ? "font-bold text-red-700" : "text-subtle"}>{L("الهاشتاقات")}: {nTags}/{MAX_TAGS}</span>
           <a href="/app/brand" className="text-navy-700 underline">{L("هاشتاقاتي الثابتة")}</a>
         </div>
-        {nTags > MAX_TAGS && <p className="text-[12.5px] text-red-700">{L("إنستغرام يسمح بـ5 هاشتاقات بس بكل منشور. احذف الزايد قبل النشر.")}</p>}
+        {tagCap && <p className="text-[12.5px] text-red-700">{L("إنستغرام يسمح بـ5 هاشتاقات بس بكل منشور. احذف الزايد قبل النشر.")}</p>}
         {capErr && <p className="text-[12.5px] text-red-700">{capErr}</p>}
       </>}
       {asStory && <p className="text-[12.5px] text-subtle">{L("الستوري تنزل بدون كابشن ولا هاشتاقات.")}</p>}
@@ -181,6 +197,7 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
         {([["feed", "منشور"], ["story", "ستوري"], ["both", "الاثنين"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={where === k} onClick={() => setWhere(k)} className="chip">{L(l)}</button>)}
       </div>
       <p className="text-[12px] text-subtle">{L("الفيديو ينزل ريلز. الستوري لحسابات الأعمال، وفي الكاروسيل تنزل أول صورة بس.")}</p></>}
+      {toTt && <TtBox t={tt} priv={ttPriv} setPriv={setTtPriv} com={ttCom} setCom={setTtCom} duet={ttDuet} setDuet={setTtDuet} stitch={ttStitch} setStitch={setTtStitch} brand={ttBrand} setBrand={setTtBrand} own={ttOwn} setOwn={setTtOwn} paid={ttPaid} setPaid={setTtPaid} />}
       <div className="flex flex-wrap items-center gap-2 text-[13.5px]">
         <span className="font-semibold text-navy-900">{L("متى ينشر؟")}</span>
         <button type="button" aria-pressed={when === "now"} onClick={() => setWhen("now")} className="chip">{L("الحين")}</button>
@@ -198,7 +215,48 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
       <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" className="size-4" checked={ai} onChange={(e) => setAi(e.target.checked)} />{L("أضف علامة «مصنوع بالذكاء الاصطناعي» (اختياري)")}</label>
       {state.st === "failed" && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-[13.5px] text-red-800">{state.msg}</p>}
       {state.st === "done" ? <p role="status" className="rounded-xl border border-emerald-600/30 bg-emerald-50 px-3 py-2 text-[14px] font-semibold text-emerald-800">✓ {L("انتشر على حسابك")} {state.link && <a href={state.link} target="_blank" rel="noreferrer" className="underline">{L("افتحه")}</a>}</p>
-        : <button type="button" disabled={state.st === "sending" || writing || (!igOn && !fbOn) || (!asStory && nTags > MAX_TAGS) || (when === "later" && !at)} onClick={send} className="btn btn-gold w-fit px-5 py-2.5 disabled:opacity-60">{state.st === "sending" ? L("جاري النشر… (الفيديو ياخذ دقايق)") : L("انشر الحين")}</button>}
+        : <button type="button" disabled={state.st === "sending" || writing || (!igOn && !fbOn && !toTt) || (!asStory && tagCap) || (when === "later" && !at) || !ttReadyToSend} onClick={send} className="btn btn-gold w-fit px-5 py-2.5 disabled:opacity-60">{state.st === "sending" ? L("جاري النشر… (الفيديو ياخذ دقايق)") : L("انشر الحين")}</button>}
+    </div>
+  );
+}
+type TtCreator = { name: string; username: string; avatar: string; privacy: string[]; commentOff: boolean; duetOff: boolean; stitchOff: boolean; maxSec: number };
+const PRIV: Record<string, string> = { PUBLIC_TO_EVERYONE: "الكل", MUTUAL_FOLLOW_FRIENDS: "الأصدقاء", FOLLOWER_OF_CREATOR: "المتابعين", SELF_ONLY: "أنا بس (خاص)" };
+type Set = (v: boolean) => void;
+/** (345) TikTok's part of the box, as TikTok's content-sharing rules ask: his account, «مين يشوفه» (no default), the interactions,
+ *  the branded-content question, and what he agrees to by pressing «انشر» */
+function TtBox({ t, priv, setPriv, com, setCom, duet, setDuet, stitch, setStitch, brand, setBrand, own, setOwn, paid, setPaid }: { t: { loading?: boolean; error?: string; c?: TtCreator | null }; priv: string; setPriv: (v: string) => void; com: boolean; setCom: Set; duet: boolean; setDuet: Set; stitch: boolean; setStitch: Set; brand: boolean; setBrand: Set; own: boolean; setOwn: Set; paid: boolean; setPaid: Set }) {
+  if (t.loading) return <p className="rounded-xl bg-tint px-3 py-2 text-[13px] text-subtle">🎵 {L("جاري قراءة حساب تيك توك…")}</p>;
+  if (!t.c) return <p className="rounded-xl bg-red-50 px-3 py-2 text-[13px] text-red-800">🎵 {t.error} <a href="/app/brand#social" className="underline">{L("هويتي")}</a></p>;
+  const c = t.c;
+  const box = (on: boolean, set: Set, label: string, off: boolean) => (
+    <label className={`flex items-center gap-2 ${off ? "opacity-50" : "cursor-pointer"}`}><input type="checkbox" className="size-4" disabled={off} checked={on && !off} onChange={(e) => set(e.target.checked)} />{L(label)}{off && <span className="text-[11.5px] text-subtle">({L("مقفول من إعدادات حسابك")})</span>}</label>
+  );
+  return (
+    <div className="flex flex-col gap-2.5 rounded-xl border border-line p-3 text-[13.5px]">
+      <div className="flex items-center gap-2">
+        {c.avatar ? <img src={c.avatar} alt="" width={28} height={28} className="size-7 rounded-full object-cover" /> /* eslint-disable-line @next/next/no-img-element */ : <SocialIcon k="tiktok" size={24} />}
+        <span className="font-bold text-navy-900">{L("تيك توك")}: <span dir="auto">{c.name}</span></span>{c.username && <span dir="ltr" className="text-[12px] text-subtle">@{c.username}</span>}
+      </div>
+      <label className="flex flex-wrap items-center gap-2"><span className="font-semibold text-navy-900">{L("مين يشوفه؟")}</span>
+        <select value={priv} onChange={(e) => setPriv(e.target.value)} className="field w-fit py-1.5">
+          <option value="" disabled>{L("اختار…")}</option>
+          {c.privacy.map((p) => <option key={p} value={p} disabled={paid && brand && p === "SELF_ONLY"}>{L(PRIV[p] ?? p)}</option>)}
+        </select>
+      </label>
+      <div className="flex flex-col gap-1.5"><span className="font-semibold text-navy-900">{L("اسمح للناس:")}</span>
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5">{box(com, setCom, "يعلّقوا", c.commentOff)}{box(duet, setDuet, "يسوّوا Duet (فيديو بس)", c.duetOff)}{box(stitch, setStitch, "يسوّوا Stitch (فيديو بس)", c.stitchOff)}</div>
+      </div>
+      <div className="flex flex-col gap-1.5 rounded-lg bg-tint p-2.5">
+        <label className="flex cursor-pointer items-center gap-2 font-semibold text-navy-900"><input type="checkbox" className="size-4" checked={brand} onChange={(e) => { setBrand(e.target.checked); if (!e.target.checked) { setOwn(false); setPaid(false); } }} />{L("هالمنشور ترويج لمنتج أو خدمة أو علامة تجارية")}</label>
+        {brand && <div className="flex flex-col gap-1.5 ps-6">
+          <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" className="size-4" checked={own} onChange={(e) => setOwn(e.target.checked)} />{L("علامتي التجارية (أروّج لشغلي)")}</label>
+          <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" className="size-4" checked={paid} onChange={(e) => { setPaid(e.target.checked); if (e.target.checked && priv === "SELF_ONLY") setPriv(""); }} />{L("محتوى ممول (لجهة ثانية)")}</label>
+          {!own && !paid ? <span className="text-[12px] font-semibold text-red-700">{L("اختار وحدة على الأقل.")}</span>
+            : <span className="text-[12px] text-subtle">{paid ? L("بينكتب عليه «شراكة مدفوعة». المحتوى الممول ما يصير يكون «أنا بس».") : L("بينكتب عليه «محتوى ترويجي».")}</span>}
+        </div>}
+      </div>
+      {c.maxSec > 0 && <span className="text-[12px] text-subtle">{L("أطول فيديو يسمح فيه حسابك")}: {Math.floor(c.maxSec / 60)}:{String(c.maxSec % 60).padStart(2, "0")} {L("دقيقة")}</span>}
+      <p className="text-[12px] leading-6 text-subtle">{L("لما تضغط «انشر» يعني موافق على")} {paid && brand ? <><a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noreferrer" className="underline">{L("سياسة المحتوى الممول")}</a> {L("و")} </> : null}<a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noreferrer" className="underline">{L("تأكيد استخدام الموسيقى")}</a> {L("من تيك توك. المنشور ممكن ياخذ كم دقيقة لين يبين على حسابك.")}</p>
     </div>
   );
 }
@@ -227,10 +285,12 @@ export function IgCardButton({ jobId, story = false, className }: { jobId: strin
     }, 4000); };
     tick();
   };
-  if (!s?.ready && !s?.fb) return null;
+  const [ttOk, setTtOk] = useState(false); // (345) TikTok linked
+  useEffect(() => { void fetchSocial().then((x) => setTtOk(!!x.find((p) => p.key === "tiktok" && p.shown && p.linked))); }, []);
+  if (!s?.ready && !s?.fb && !ttOk) return null;
   return <>
     {sent && <div className="fixed bottom-5 start-5 z-[80] max-w-[92vw]"><IgNote st={sent.st} msg={sent.msg} link={sent.link} onClose={() => setSent(null)} /></div>}
-    <button type="button" aria-label={L("انشر")} title={L("انشر")} onClick={() => (s.linked || s.fb ? setOpen(true) : (window.location.href = "/app/brand#social"))} className={className ?? "btn min-h-[42px] gap-1.5 border border-line px-3 py-2 text-[13px] text-navy-900"}><IgGlyph size={17} />{L("انشر")}</button>
+    <button type="button" aria-label={L("انشر")} title={L("انشر")} onClick={() => (s?.linked || s?.fb || ttOk ? setOpen(true) : (window.location.href = "/app/brand#social"))} className={className ?? "btn min-h-[42px] gap-1.5 border border-line px-3 py-2 text-[13px] text-navy-900"}><IgGlyph size={17} />{L("انشر")}</button>
     {open && <div role="dialog" aria-modal="true" className="fixed inset-0 z-[90] grid place-items-center bg-black/55 p-4" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
       <div className="card relative max-h-[90dvh] w-full max-w-lg overflow-auto p-4">
         <button type="button" aria-label={L("إغلاق")} onClick={() => setOpen(false)} className="absolute end-3 top-3 text-[18px] text-subtle">✕</button>

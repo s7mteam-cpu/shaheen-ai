@@ -1029,7 +1029,7 @@ async function igDue() {
     if (job.status !== "done") continue; // still being made: next minute
     if (p.needs_ok) {
       const { data: won } = await db.from("ig_posts").update({ status: "waiting", updated_at: now() }).eq("id", p.id).eq("status", "scheduled").select("id");
-      if (won?.length && p.kind !== "fb") await db.from("notifications").insert({ user_id: p.user_id, kind: "info", title: "📸 منشورك جاهز ينزل على إنستغرام", body: `«${String(job.title ?? "تصميم").slice(0, 60)}» وصل موعده. وافق عليه عشان ينتشر.`, link: "/app/published" }).then(() => null, () => null);
+      if (won?.length && (!["fb", "tt"].includes(p.kind) || !(await db.from("ig_posts").select("id").eq("job_id", p.job_id).eq("user_id", p.user_id).not("kind", "in", "(fb,tt)").in("status", ["scheduled", "waiting"]).limit(1)).data?.length)) await db.from("notifications").insert({ user_id: p.user_id, kind: "info", title: "📸 منشورك جاهز ينزل", body: `«${String(job.title ?? "تصميم").slice(0, 60)}» وصل موعده. وافق عليه عشان ينتشر.`, link: "/app/published" }).then(() => null, () => null);
     } else {
       await db.from("ig_posts").update({ status: "queued", updated_at: now() }).eq("id", p.id).eq("status", "scheduled");
     }
@@ -2542,7 +2542,7 @@ for (;;) {
   // «انشر على إنستغرام» (298): a send waits for Instagram, not for our machine, so it goes before the long jobs (only when the table exists: SQL 0075)
   if (process.env.IG_APP_SECRET) {
     await igDue().catch((e) => console.error("ig schedule", e?.message ?? e)); // (322) scheduled sends whose time came
-    const { data: igs } = await db.from("ig_posts").select("id,user_id,job_id,caption,ai,kind").eq("status", "queued").order("created_at").limit(1);
+    const { data: igs } = await db.from("ig_posts").select("id,user_id,job_id,caption,ai,kind,opts").eq("status", "queued").order("created_at").limit(1);
     if (igs?.[0]) { await igPublishJob(db, ff, igs[0]).catch((e) => console.error("ig", e?.message ?? e)); continue; }
   }
   // Website captures and designs are quick: they go first so customers don't wait behind long videos.

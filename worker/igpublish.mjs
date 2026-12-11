@@ -4,6 +4,9 @@ import { createDecipheriv, createHash, randomUUID } from "node:crypto";
 import { readFile, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { ttPublish } from "./ttpublish.mjs";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
 const key = () => createHash("sha256").update(process.env.IG_TOKEN_KEY || `ig:${process.env.IG_APP_SECRET ?? ""}`).digest();
@@ -34,7 +37,8 @@ export async function igPublishJob(db, ff, row) {
     const own = (p) => typeof p === "string" && p.startsWith(`${row.user_id}/`) && !p.includes("..");
     const files = (job.output?.files ?? []).filter((f) => own(f.path) && f.type !== "application/pdf");
     const vids = files.filter((f) => String(f.type ?? "").startsWith("video/") || /\.mp4$/i.test(f.path));
-    const pics = files.filter((f) => !vids.includes(f) && /\.(png|jpe?g|webp)$/i.test(f.path)).slice(0, 10);
+    const allPics = files.filter((f) => !vids.includes(f) && /\.(png|jpe?g|webp)$/i.test(f.path));
+    const pics = row.kind === "tt" ? allPics.slice(0, 35) : allPics.slice(0, 10);
     const sign = async (p) => { const s = (await db.storage.from("results").createSignedUrl(p, 60 * 60)).data?.signedUrl; if (!s) throw new Error("sign"); return s; };
     const jpeg = async (p) => {
       const d = await db.storage.from("results").download(p); if (d.error || !d.data) throw new Error("read");
@@ -45,6 +49,19 @@ export async function igPublishJob(db, ff, row) {
       if ((await db.storage.from("results").upload(dest, buf, { contentType: "image/jpeg" })).error) throw new Error("save");
       temp.push(dest); return sign(dest);
     };
+    // (345) «تيك توك»: the video goes up from here; pictures are pulled by TikTok from our site (see ttpublish.mjs)
+    if (row.kind === "tt") {
+      const read = async (p) => { const d = await db.storage.from("results").download(p); if (d.error || !d.data) throw new Error("read"); return Buffer.from(await d.data.arrayBuffer()); };
+      const seconds = async (buf) => {
+        const f = join(tmpdir(), `tt-${randomUUID()}.mp4`); await writeFile(f, buf);
+        try { const { stdout } = await promisify(execFile)("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], { timeout: 30000 }); return parseFloat(stdout) || 0; } finally { await rm(f, { force: true }); }
+      };
+      const jpegPath = async (p) => { await jpeg(p); return temp[temp.length - 1]; };
+      const r = await ttPublish(db, unseal, row, { vids, pics: pics.slice(0, 35), read, jpegPath, seconds });
+      await done({ status: "done", media_id: r.media_id, permalink: r.permalink, error: null });
+      console.log("tt published", row.id, r.media_id);
+      return;
+    }
     // (338) «📘 صفحة فيسبوك كمان»: the same design on his Facebook page, with the page's own key (from his «اربط فيسبوك» login)
     if (row.kind === "fb") {
       const { data: lk } = await db.from("ad_links").select("token_enc,token_exp,page_id").eq("user_id", row.user_id).maybeSingle();

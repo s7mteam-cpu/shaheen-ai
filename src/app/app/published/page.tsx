@@ -37,7 +37,7 @@ export default async function Published() {
               <div key={r.id} className="card flex flex-wrap items-center gap-3 p-4">
                 <span className={`rounded-full px-3 py-1 text-[12.5px] font-bold ${cls}`}>{L(label)}</span>
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[14.5px] font-semibold text-navy-900">{j?.title ?? L("تصميم")}{r.kind === "story" ? ` · ${L("ستوري")}` : r.kind === "fb" ? ` · ${L("فيسبوك")}` : ""}</span>
+                  <span className="truncate text-[14.5px] font-semibold text-navy-900">{j?.title ?? L("تصميم")}{r.kind === "story" ? ` · ${L("ستوري")}` : r.kind === "fb" ? ` · ${L("فيسبوك")}` : r.kind === "tt" ? ` · ${L("تيك توك")}` : ""}</span>
                   <span className="text-[12.5px] text-subtle">{r.scheduled_at && (st === "scheduled" || st === "waiting") ? `${L("موعد النشر")}: ${new Date(r.scheduled_at).toLocaleString("ar-KW", { dateStyle: "medium", timeStyle: "short", timeZone: tz })}${r.needs_ok ? ` · ${L("بموافقتك")}` : ` · ${L("تلقائي")}`}` : new Date(r.created_at).toLocaleString("ar-KW", { dateStyle: "medium", timeStyle: "short", timeZone: tz })}</span>
                   {st === "failed" && <span className="text-[12.5px] text-red-700">{stale(r) ? L("انقطع النشر. جرّب مرة ثانية.") : String(r.error ?? "").slice(0, 160)}</span>}
                 </div>

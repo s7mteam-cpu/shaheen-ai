@@ -12,7 +12,7 @@ export async function flagOn(key: string, dflt = false) {
 export const PLATFORMS = [
   { key: "social_instagram", name: "إنستغرام", icon: "📸", what: "النشر والجدولة والكابشن على إنستغرام", dflt: true, soon: false },
   { key: "meta_open", name: "فيسبوك", icon: "📘", what: "النشر على صفحة فيسبوك والإعلانات الممولة", dflt: false, soon: false },
-  { key: "social_tiktok", name: "تيك توك", icon: "🎵", what: "قريباً", dflt: true, soon: true },
+  { key: "social_tiktok", name: "تيك توك", icon: "🎵", what: "الربط والنشر والجدولة على تيك توك (قبل موافقة تيك توك: الحساب لازم يكون خاص، و5 حسابات باليوم)", dflt: false, soon: false },
   { key: "social_snapchat", name: "سناب شات", icon: "👻", what: "قريباً", dflt: true, soon: true },
   { key: "social_youtube", name: "يوتيوب", icon: "▶️", what: "قريباً", dflt: true, soon: true },
   { key: "social_x", name: "إكس (تويتر)", icon: "✖️", what: "قريباً", dflt: true, soon: true },
@@ -50,4 +50,10 @@ export async function metaUser() {
   if (!(await flagOn("meta_open"))) return null;
   const u = await requireUser();
   return u ? { user: u, full: false } : null;
+}
+
+/** (345) TikTok for this person: full admins always (the trial); customers once it is shown from the admin page */
+export async function ttShown() {
+  const a = await adminAccess();
+  return !!a?.full || (await flagOn("social_tiktok", false));
 }
