@@ -31,6 +31,13 @@ const post = async (path: string, token: string, body: Record<string, unknown>) 
 export async function linkAds(userId: string, code: string) {
   const tok = await gj(await fetch(`${GRAPH}/oauth/access_token?${new URLSearchParams({ client_id: process.env.IG_APP_ID!, client_secret: process.env.IG_APP_SECRET!, redirect_uri: REDIRECT, code })}`));
   if (!tok?.access_token) throw new Error("no token");
+  // a user token (not a system user) comes short-lived: swap it for the 60-day one
+  if (Number(tok.expires_in) > 0 && Number(tok.expires_in) < 7 * 86400) {
+    try {
+      const long = await gj(await fetch(`${GRAPH}/oauth/access_token?${new URLSearchParams({ grant_type: "fb_exchange_token", client_id: process.env.IG_APP_ID!, client_secret: process.env.IG_APP_SECRET!, fb_exchange_token: tok.access_token })}`));
+      if (long?.access_token) { tok.access_token = long.access_token; tok.expires_in = long.expires_in ?? 60 * 86400; }
+    } catch { /* keep the short one */ }
+  }
   const exp = Number(tok.expires_in) > 0 ? new Date(Date.now() + Number(tok.expires_in) * 1000).toISOString() : null;
   const { error } = await createAdminClient().from("ad_links").upsert({ user_id: userId, token_enc: seal(tok.access_token), token_exp: exp, updated_at: new Date().toISOString() });
   if (error) throw new Error(error.message);
