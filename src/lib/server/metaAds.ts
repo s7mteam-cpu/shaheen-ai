@@ -146,7 +146,7 @@ export async function createBoost(userId: string, o: { mediaId: string; goal: Go
       name, campaign_id: camp.id, status: "PAUSED", daily_budget: String(minor), billing_event: "IMPRESSIONS",
       optimization_goal: o.goal === "reach" ? "REACH" : "POST_ENGAGEMENT", ...(o.goal === "engage" ? { destination_type: "ON_POST" } : {}),
       bid_strategy: "LOWEST_COST_WITHOUT_CAP", start_time: start.toISOString(), end_time: end.toISOString(),
-      targeting: { geo_locations: { countries: o.countries }, age_min: o.ageMin, age_max: o.ageMax, publisher_platforms: ["instagram"], instagram_positions: ["stream", "story", "reels"] },
+      targeting: { geo_locations: { countries: o.countries }, age_min: o.ageMin, age_max: o.ageMax, publisher_platforms: ["instagram"], instagram_positions: ["stream", "story", "reels"], targeting_automation: { advantage_audience: 0 } },
     });
     await save({ adset_id: set.id });
     const cr = await post(`${act}/adcreatives`, l.token, { name, object_id: l.page_id, instagram_user_id: ig.ig_user_id, source_instagram_media_id: p.media_id });
