@@ -5,6 +5,7 @@ import { IgGlyph } from "@/components/app/Instagram";
 import { IgScheduleActions } from "@/components/app/IgScheduleActions";
 import { requestTz } from "@/lib/server/userTz";
 import { tzName } from "@/lib/tz";
+import { adminAccess } from "@/lib/server/auth";
 
 export async function generateMetadata() { return { title: (await getL())("حالة النشر") }; }
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ export default async function Published() {
   return (
     <div className="flex flex-col gap-5">
       <h1 className="flex items-center gap-2 text-[24px] font-bold text-navy-900 sm:text-[28px]"><IgGlyph size={26} />{L("حالة النشر")}</h1>
+      {(await adminAccess())?.full && <Link href="/app/ads" className="btn btn-outline w-fit px-4 py-2 text-[13px]">📣 {L("الإعلانات")} ({L("تجريبي، للإدارة بس")})</Link>}
       <p className="text-[14px] text-muted">{L("كل اللي نشرته على إنستغرام من شاهين. الصفحة تتحدث لما تفتحها.")} {L("المواعيد")} {L("بتوقيت")} {tzName(tz)}.</p>
       {!rows?.length ? <div className="card p-6 text-center text-[14px] text-subtle">{L("ما نشرت شي لسا. افتح أي تصميم أو فيديو جاهز واضغط «انشر على إنستغرام».")}</div> : (
         <div className="flex flex-col gap-2.5">

@@ -1,0 +1,121 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { L } from "@/lib/i18n/ui";
+
+/**
+ * (329) «📣 الإعلانات» (تجريبي): link the ad account → pick the account and the page → pick a published post → goal,
+ * countries, ages, daily budget and days (the total shows before anything) → the ad is made PAUSED → «▶ شغّل» → Meta's
+ * numbers (shown, reached, clicks, spent) and Meta's state (in review, active, rejected).
+ */
+type Post = { id: string; title: string; caption: string; permalink: string | null; at: string };
+type Acc = { id: string; name: string; currency: string; ok: boolean };
+type Pg = { id: string; name: string };
+type Ad = { id: string; ig_post_id: string; goal: string; daily_budget: number; currency: string; days: number; status: string; error: string | null; created_at: string; stats: { impressions?: string; reach?: string; clicks?: string; spend?: string } | null; meta: string | null };
+
+const COUNTRIES: [string, string][] = [["KW", "الكويت"], ["SA", "السعودية"], ["AE", "الإمارات"], ["QA", "قطر"], ["BH", "البحرين"], ["OM", "عُمان"], ["JO", "الأردن"], ["EG", "مصر"], ["IQ", "العراق"]];
+const META_STATE: Record<string, string> = { ACTIVE: "شغّال", PAUSED: "موقّف", PENDING_REVIEW: "قيد مراجعة ميتا", IN_PROCESS: "قيد التجهيز", DISAPPROVED: "رفضته ميتا", WITH_ISSUES: "فيه مشكلة", CAMPAIGN_PAUSED: "موقّف", ADSET_PAUSED: "موقّف" };
+
+export function AdsBoard({ ready, posts }: { ready: boolean; posts: Post[] }) {
+  const [ch, setCh] = useState<{ accounts: Acc[]; pages: Pg[]; chosen: { account: string | null; page: string | null } } | null | undefined>(undefined);
+  const [ads, setAds] = useState<Ad[]>([]);
+  const [acc, setAcc] = useState(""); const [page, setPage] = useState("");
+  const [post, setPost] = useState(posts[0]?.id ?? "");
+  const [goal, setGoal] = useState<"reach" | "engage">("reach");
+  const [countries, setCountries] = useState<string[]>(["KW"]);
+  const [ageMin, setAgeMin] = useState(18); const [ageMax, setAgeMax] = useState(55);
+  const [daily, setDaily] = useState(3); const [days, setDays] = useState(5);
+  const [busy, setBusy] = useState(""); const [msg, setMsg] = useState("");
+
+  const load = useCallback(async () => {
+    const c = await fetch("/api/ads?what=choices").then((r) => r.json()).catch(() => ({}));
+    setCh(c?.choices ?? null);
+    if (c?.choices) { setAcc(c.choices.chosen.account ?? c.choices.accounts[0]?.id ?? ""); setPage(c.choices.chosen.page ?? c.choices.pages[0]?.id ?? ""); }
+    const a = await fetch("/api/ads").then((r) => r.json()).catch(() => ({}));
+    setAds(Array.isArray(a?.ads) ? a.ads : []);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  const call = async (body: Record<string, unknown>, label: string) => {
+    setBusy(label); setMsg("");
+    const r = await fetch("/api/ads", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    const d = r ? await r.json().catch(() => ({})) : {};
+    setBusy("");
+    if (!r?.ok) { setMsg(L(d.error || "صار خطأ، جرّب مرة ثانية.")); return false; }
+    await load(); return true;
+  };
+  const cur = ch?.accounts.find((x) => x.id === acc)?.currency ?? "";
+  const chosenOk = !!ch?.chosen.account && !!ch?.chosen.page;
+
+  if (!ready) return <div className="card p-5 text-[14px]">{L("الإعلانات مش مفعّلة لسا. لازم إعداد بميتا (Configuration للإعلانات) ومتغير IG_ADS_CONFIG_ID على Vercel.")}</div>;
+  return (
+    <div className="flex flex-col gap-4">
+      {/* 1) the ad account */}
+      <section className="card flex flex-col gap-3 p-5">
+        <h2 className="text-[16px] font-bold text-navy-900">1. {L("حسابك الإعلاني")}</h2>
+        {ch === undefined ? <p className="text-[13px] text-subtle">{L("جاري التحميل…")}</p>
+          : ch === null ? <a href="/api/ads/connect" className="btn btn-gold w-fit px-5 py-2.5">{L("اربط حسابك الإعلاني (ميتا)")}</a>
+          : <>
+            <div className="flex flex-wrap gap-3">
+              <label className="flex flex-col gap-1 text-[13px]">{L("الحساب الإعلاني")}
+                <select className="field" value={acc} onChange={(e) => setAcc(e.target.value)}>{ch.accounts.map((x) => <option key={x.id} value={x.id} disabled={!x.ok}>{x.name} ({x.currency}){x.ok ? "" : ` · ${L("موقوف")}`}</option>)}</select></label>
+              <label className="flex flex-col gap-1 text-[13px]">{L("صفحة فيسبوك (هوية الإعلان)")}
+                <select className="field" value={page} onChange={(e) => setPage(e.target.value)}>{ch.pages.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+            </div>
+            {!ch.accounts.length && <p className="text-[13px] text-red-700">{L("ما لقينا حساب إعلاني. افتح Meta Business وتأكد إنك شاركته وقت الربط.")}</p>}
+            {!ch.pages.length && <p className="text-[13px] text-red-700">{L("ما لقينا صفحة فيسبوك. ميتا بتطلب صفحة مربوطة بحساب إنستغرام عشان الإعلان.")}</p>}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={!acc || !page || !!busy} onClick={() => { const a = ch.accounts.find((x) => x.id === acc)!; const p = ch.pages.find((x) => x.id === page)!; void call({ action: "choose", account: a, page: p }, "choose"); }} className="btn btn-gold px-4 py-2 text-[13px] disabled:opacity-60">{chosenOk ? L("✓ محفوظ، حفظ التغيير") : L("احفظ الاختيار")}</button>
+              <a href="/api/ads/connect" className="btn btn-outline px-4 py-2 text-[13px]">{L("اربط من جديد")}</a>
+            </div>
+          </>}
+      </section>
+
+      {/* 2) a new ad */}
+      {chosenOk && <section className="card flex flex-col gap-3 p-5">
+        <h2 className="text-[16px] font-bold text-navy-900">2. {L("إعلان جديد")}</h2>
+        {!posts.length ? <p className="text-[13px] text-subtle">{L("انشر منشور على إنستغرام من شاهين أول (منشور، مش ستوري)، وبعدين بتقدر تعمله إعلان.")}</p> : <>
+          <label className="flex flex-col gap-1 text-[13px]">{L("المنشور")}
+            <select className="field" value={post} onChange={(e) => setPost(e.target.value)}>{posts.map((p) => <option key={p.id} value={p.id}>{p.title} · {new Date(p.at).toLocaleDateString("ar-KW")}</option>)}</select></label>
+          <div className="flex flex-wrap items-center gap-2 text-[13px]"><b>{L("الهدف")}:</b>
+            {([["reach", "وصول ومشاهدات"], ["engage", "تفاعل (لايكات وتعليقات)"]] as const).map(([v, l]) => <button key={v} type="button" aria-pressed={goal === v} onClick={() => setGoal(v)} className="chip">{L(l)}</button>)}</div>
+          <div className="flex flex-wrap items-center gap-2 text-[13px]"><b>{L("البلد")}:</b>
+            {COUNTRIES.map(([c, n]) => <button key={c} type="button" aria-pressed={countries.includes(c)} onClick={() => setCountries((x) => x.includes(c) ? x.filter((y) => y !== c) : [...x, c])} className="chip">{L(n)}</button>)}</div>
+          <div className="flex flex-wrap gap-3 text-[13px]">
+            <label className="flex flex-col gap-1">{L("العمر من")}<input type="number" min={18} max={65} value={ageMin} onChange={(e) => setAgeMin(+e.target.value)} className="field w-24" /></label>
+            <label className="flex flex-col gap-1">{L("لـ")}<input type="number" min={18} max={65} value={ageMax} onChange={(e) => setAgeMax(+e.target.value)} className="field w-24" /></label>
+            <label className="flex flex-col gap-1">{L("الميزانية اليومية")} ({cur})<input type="number" min={1} step={0.5} value={daily} onChange={(e) => setDaily(+e.target.value)} className="field w-28" /></label>
+            <label className="flex flex-col gap-1">{L("عدد الأيام")}<input type="number" min={1} max={30} value={days} onChange={(e) => setDays(+e.target.value)} className="field w-24" /></label>
+          </div>
+          <p className="rounded-xl bg-tint p-3 text-[13.5px]">{L("المجموع لحد")} <b>{(daily * days).toFixed(2)} {cur}</b> {L("على")} {days} {L("أيام")}. {L("بينعمل موقّف، وما بيصرف إلا لما تضغط «شغّل».")}</p>
+          <button type="button" disabled={!!busy || !post || !countries.length} onClick={() => void call({ igPostId: post, goal, countries, ageMin, ageMax, daily, days }, "make")} className="btn btn-gold w-fit px-5 py-2.5 disabled:opacity-60">{busy === "make" ? L("جاري التجهيز…") : L("📣 جهّز الإعلان (موقّف)")}</button>
+        </>}
+      </section>}
+
+      {msg && <div role="alert" className="card border-red-200 p-3 text-[13.5px] text-red-800">{msg}</div>}
+
+      {/* 3) my ads */}
+      {!!ads.length && <section className="flex flex-col gap-2.5">
+        <h2 className="text-[16px] font-bold text-navy-900">3. {L("إعلاناتي")}</h2>
+        {ads.map((a) => {
+          const p = posts.find((x) => x.id === a.ig_post_id);
+          return (
+            <div key={a.id} className="card flex flex-col gap-2 p-4 text-[13.5px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <b className="text-navy-900">{p?.title ?? L("منشور")}</b>
+                <span className="rounded-full bg-tint px-2.5 py-0.5 text-[12px] font-bold">{a.status === "failed" ? L("ما انعمل") : L(META_STATE[a.meta ?? ""] ?? (a.status === "active" ? "شغّال" : "موقّف"))}</span>
+                <span className="text-subtle">{a.daily_budget} {a.currency} / {L("يوم")} · {a.days} {L("أيام")}</span>
+              </div>
+              {a.error && <p className="text-red-700">{a.error}</p>}
+              {a.stats && <div className="flex flex-wrap gap-4 text-[13px]"><span>👁 {L("ظهر")} {a.stats.impressions ?? 0}</span><span>👤 {L("وصل لـ")} {a.stats.reach ?? 0}</span><span>👆 {L("ضغطات")} {a.stats.clicks ?? 0}</span><span>💳 {L("صرف")} {a.stats.spend ?? 0} {a.currency}</span></div>}
+              {a.status !== "failed" && <div className="flex gap-2">
+                {a.status !== "active"
+                  ? <button type="button" disabled={!!busy} onClick={() => { if (confirm(`${L("شغّل الإعلان؟ بيصرف لحد")} ${(a.daily_budget * a.days).toFixed(2)} ${a.currency}`)) void call({ action: "run", id: a.id }, a.id); }} className="btn btn-gold px-4 py-2 text-[13px] disabled:opacity-60">▶ {L("شغّل")}</button>
+                  : <button type="button" disabled={!!busy} onClick={() => void call({ action: "pause", id: a.id }, a.id)} className="btn btn-outline px-4 py-2 text-[13px] disabled:opacity-60">⏸ {L("أوقف")}</button>}
+              </div>}
+            </div>
+          );
+        })}
+      </section>}
+    </div>
+  );
+}
