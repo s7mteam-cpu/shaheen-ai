@@ -3,6 +3,7 @@ import { L } from "@/lib/i18n/ui";
 import { useEffect, useRef, useState } from "react";
 import { MAX_TAGS, tagsIn } from "@/lib/hashtags";
 import { DEFAULT_TZ, localInTz, tzName } from "@/lib/tz";
+import { fetchSocial, SocialIcon, type SocialItem } from "@/components/app/SocialLinks";
 
 type Link = { ready: boolean; linked: boolean; username?: string | null; pick?: boolean; fb?: string | null; soon?: string[]; accounts?: { id: string; username: string | null; taken: boolean }[] };
 // one request for the whole page (many work cards ask the same thing)
@@ -77,6 +78,9 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
   const [ai, setAi] = useState(false);
   const [toFb, setToFb] = useState(true); // (338) «📘 صفحة فيسبوك كمان», when his page is linked
   const [toIg, setToIg] = useState(true); // (341) Instagram can be unticked: Facebook alone
+  const [plats, setPlats] = useState<SocialItem[]>([]); // (344) every shown platform, as small cards with a tick box
+  const [nope, setNope] = useState(""); // a card that cannot be ticked (not linked) flashes red
+  useEffect(() => { void fetchSocial().then((x) => setPlats(x.filter((p) => p.shown))); }, []);
   // where: «منشور» (a video goes as a reel) / «ستوري» / both
   const [where, setWhere] = useState<"feed" | "story" | "both">(story ? "story" : "feed");
   const igOn = !!s?.linked && toIg, fbOn = !!s?.fb && toFb; // (341) where it goes
@@ -139,13 +143,27 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
   return (
     <div className="flex flex-col gap-2.5 rounded-2xl border border-line p-4">
       <span className="flex items-center gap-2 text-[14px] font-bold text-navy-900">📤 {L("انشر")}</span>
-      {/* (341) where: every platform, ticked ones get it; the ones not built yet show «قريباً» */}
-      <div className="flex flex-wrap items-center gap-2 text-[13px]">
-        <span className="font-semibold text-navy-900">{L("على وين؟")}</span>
-        {s.linked ? <button type="button" aria-pressed={toIg} onClick={() => setToIg(!toIg)} className="chip gap-1.5"><IgGlyph size={14} />{L("إنستغرام")} <span dir="ltr" className="text-[11.5px] opacity-75">@{s.username}</span></button>
-          : s.ready ? <a href="/app/brand#social" className="chip gap-1.5 opacity-80"><IgGlyph size={14} />{L("إنستغرام")} · {L("اربط")}</a> : null}
-        {s.fb && <button type="button" aria-pressed={toFb} onClick={() => setToFb(!toFb)} className="chip gap-1.5">📘 {L("فيسبوك")} <span dir="auto" className="text-[11.5px] opacity-75">{s.fb}</span></button>}
-        {([["tiktok", "🎵", "تيك توك"], ["snapchat", "👻", "سناب شات"], ["youtube", "▶️", "يوتيوب"], ["x", "✖️", "إكس"]] as const).filter(([k]) => (s.soon ?? []).includes(k)).map(([, i, n]) => <span key={n} aria-disabled className="chip cursor-default gap-1 opacity-45">{i} {L(n)} <span className="text-[10.5px]">{L("قريباً")}</span></span>)}
+      {/* (344) where: a small card per platform (icon, name, tick box). Linked ones tick; the rest turn red and say why */}
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[13px] font-semibold text-navy-900">{L("على وين؟")}</span>
+        <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
+          {plats.map((p) => {
+            const can = p.key === "instagram" ? !!s.linked : p.key === "facebook" ? !!s.fb : false;
+            const on = p.key === "instagram" ? igOn : p.key === "facebook" ? fbOn : false;
+            const red = nope === p.key;
+            return (
+              <button key={p.key} type="button" role="checkbox" aria-checked={on} aria-disabled={!can}
+                onClick={() => { if (!can) { setNope(p.key); setTimeout(() => setNope((x) => (x === p.key ? "" : x)), 2200); return; } if (p.key === "instagram") setToIg(!toIg); else setToFb(!toFb); }}
+                className={`relative flex flex-col items-center gap-1 rounded-xl border px-1 pb-1.5 pt-2 text-center transition ${red ? "border-red-500 bg-red-50" : on ? "border-gold-500 bg-gold-500/10" : "border-line hover:border-navy-300"}`}>
+                <span className={`absolute end-1 top-1 grid size-4 place-items-center rounded border text-[10px] leading-none ${red ? "border-red-500 text-red-600" : on ? "border-gold-600 bg-gold-500 text-navy-950" : "border-line bg-white"}`}>{red ? "✕" : on ? "✓" : ""}</span>
+                <SocialIcon k={p.key} size={26} />
+                <span className="text-[11px] font-semibold leading-tight text-navy-900">{L(p.name)}</span>
+                <span className={`text-[9.5px] leading-tight ${red ? "font-bold text-red-600" : can ? "text-emerald-700" : "text-subtle"}`}>{red ? L("غير مربوط") : can ? "✓" : L("غير مربوط")}</span>
+              </button>
+            );
+          })}
+        </div>
+        {nope && <p role="status" className="text-[12px] font-semibold text-red-700">{["instagram", "facebook"].includes(nope) ? L("هالحساب مش مربوط. اربطه من «هويتي» أول.") : L("هالمنصة لسا مش مربوطة، قريباً بتقدر تربطها.")} <a href="/app/brand#social" className="underline">{L("هويتي")}</a></p>}
       </div>
       {!asStory && <>
         <textarea data-novoice value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={2200} rows={6} disabled={writing} className="field" placeholder={writing ? L("شاهين يكتب الكابشن…") : L("اكتب الكابشن والهاشتاقات…")} />

@@ -16,10 +16,23 @@ function Icon({ k }: { k: string }) {
   return <img src={`/brand/social/${k}.png`} alt="" width={40} height={40} className="size-10 object-contain" onError={() => setBad(true)} />; // eslint-disable-line @next/next/no-img-element
 }
 
+// (344) one request per page: هويتي's cards and the «انشر» box share it
+let cache: Promise<Item[]> | null = null;
+export const fetchSocial = (fresh = false) => {
+  if (!cache || fresh) cache = fetch("/api/social").then((r) => r.json()).then((d) => (Array.isArray(d?.items) ? d.items as Item[] : [])).catch(() => []);
+  return cache;
+};
+export type SocialItem = Item;
+export function SocialIcon({ k, size = 40 }: { k: string; size?: number }) {
+  const [bad, setBad] = useState(false);
+  if (bad) return <span aria-hidden style={{ fontSize: size * 0.75, lineHeight: 1 }}>{EMOJI[k] ?? "🔗"}</span>;
+  return <img src={`/brand/social/${k}.png`} alt="" width={size} height={size} style={{ width: size, height: size }} className="object-contain" onError={() => setBad(true)} />; // eslint-disable-line @next/next/no-img-element
+}
+
 export function SocialLinks() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [busy, setBusy] = useState("");
-  const load = () => fetch("/api/social").then((r) => r.json()).then((d) => setItems(Array.isArray(d?.items) ? d.items : [])).catch(() => setItems([]));
+  const load = () => fetchSocial(true).then(setItems);
   useEffect(() => { void load(); }, []);
   const unlink = async (k: string) => {
     if (!window.confirm(L(k === "instagram" ? "تفك ربط حساب إنستغرام؟" : "تفك ربط فيسبوك؟"))) return;
@@ -37,10 +50,10 @@ export function SocialLinks() {
       {!items ? <p className="text-[13px] text-subtle">{L("جاري التحميل…")}</p> : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
           {list.map((x) => (
-            <div key={x.key} className={`flex flex-col items-center gap-2 rounded-2xl border p-3 text-center ${x.linked ? "border-emerald-600/40 bg-emerald-50/40" : "border-line"} ${x.soon ? "opacity-60" : ""}`}>
+            <div key={x.key} className={`flex flex-col items-center gap-2 rounded-2xl border p-3 text-center ${x.linked ? "border-emerald-600/40 bg-emerald-50/40" : "border-line"} `}>
               <Icon k={x.key} />
               <b className="text-[14px] text-navy-900">{L(x.name)}</b>
-              <span dir="auto" className="min-h-[18px] truncate text-[12px] text-subtle">{x.soon ? L("قريباً") : x.linked ? `✓ ${x.label ?? L("مربوط")}` : x.pick ? L("خطوة أخيرة") : L("غير مربوط")}</span>
+              <span dir="auto" className="min-h-[18px] truncate text-[12px] text-subtle">{x.linked ? `✓ ${x.label ?? L("مربوط")}` : x.pick ? L("خطوة أخيرة") : L("غير مربوط")}</span>
               {x.soon ? <span className="rounded-full bg-tint px-3 py-1.5 text-[12.5px] font-bold text-subtle">{L("قريباً")}</span>
                 : x.linked ? <button type="button" disabled={busy === x.key} onClick={() => unlink(x.key)} className="btn btn-outline w-full px-3 py-1.5 text-[12.5px] disabled:opacity-60">{L("فك الربط")}</button>
                 : x.pick ? <a href={x.key === "instagram" ? "#instagram" : "/app/ads"} className="btn btn-gold w-full px-3 py-1.5 text-[12.5px]">{x.key === "instagram" ? L("اختار حسابك") : L("اختار صفحتك")}</a>
