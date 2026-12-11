@@ -10,7 +10,7 @@ import { SITE, seal, unseal } from "@/lib/server/instagram";
 const API = "https://open.tiktokapis.com/v2";
 export const TT_REDIRECT = `${SITE}/api/tiktok/callback`; // the one address registered in the TikTok app (Login Kit)
 export const ttReady = () => !!process.env.TIKTOK_CLIENT_KEY && !!process.env.TIKTOK_CLIENT_SECRET;
-export const ttLoginUrl = (state: string) => `https://www.tiktok.com/v2/auth/authorize/?${new URLSearchParams({ client_key: process.env.TIKTOK_CLIENT_KEY!, scope: "user.info.basic,video.publish,video.upload", response_type: "code", redirect_uri: TT_REDIRECT, state })}`;
+export const ttLoginUrl = (state: string) => `https://www.tiktok.com/v2/auth/authorize/?${new URLSearchParams({ client_key: process.env.TIKTOK_CLIENT_KEY!, scope: "user.info.basic,video.publish", response_type: "code", redirect_uri: TT_REDIRECT, state })}`;
 
 async function tj(res: Response) {
   const d = await res.json().catch(() => ({}));
