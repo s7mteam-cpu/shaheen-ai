@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminAccess } from "@/lib/server/auth";
-import { choices, choose, createBoost, igMedia, myAds, setRunning, GOALS, type Goal } from "@/lib/server/metaAds";
+import { choices, choose, createBoost, igMedia, myAds, removeAd, setRunning, GOALS, type Goal } from "@/lib/server/metaAds";
 
 /** (329) «📣 الإعلانات» (تجريبي): full admins only until Meta approves the app */
 const gate = async () => { const a = await adminAccess(); return a?.full ? a.user : null; };
@@ -26,6 +26,11 @@ export async function POST(req: Request) {
     if (b.action === "choose") {
       const acc = b.account ?? {}, pg = b.page ?? {};
       await choose(user.id, { id: String(acc.id ?? ""), name: String(acc.name ?? ""), currency: String(acc.currency ?? "") }, { id: String(pg.id ?? ""), name: String(pg.name ?? "") });
+      return NextResponse.json({ ok: true });
+    }
+    if (b.action === "delete") {
+      const id = uuid(b.id); if (!id) throw new Error("طلب غير صالح.");
+      await removeAd(user.id, id);
       return NextResponse.json({ ok: true });
     }
     if (b.action === "run" || b.action === "pause") {

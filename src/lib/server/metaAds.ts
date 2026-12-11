@@ -27,6 +27,14 @@ const post = async (path: string, token: string, body: Record<string, unknown>) 
   return gj(await fetch(`${GRAPH}/${path}`, { method: "POST", body: f }));
 };
 
+/** (337) Meta's long messages → a line the customer understands */
+export function friendly(msg: string) {
+  if (/2013004|فيديو غير صالح|invalid video|video.*(cannot|can't) be used/i.test(msg)) return "هالريل ما بتسمح ميتا تروّجه من هون (غالباً فيه صوت أو موسيقى من مكتبة إنستغرام). جرّب بوست صورة، أو ريل بصوتك الأصلي.";
+  if (/development mode|وضع التطوير/i.test(msg)) return "تطبيق شاهين عند ميتا لسا تجريبي. لازم ينتشر (Live) قبل الإعلانات.";
+  if (/payment|طريقة دفع|funding/i.test(msg)) return "حسابك الإعلاني ما فيه طريقة دفع. ضيف بطاقة بمدير الإعلانات عند ميتا وجرّب مرة ثانية.";
+  return msg;
+}
+
 /** the one-time code → his token, kept encrypted */
 export async function linkAds(userId: string, code: string) {
   const tok = await gj(await fetch(`${GRAPH}/oauth/access_token?${new URLSearchParams({ client_id: process.env.IG_APP_ID!, client_secret: process.env.IG_APP_SECRET!, redirect_uri: REDIRECT, code })}`));
@@ -155,8 +163,9 @@ export async function createBoost(userId: string, o: { mediaId: string; goal: Go
     await save({ ad_id: ad.id });
     return { id: row.id as string };
   } catch (e) {
-    await save({ status: "failed", error: String((e as Error).message).slice(0, 300) });
-    throw e;
+    const why = friendly(String((e as Error).message)).slice(0, 300);
+    await save({ status: "failed", error: why });
+    throw new Error(why);
   }
 }
 
@@ -167,8 +176,24 @@ export async function setRunning(userId: string, id: string, on: boolean) {
   const { data: a } = await admin.from("ads").select("*").eq("id", id).eq("user_id", userId).maybeSingle();
   if (!l || !a?.ad_id || a.status === "failed") throw new Error("الإعلان مش جاهز.");
   const st = on ? "ACTIVE" : "PAUSED";
-  for (const x of [a.campaign_id, a.adset_id, a.ad_id]) await post(String(x), l.token, { status: st });
+  try { for (const x of [a.campaign_id, a.adset_id, a.ad_id]) await post(String(x), l.token, { status: st }); }
+  catch (e) {
+    const why = friendly(String((e as Error).message)).slice(0, 300);
+    await admin.from("ads").update({ error: why, updated_at: new Date().toISOString() }).eq("id", id);
+    throw new Error(why);
+  }
   await admin.from("ads").update({ status: on ? "active" : "paused", updated_at: new Date().toISOString() }).eq("id", id);
+}
+
+/** (337) «🗑 احذف»: not while it runs; the campaign goes at Meta too (its ad set and ad with it) */
+export async function removeAd(userId: string, id: string) {
+  const admin = createAdminClient();
+  const { data: a } = await admin.from("ads").select("*").eq("id", id).eq("user_id", userId).maybeSingle();
+  if (!a) throw new Error("ما لقينا الإعلان.");
+  if (a.status === "active") throw new Error("أوقف الإعلان أول، وبعدين احذفه.");
+  const l = await link(userId);
+  if (l && a.campaign_id) { try { await gj(await fetch(`${GRAPH}/${a.campaign_id}?${new URLSearchParams({ access_token: l.token })}`, { method: "DELETE" })); } catch { /* already gone */ } }
+  await admin.from("ads").delete().eq("id", id).eq("user_id", userId);
 }
 
 /** his ads with Meta's numbers (shown, reached, clicks, spent) and Meta's own state (in review, rejected…) */
@@ -181,9 +206,14 @@ export async function myAds(userId: string) {
     let stats: Record<string, string> | null = null, meta: string | null = null;
     if (l && a.ad_id) {
       try { stats = (await get(`${a.ad_id}/insights`, l.token, { fields: "impressions,reach,clicks,spend", date_preset: "maximum" }))?.data?.[0] ?? null; } catch { /* none yet */ }
-      try { meta = (await get(String(a.ad_id), l.token, { fields: "effective_status" }))?.effective_status ?? null; } catch { /* ignore */ }
+      try {
+        const d = await get(String(a.ad_id), l.token, { fields: "effective_status,issues_info" });
+        meta = d?.effective_status ?? null;
+        const issue = (d?.issues_info ?? [])[0];
+        if (meta === "WITH_ISSUES" && issue && !a.error) a.error = String(issue.error_message ?? issue.error_summary ?? "");
+      } catch { /* ignore */ }
     }
-    out.push({ ...a, stats, meta });
+    out.push({ ...a, error: a.error ? friendly(String(a.error)) : null, stats, meta });
   }
   return out;
 }

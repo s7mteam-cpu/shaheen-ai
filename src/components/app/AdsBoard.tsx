@@ -113,11 +113,12 @@ export function AdsBoard({ ready, posts }: { ready: boolean; posts: Post[] }) {
               </div>
               {a.error && <p className="text-red-700">{a.error}</p>}
               {a.stats && <div className="flex flex-wrap gap-4 text-[13px]"><span>👁 {L("ظهر")} {a.stats.impressions ?? 0}</span><span>👤 {L("وصل لـ")} {a.stats.reach ?? 0}</span><span>👆 {L("ضغطات")} {a.stats.clicks ?? 0}</span><span>💳 {L("صرف")} {a.stats.spend ?? 0} {a.currency}</span></div>}
-              {a.status !== "failed" && <div className="flex gap-2">
-                {a.status !== "active"
+              <div className="flex flex-wrap gap-2">
+                {a.status !== "failed" && (a.status !== "active"
                   ? <button type="button" disabled={!!busy} onClick={() => { if (confirm(`${L("شغّل الإعلان؟ بيصرف لحد")} ${(a.daily_budget * a.days).toFixed(2)} ${a.currency}`)) void call({ action: "run", id: a.id }, a.id); }} className="btn btn-gold px-4 py-2 text-[13px] disabled:opacity-60">▶ {L("شغّل")}</button>
-                  : <button type="button" disabled={!!busy} onClick={() => void call({ action: "pause", id: a.id }, a.id)} className="btn btn-outline px-4 py-2 text-[13px] disabled:opacity-60">⏸ {L("أوقف")}</button>}
-              </div>}
+                  : <button type="button" disabled={!!busy} onClick={() => void call({ action: "pause", id: a.id }, a.id)} className="btn btn-outline px-4 py-2 text-[13px] disabled:opacity-60">⏸ {L("أوقف")}</button>)}
+                {a.status !== "active" && <button type="button" disabled={!!busy} onClick={() => { if (confirm(L("تحذف هالإعلان؟ بينحذف عند ميتا كمان."))) void call({ action: "delete", id: a.id }, a.id); }} className="btn btn-outline px-4 py-2 text-[13px] text-red-700 disabled:opacity-60">🗑 {L("احذف")}</button>}
+              </div>
             </div>
           );
         })}
