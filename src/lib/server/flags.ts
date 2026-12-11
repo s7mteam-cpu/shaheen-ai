@@ -3,9 +3,29 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { adminAccess, requireUser } from "@/lib/server/auth";
 
 /** (338) site switches kept in the database (app_flags), read only by the server */
-export async function flagOn(key: string) {
-  try { const { data } = await createAdminClient().from("app_flags").select("enabled").eq("key", key).maybeSingle(); return !!data?.enabled; }
-  catch { return false; }
+export async function flagOn(key: string, dflt = false) {
+  try { const { data } = await createAdminClient().from("app_flags").select("enabled").eq("key", key).maybeSingle(); return data ? !!data.enabled : dflt; }
+  catch { return dflt; }
+}
+
+/** (339) «ربط وسائل التواصل»: each platform shown or hidden for customers (full admins always see them, to test). soon = not built yet. */
+export const PLATFORMS = [
+  { key: "social_instagram", name: "إنستغرام", icon: "📸", what: "النشر والجدولة والكابشن على إنستغرام", dflt: true, soon: false },
+  { key: "meta_open", name: "فيسبوك", icon: "📘", what: "النشر على صفحة فيسبوك والإعلانات الممولة", dflt: false, soon: false },
+  { key: "social_tiktok", name: "تيك توك", icon: "🎵", what: "قريباً", dflt: false, soon: true },
+  { key: "social_snapchat", name: "سناب شات", icon: "👻", what: "قريباً", dflt: false, soon: true },
+  { key: "social_youtube", name: "يوتيوب", icon: "▶️", what: "قريباً", dflt: false, soon: true },
+  { key: "social_x", name: "إكس (تويتر)", icon: "✖️", what: "قريباً", dflt: false, soon: true },
+  { key: "social_threads", name: "ثريدز", icon: "🧵", what: "قريباً", dflt: false, soon: true },
+  { key: "social_linkedin", name: "لينكدإن", icon: "💼", what: "قريباً", dflt: false, soon: true },
+  { key: "social_pinterest", name: "بنترست", icon: "📌", what: "قريباً", dflt: false, soon: true },
+  { key: "social_whatsapp", name: "واتساب للأعمال", icon: "💬", what: "قريباً", dflt: false, soon: true },
+] as const;
+
+/** Instagram for this person: full admins always; customers unless it is hidden */
+export async function igShown() {
+  const a = await adminAccess();
+  return !!a?.full || (await flagOn("social_instagram", true));
 }
 export async function setFlag(key: string, on: boolean) {
   const { error } = await createAdminClient().from("app_flags").upsert({ key, enabled: on, updated_at: new Date().toISOString() });
