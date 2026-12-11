@@ -64,7 +64,7 @@ export async function choices(userId: string) {
     const ids = new Set<string>();
     try {
       const dbg = await get("debug_token", `${process.env.IG_APP_ID}|${process.env.IG_APP_SECRET}`, { input_token: l.token });
-      errs.push(`granted: ${((dbg?.data?.scopes ?? []) as string[]).join(",") || "none"} · type: ${dbg?.data?.type ?? "?"}`);
+      errs.unshift(`granted: ${((dbg?.data?.scopes ?? []) as string[]).join(",") || "none"} · type: ${dbg?.data?.type ?? "?"} · user: ${dbg?.data?.user_id ?? "?"}`);
       for (const g of (dbg?.data?.granular_scopes ?? []) as { scope: string; target_ids?: string[] }[])
         if (g.scope === "ads_management" || g.scope === "ads_read") for (const t of g.target_ids ?? []) ids.add(String(t).replace(/^act_/, ""));
     } catch (e) { errs.push(`debug_token: ${(e as Error).message}`); }
@@ -81,7 +81,7 @@ export async function choices(userId: string) {
   const accounts = raw.map((a) => ({ id: String(a.id).startsWith("act_") ? String(a.id) : `act_${a.id}`, name: String(a.name ?? a.id), currency: String(a.currency ?? ""), ok: Number(a.account_status ?? 1) === 1 }))
     .filter((a) => !seen.has(a.id) && !!seen.add(a.id));
   const pages = (await many(["me/accounts", "me/assigned_pages"], "id,name")).map((p) => ({ id: String(p.id), name: String(p.name ?? p.id) }));
-  return { accounts, pages, chosen: { account: l.ad_account_id, page: l.page_id }, why: accounts.length ? "" : errs.join(" · ").slice(0, 400) };
+  return { accounts, pages, chosen: { account: l.ad_account_id, page: l.page_id }, why: accounts.length ? "" : errs.join(" · ").slice(0, 900) };
 }
 
 export async function choose(userId: string, account: { id: string; name: string; currency: string }, page: { id: string; name: string }) {
