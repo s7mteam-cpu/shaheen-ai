@@ -16,7 +16,7 @@ const COUNTRIES: [string, string][] = [["KW", "الكويت"], ["SA", "السع�
 const META_STATE: Record<string, string> = { ACTIVE: "شغّال", PAUSED: "موقّف", PENDING_REVIEW: "قيد مراجعة ميتا", IN_PROCESS: "قيد التجهيز", DISAPPROVED: "رفضته ميتا", WITH_ISSUES: "فيه مشكلة", CAMPAIGN_PAUSED: "موقّف", ADSET_PAUSED: "موقّف" };
 
 export function AdsBoard({ ready, posts }: { ready: boolean; posts: Post[] }) {
-  const [ch, setCh] = useState<{ accounts: Acc[]; pages: Pg[]; chosen: { account: string | null; page: string | null } } | null | undefined>(undefined);
+  const [ch, setCh] = useState<{ accounts: Acc[]; pages: Pg[]; chosen: { account: string | null; page: string | null }; why?: string } | null | undefined>(undefined);
   const [ads, setAds] = useState<Ad[]>([]);
   const [acc, setAcc] = useState(""); const [page, setPage] = useState("");
   const [post, setPost] = useState(posts[0]?.id ?? "");
@@ -61,7 +61,7 @@ export function AdsBoard({ ready, posts }: { ready: boolean; posts: Post[] }) {
               <label className="flex flex-col gap-1 text-[13px]">{L("صفحة فيسبوك (هوية الإعلان)")}
                 <select className="field" value={page} onChange={(e) => setPage(e.target.value)}>{ch.pages.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
             </div>
-            {!ch.accounts.length && <p className="text-[13px] text-red-700">{L("ما لقينا حساب إعلاني. افتح Meta Business وتأكد إنك شاركته وقت الربط.")}</p>}
+            {!ch.accounts.length && <p className="text-[13px] text-red-700">{L("ما لقينا حساب إعلاني. افتح Meta Business وتأكد إنك شاركته وقت الربط.")}{ch.why ? <span dir="ltr" className="mt-1 block text-[11px] text-ink-500">{ch.why}</span> : null}</p>}
             {!ch.pages.length && <p className="text-[13px] text-red-700">{L("ما لقينا صفحة فيسبوك. ميتا بتطلب صفحة مربوطة بحساب إنستغرام عشان الإعلان.")}</p>}
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={!acc || !page || !!busy} onClick={() => { const a = ch.accounts.find((x) => x.id === acc)!; const p = ch.pages.find((x) => x.id === page)!; void call({ action: "choose", account: a, page: p }, "choose"); }} className="btn btn-gold px-4 py-2 text-[13px] disabled:opacity-60">{chosenOk ? L("✓ محفوظ، حفظ التغيير") : L("احفظ الاختيار")}</button>

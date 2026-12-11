@@ -46,13 +46,41 @@ async function link(userId: string) {
 export async function choices(userId: string) {
   const l = await link(userId);
   if (!l) return null;
+  const errs: string[] = [];
   const many = async (paths: string[], fields: string) => {
-    for (const p of paths) { try { const d = await get(p, l.token, { fields, limit: "50" }); if (Array.isArray(d?.data) && d.data.length) return d.data as Record<string, unknown>[]; } catch { /* try the next */ } }
-    return [] as Record<string, unknown>[];
+    const out: Record<string, unknown>[] = [];
+    for (const p of paths) {
+      try { const d = await get(p, l.token, { fields, limit: "50" }); if (Array.isArray(d?.data)) out.push(...d.data); }
+      catch (e) { errs.push(`${p}: ${(e as Error).message}`); }
+      if (out.length) break;
+    }
+    return out;
   };
-  const accounts = (await many(["me/adaccounts", "me/assigned_ad_accounts"], "id,name,currency,account_status")).map((a) => ({ id: String(a.id), name: String(a.name ?? a.id), currency: String(a.currency ?? ""), ok: Number(a.account_status ?? 1) === 1 }));
+  const accFields = "id,name,currency,account_status";
+  const raw = await many(["me/adaccounts", "me/assigned_ad_accounts"], accFields);
+  // a Login for Business token often lists nothing under me/: the ids he shared are in the token itself (granular scopes),
+  // or under the business portfolio he picked
+  if (!raw.length) {
+    const ids = new Set<string>();
+    try {
+      const dbg = await get("debug_token", `${process.env.IG_APP_ID}|${process.env.IG_APP_SECRET}`, { input_token: l.token });
+      for (const g of (dbg?.data?.granular_scopes ?? []) as { scope: string; target_ids?: string[] }[])
+        if (g.scope === "ads_management" || g.scope === "ads_read") for (const t of g.target_ids ?? []) ids.add(String(t).replace(/^act_/, ""));
+    } catch (e) { errs.push(`debug_token: ${(e as Error).message}`); }
+    if (!ids.size) {
+      const biz = await many(["me/businesses"], "id");
+      for (const b of biz.slice(0, 5)) for (const a of await many([`${b.id}/owned_ad_accounts`, `${b.id}/client_ad_accounts`], accFields)) raw.push(a);
+    }
+    for (const id of ids) {
+      if (!/^\d{3,30}$/.test(id)) continue;
+      try { raw.push(await get(`act_${id}`, l.token, { fields: accFields })); } catch (e) { errs.push(`act_${id}: ${(e as Error).message}`); }
+    }
+  }
+  const seen = new Set<string>();
+  const accounts = raw.map((a) => ({ id: String(a.id).startsWith("act_") ? String(a.id) : `act_${a.id}`, name: String(a.name ?? a.id), currency: String(a.currency ?? ""), ok: Number(a.account_status ?? 1) === 1 }))
+    .filter((a) => !seen.has(a.id) && !!seen.add(a.id));
   const pages = (await many(["me/accounts", "me/assigned_pages"], "id,name")).map((p) => ({ id: String(p.id), name: String(p.name ?? p.id) }));
-  return { accounts, pages, chosen: { account: l.ad_account_id, page: l.page_id } };
+  return { accounts, pages, chosen: { account: l.ad_account_id, page: l.page_id }, why: accounts.length ? "" : errs.join(" · ").slice(0, 400) };
 }
 
 export async function choose(userId: string, account: { id: string; name: string; currency: string }, page: { id: string; name: string }) {
