@@ -7,7 +7,7 @@ import { PLATFORMS, setFlag } from "@/lib/server/flags";
 export async function togglePlatform(form: FormData) {
   if (!(await requireAdmin("social")) || !(await adminAccess())?.full) return;
   const key = String(form.get("key") ?? "");
-  const p = PLATFORMS.find((x) => x.key === key && !x.soon);
+  const p = PLATFORMS.find((x) => x.key === key); // (343) «قريباً» ones can be hidden too
   if (!p) return;
   await setFlag(p.key, form.get("on") === "1");
   revalidatePath("/admin/social");

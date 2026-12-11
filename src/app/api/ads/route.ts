@@ -28,6 +28,12 @@ export async function POST(req: Request) {
       await choose(user.id, { id: String(acc.id ?? ""), name: String(acc.name ?? ""), currency: String(acc.currency ?? "") }, { id: String(pg.id ?? ""), name: String(pg.name ?? "") });
       return NextResponse.json({ ok: true });
     }
+    if (b.action === "unlink") {
+      // (341) «فك ربط فيسبوك» from هويتي: his page and ad account are forgotten here (his ads stay at Meta)
+      const { createAdminClient } = await import("@/lib/supabase/admin");
+      await createAdminClient().from("ad_links").delete().eq("user_id", user.id);
+      return NextResponse.json({ ok: true });
+    }
     if (b.action === "flag") {
       // (338) «🔓 افتح فيسبوك والإعلانات للعملاء»: full admins only
       if (!(await metaUser())?.full) return NextResponse.json({ error: "غير مسموح." }, { status: 403 });

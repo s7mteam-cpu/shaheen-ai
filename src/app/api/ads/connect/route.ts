@@ -13,6 +13,8 @@ export async function GET(req: Request) {
   if (!adsReady()) return NextResponse.redirect(new URL("/app/ads?ads=off", url.origin));
   const state = randomBytes(18).toString("base64url");
   const res = NextResponse.redirect(adsLoginUrl(state));
-  res.cookies.set("ig_state", `${state}|/app/ads|ads`, { httpOnly: true, secure: true, sameSite: "lax", path: "/api/instagram", maxAge: 900 });
+  const nx = url.searchParams.get("next") ?? "";
+  const back = /^\/app\/[a-z0-9/_-]{0,60}$/i.test(nx) ? nx : "/app/ads"; // (341) هويتي's card comes back to هويتي
+  res.cookies.set("ig_state", `${state}|${back}|ads`, { httpOnly: true, secure: true, sameSite: "lax", path: "/api/instagram", maxAge: 900 });
   return res;
 }

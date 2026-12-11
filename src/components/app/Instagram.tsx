@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { MAX_TAGS, tagsIn } from "@/lib/hashtags";
 import { DEFAULT_TZ, localInTz, tzName } from "@/lib/tz";
 
-type Link = { ready: boolean; linked: boolean; username?: string | null; pick?: boolean; fb?: string | null; accounts?: { id: string; username: string | null; taken: boolean }[] };
+type Link = { ready: boolean; linked: boolean; username?: string | null; pick?: boolean; fb?: string | null; soon?: string[]; accounts?: { id: string; username: string | null; taken: boolean }[] };
 // one request for the whole page (many work cards ask the same thing)
 let cache: Promise<Link> | null = null;
 const fetchLink = (fresh = false) => {
-  if (!cache || fresh) cache = fetch("/api/instagram").then((r) => r.json()).then((d) => ({ ready: !!d.ready, linked: !!d.linked, username: d.username ?? null, fb: typeof d.fb === "string" ? d.fb : null, pick: !!d.pick, accounts: Array.isArray(d.accounts) ? d.accounts : [] })).catch(() => ({ ready: false, linked: false }));
+  if (!cache || fresh) cache = fetch("/api/instagram").then((r) => r.json()).then((d) => ({ ready: !!d.ready, linked: !!d.linked, username: d.username ?? null, fb: typeof d.fb === "string" ? d.fb : null, soon: Array.isArray(d.soon) ? d.soon : [], pick: !!d.pick, accounts: Array.isArray(d.accounts) ? d.accounts : [] })).catch(() => ({ ready: false, linked: false }));
   return cache;
 };
 function useIgLink() {
@@ -29,7 +29,7 @@ export function IgGlyph({ size = 16 }: { size?: number }) {
 const here = () => (typeof window === "undefined" ? "/app/brand" : `${window.location.pathname}${window.location.search}`);
 
 /** «حساب إنستغرام» card (account page): link / unlink his professional Instagram account */
-export function IgLinkCard() {
+export function IgLinkCard({ onlyPick = false }: { onlyPick?: boolean } = {}) {
   const [s, load] = useIgLink();
   const [busy, setBusy] = useState(false);
   // back from Instagram: ?ig=ok / cancel / bad / fail
@@ -38,6 +38,7 @@ export function IgLinkCard() {
   const [chosen, setChosen] = useState("");
   const [pickErr, setPickErr] = useState("");
   if (!s?.ready) return null;
+  if (onlyPick && !s.pick) return null; // (341) هويتي shows the platform cards; this one only for «اختار حسابك»
   const note = back === "pick" && s.pick ? ["ok", "خطوة أخيرة: اختار حساب إنستغرام هالعميل من القائمة."] : back === "ok" ? ["ok", "تم ربط حسابك بنجاح ✓"] : back === "cancel" ? ["no", "ألغيت الربط من صفحة إنستغرام."] : back === "noacc" ? ["no", "ما اخترت حساب إنستغرام وقت الربط. اضغط «اربط» مرة ثانية واختار حسابك."] : back === "bad" || back === "fail" ? ["no", "ما زبط الربط. تأكد إن حسابك احترافي (أعمال أو صانع محتوى) وجرّب مرة ثانية."] : null;
   return (
     <section id="instagram" className="card flex flex-col gap-3 p-6">
@@ -75,9 +76,11 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
   const [caption, setCaption] = useState("");
   const [ai, setAi] = useState(false);
   const [toFb, setToFb] = useState(true); // (338) «📘 صفحة فيسبوك كمان», when his page is linked
+  const [toIg, setToIg] = useState(true); // (341) Instagram can be unticked: Facebook alone
   // where: «منشور» (a video goes as a reel) / «ستوري» / both
   const [where, setWhere] = useState<"feed" | "story" | "both">(story ? "story" : "feed");
-  const asStory = where === "story";
+  const igOn = !!s?.linked && toIg, fbOn = !!s?.fb && toFb; // (341) where it goes
+  const asStory = igOn && where === "story";
   const [state, setState] = useState<{ st: "idle" | "sending" | "done" | "failed" | "scheduled"; msg?: string; link?: string | null }>({ st: "idle" });
   // (322) «متى ينشر؟»: now, or at a time he picks (by itself, or after his approval when it comes)
   const [when, setWhen] = useState<"now" | "later">("now");
@@ -102,9 +105,9 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
   };
   useEffect(() => { if (open && !caption && !asStory) write(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const nTags = tagsIn(caption).length;
-  if (!s?.ready) return null;
-  if (!s.linked && s.pick) return <a href="/app/brand" className="btn btn-outline w-fit gap-2 px-4 py-2 text-[14px]"><IgGlyph />{L("اختار حساب إنستغرام من «هويتي» عشان تنشر")}</a>;
-  if (!s.linked) return <a href={`/api/instagram/connect?next=${encodeURIComponent(here())}`} className="btn btn-outline w-fit gap-2 px-4 py-2 text-[14px]"><IgGlyph />{L("اربط إنستغرام للنشر المباشر")}</a>;
+  if (!s?.ready && !s?.fb) return null;
+  if (!s.linked && !s.fb && s.pick) return <a href="/app/brand" className="btn btn-outline w-fit gap-2 px-4 py-2 text-[14px]"><IgGlyph />{L("اختار حساب إنستغرام من «هويتي» عشان تنشر")}</a>;
+  if (!s.linked && !s.fb) return <a href="/app/brand#social" className="btn btn-outline w-fit gap-2 px-4 py-2 text-[14px]"><IgGlyph />{L("اربط حساباتك للنشر المباشر")}</a>;
   const poll = (ids: string[]) => {
     timer.current = setTimeout(async () => {
       const all = await Promise.all(ids.map((id) => fetch(`/api/instagram/publish?id=${id}`).then((r) => r.json()).catch(() => null)));
@@ -116,7 +119,7 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
   const send = async () => {
     setState({ st: "sending" });
     const later = when === "later" && at;
-    const r = await fetch("/api/instagram/publish", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobId, caption, ai, kind: where, fb: !!s?.fb && toFb && !asStory, ...(later ? { atLocal: at, ok: okMode } : {}) }) }).catch(() => null);
+    const r = await fetch("/api/instagram/publish", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobId, caption, ai, kind: where, ig: igOn, fb: fbOn, ...(later ? { atLocal: at, ok: okMode } : {}) }) }).catch(() => null);
     const d = r ? await r.json().catch(() => ({})) : {};
     if (!r?.ok || !d.id) { setState({ st: "failed", msg: L(d.error || "تعذّر النشر.") }); return; }
     if (d.scheduled) {
@@ -132,10 +135,18 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
     poll(ids);
   };
   if (!open && state.st !== "idle") return <IgNote st={state.st} msg={state.msg} link={state.link} onClose={() => setState({ st: "idle" })} />;
-  if (!open) return <button type="button" onClick={() => setOpen(true)} className="btn btn-gold w-fit gap-2 px-5 py-2.5"><IgGlyph />{L("انشر على إنستغرام")} <span dir="ltr" className="text-[12px] opacity-80">@{s.username}</span></button>;
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="btn btn-gold w-fit gap-2 px-5 py-2.5"><IgGlyph />{s.fb ? " 📘" : ""}{L("انشر")} {s.linked && <span dir="ltr" className="text-[12px] opacity-80">@{s.username}</span>}</button>;
   return (
     <div className="flex flex-col gap-2.5 rounded-2xl border border-line p-4">
-      <span className="flex items-center gap-2 text-[14px] font-bold text-navy-900"><IgGlyph />{L("انشر على إنستغرام")} <span dir="ltr" className="font-normal text-subtle">@{s.username}</span></span>
+      <span className="flex items-center gap-2 text-[14px] font-bold text-navy-900">📤 {L("انشر")}</span>
+      {/* (341) where: every platform, ticked ones get it; the ones not built yet show «قريباً» */}
+      <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        <span className="font-semibold text-navy-900">{L("على وين؟")}</span>
+        {s.linked ? <button type="button" aria-pressed={toIg} onClick={() => setToIg(!toIg)} className="chip gap-1.5"><IgGlyph size={14} />{L("إنستغرام")} <span dir="ltr" className="text-[11.5px] opacity-75">@{s.username}</span></button>
+          : s.ready ? <a href="/app/brand#social" className="chip gap-1.5 opacity-80"><IgGlyph size={14} />{L("إنستغرام")} · {L("اربط")}</a> : null}
+        {s.fb && <button type="button" aria-pressed={toFb} onClick={() => setToFb(!toFb)} className="chip gap-1.5">📘 {L("فيسبوك")} <span dir="auto" className="text-[11.5px] opacity-75">{s.fb}</span></button>}
+        {([["tiktok", "🎵", "تيك توك"], ["snapchat", "👻", "سناب شات"], ["youtube", "▶️", "يوتيوب"], ["x", "✖️", "إكس"]] as const).filter(([k]) => (s.soon ?? []).includes(k)).map(([, i, n]) => <span key={n} aria-disabled className="chip cursor-default gap-1 opacity-45">{i} {L(n)} <span className="text-[10.5px]">{L("قريباً")}</span></span>)}
+      </div>
       {!asStory && <>
         <textarea data-novoice value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={2200} rows={6} disabled={writing} className="field" placeholder={writing ? L("شاهين يكتب الكابشن…") : L("اكتب الكابشن والهاشتاقات…")} />
         <div className="flex flex-wrap items-center gap-3 text-[12.5px]">
@@ -147,12 +158,11 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
         {capErr && <p className="text-[12.5px] text-red-700">{capErr}</p>}
       </>}
       {asStory && <p className="text-[12.5px] text-subtle">{L("الستوري تنزل بدون كابشن ولا هاشتاقات.")}</p>}
-      <div className="flex flex-wrap items-center gap-2 text-[13.5px]">
-        <span className="font-semibold text-navy-900">{L("وين ينتشر؟")}</span>
+      {igOn && <><div className="flex flex-wrap items-center gap-2 text-[13.5px]">
+        <span className="font-semibold text-navy-900">{L("إنستغرام: وين ينتشر؟")}</span>
         {([["feed", "منشور"], ["story", "ستوري"], ["both", "الاثنين"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={where === k} onClick={() => setWhere(k)} className="chip">{L(l)}</button>)}
       </div>
-      {s.fb && !asStory && <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" className="size-4" checked={toFb} onChange={(e) => setToFb(e.target.checked)} />📘 {L("انشره كمان على صفحة فيسبوك")} <b dir="auto">{s.fb}</b></label>}
-      <p className="text-[12px] text-subtle">{L("الفيديو ينزل ريلز. الستوري لحسابات الأعمال، وفي الكاروسيل تنزل أول صورة بس.")}</p>
+      <p className="text-[12px] text-subtle">{L("الفيديو ينزل ريلز. الستوري لحسابات الأعمال، وفي الكاروسيل تنزل أول صورة بس.")}</p></>}
       <div className="flex flex-wrap items-center gap-2 text-[13.5px]">
         <span className="font-semibold text-navy-900">{L("متى ينشر؟")}</span>
         <button type="button" aria-pressed={when === "now"} onClick={() => setWhen("now")} className="chip">{L("الحين")}</button>
@@ -170,7 +180,7 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
       <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" className="size-4" checked={ai} onChange={(e) => setAi(e.target.checked)} />{L("أضف علامة «مصنوع بالذكاء الاصطناعي» (اختياري)")}</label>
       {state.st === "failed" && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-[13.5px] text-red-800">{state.msg}</p>}
       {state.st === "done" ? <p role="status" className="rounded-xl border border-emerald-600/30 bg-emerald-50 px-3 py-2 text-[14px] font-semibold text-emerald-800">✓ {L("انتشر على حسابك")} {state.link && <a href={state.link} target="_blank" rel="noreferrer" className="underline">{L("افتحه")}</a>}</p>
-        : <button type="button" disabled={state.st === "sending" || writing || (!asStory && nTags > MAX_TAGS) || (when === "later" && !at)} onClick={send} className="btn btn-gold w-fit px-5 py-2.5 disabled:opacity-60">{state.st === "sending" ? L("جاري النشر… (الفيديو ياخذ دقايق)") : L("انشر الحين")}</button>}
+        : <button type="button" disabled={state.st === "sending" || writing || (!igOn && !fbOn) || (!asStory && nTags > MAX_TAGS) || (when === "later" && !at)} onClick={send} className="btn btn-gold w-fit px-5 py-2.5 disabled:opacity-60">{state.st === "sending" ? L("جاري النشر… (الفيديو ياخذ دقايق)") : L("انشر الحين")}</button>}
     </div>
   );
 }
@@ -199,10 +209,10 @@ export function IgCardButton({ jobId, story = false, className }: { jobId: strin
     }, 4000); };
     tick();
   };
-  if (!s?.ready) return null;
+  if (!s?.ready && !s?.fb) return null;
   return <>
     {sent && <div className="fixed bottom-5 start-5 z-[80] max-w-[92vw]"><IgNote st={sent.st} msg={sent.msg} link={sent.link} onClose={() => setSent(null)} /></div>}
-    <button type="button" aria-label={L("انشر على إنستغرام")} title={L("انشر على إنستغرام")} onClick={() => (s.linked ? setOpen(true) : (window.location.href = `/api/instagram/connect?next=${encodeURIComponent(here())}`))} className={className ?? "btn min-h-[42px] gap-1.5 border border-line px-3 py-2 text-[13px] text-navy-900"}><IgGlyph size={17} />{L("انشر")}</button>
+    <button type="button" aria-label={L("انشر")} title={L("انشر")} onClick={() => (s.linked || s.fb ? setOpen(true) : (window.location.href = "/app/brand#social"))} className={className ?? "btn min-h-[42px] gap-1.5 border border-line px-3 py-2 text-[13px] text-navy-900"}><IgGlyph size={17} />{L("انشر")}</button>
     {open && <div role="dialog" aria-modal="true" className="fixed inset-0 z-[90] grid place-items-center bg-black/55 p-4" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
       <div className="card relative max-h-[90dvh] w-full max-w-lg overflow-auto p-4">
         <button type="button" aria-label={L("إغلاق")} onClick={() => setOpen(false)} className="absolute end-3 top-3 text-[18px] text-subtle">✕</button>

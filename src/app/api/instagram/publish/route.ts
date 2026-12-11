@@ -20,7 +20,9 @@ export async function POST(req: Request) {
   const b = await req.json().catch(() => ({}));
   const jobId = uuid(b.jobId);
   if (!jobId) return NextResponse.json({ error: "طلب غير صالح." }, { status: 400 });
-  if (!(await igShown())) return NextResponse.json({ error: "النشر على إنستغرام موقّف حالياً." }, { status: 400 });
+  // (341) where: Instagram (unless he unticked it) and/or his Facebook page
+  const toIg = b.ig !== false;
+  if (toIg && !(await igShown())) return NextResponse.json({ error: "النشر على إنستغرام موقّف حالياً." }, { status: 400 });
   const admin = createAdminClient();
   const { data: job } = await admin.from("jobs").select("id,status,output").eq("id", jobId).eq("user_id", user.id).maybeSingle();
   // (322) «جدولة»: a time to publish at. (326) «atLocal» = the time he typed, on the clock of where he really is (his
@@ -30,16 +32,17 @@ export async function POST(req: Request) {
   const at = localMs ? new Date(localMs).toISOString() : typeof b.at === "string" && b.at.length < 40 ? b.at : "";
   // a scheduled send may wait for a work still being made (the plan's posts); a send now needs it finished
   if (!job || (at ? !["done", "queued", "running"].includes(job.status) : job.status !== "done")) return NextResponse.json({ error: "التصميم مو جاهز للنشر." }, { status: 400 });
-  if (!(await tokenFor(user.id))) return NextResponse.json({ error: "اربط حساب إنستغرام أولاً.", link: true }, { status: 400 });
+  if (toIg && !(await tokenFor(user.id))) return NextResponse.json({ error: "اربط حساب إنستغرام أولاً.", link: true }, { status: 400 });
   // where it goes: «منشور» (a video goes as a reel), «ستوري», or both (two sends)
   const kind = b.kind === "story" ? "story" : b.kind === "both" ? "both" : "feed";
-  const caption = kind === "story" ? "" : String(b.caption ?? "").replace(/\u0000/g, "").trim().slice(0, 2200); // a story has no caption and no hashtags
+  const caption = kind === "story" && toIg ? "" : String(b.caption ?? "").replace(/\u0000/g, "").trim().slice(0, 2200); // a story has no caption and no hashtags
   if (tagsIn(caption).length > MAX_TAGS) return NextResponse.json({ error: `إنستغرام يسمح بـ${MAX_TAGS} هاشتاقات بس. احذف ${tagsIn(caption).length - MAX_TAGS} منها.` }, { status: 400 });
   if (caption) { const bad = await guardContent(user.id, { text: caption }, "ig-caption"); if (bad) return bad; }
   // (338) «📘 فيسبوك كمان»: only when Facebook is open to him and his page is linked
-  const fb = b.fb === true && kind !== "story" && !!(await metaUser()) && !!(await fbPage(user.id).catch(() => null));
+  const fb = b.fb === true && (kind !== "story" || !toIg) && !!(await metaUser()) && !!(await fbPage(user.id).catch(() => null));
+  if (!toIg && !fb) return NextResponse.json({ error: "اختار وين تنشر (واربط الحساب أول)." }, { status: 400 });
   if (at) {
-    const r = await scheduleIg(user.id, jobId, { caption, kind, ai: b.ai === true, at, needsOk: b.ok === "ask", fb });
+    const r = await scheduleIg(user.id, jobId, { caption, kind, ai: b.ai === true, at, needsOk: b.ok === "ask", fb, ig: toIg });
     if (r.error) return NextResponse.json({ error: r.error }, { status: 400 });
     return NextResponse.json({ id: r.ids![0], ids: r.ids, scheduled: true });
   }
@@ -49,7 +52,7 @@ export async function POST(req: Request) {
   if ((count ?? 0) >= 25) return NextResponse.json({ error: "وصلت حد النشر لهذا اليوم. جرّب بكرة." }, { status: 429 });
   const { data: busy } = await admin.from("ig_posts").select("id").eq("user_id", user.id).eq("job_id", jobId).in("status", ["queued", "running"]);
   if (busy?.length) return NextResponse.json({ id: busy[0].id, ids: busy.map((x) => x.id) });
-  const rowsIn = [...(kind === "both" ? ["feed", "story"] : [kind]), ...(fb ? ["fb"] : [])].map((k) => ({ user_id: user.id, job_id: jobId, caption: k === "story" ? "" : caption, ai: b.ai === true, kind: k }));
+  const rowsIn = [...(toIg ? (kind === "both" ? ["feed", "story"] : [kind]) : []), ...(fb ? ["fb"] : [])].map((k) => ({ user_id: user.id, job_id: jobId, caption: k === "story" ? "" : caption, ai: b.ai === true, kind: k }));
   const { data: rows, error } = await admin.from("ig_posts").insert(rowsIn).select("id");
   if (error || !rows?.length) return NextResponse.json({ error: "تعذّر إرسال الطلب. (ملف SQL الخاص بالتحديث 290)" }, { status: 500 });
   const row = rows[0];
