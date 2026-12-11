@@ -16,6 +16,7 @@ import { MAX_AYAT, QFPS, Q_FONTS, Q_STYLES, SURAHS, qDims, qFrames, type QAyah, 
 import { createClient } from "@/lib/supabase/client";
 import { EditorFrame } from "@/components/app/EditorFrame";
 import { QuranTimeline } from "@/components/app/QuranTimeline";
+import { StageHint, TimelineHead } from "@/components/app/studioLayout";
 import type { PlayerRef } from "@remotion/player";
 
 type Rail = "quran" | "bg" | "look";
@@ -167,6 +168,7 @@ export function QuranStudio({ costPer30, balance }: { costPer30: number; balance
         {RAIL.map(([id, ic, lb]) => <button key={id} type="button" aria-pressed={rail === id} onClick={() => setRail(id)} className={`flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold ${rail === id ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-transparent text-[var(--st-muted)] hover:bg-white/5"}`}><StudioIcon e={ic} />{L(lb)}</button>)}
       </nav>
       <div className="order-1 flex min-h-0 min-w-0 flex-col items-center gap-2.5 overflow-hidden [background:var(--st-stage)] p-3.5 lg:order-3 [&>*]:shrink-0">
+        <StageHint />
         <div className="flex min-h-0 w-full items-center justify-center" style={{ flex: "1 1 0", containerType: "size" }}>
           {/* the player measures itself left-to-right: inside an Arabic (RTL) page it slid off-screen and looked black */}
           <div dir="ltr" className="relative shrink-0 overflow-hidden rounded-3xl border-2 border-[#C9A45C] bg-black shadow-[0_18px_45px_rgba(0,0,0,.65)]" style={{ width: `min(${spec.aspect === "16:9" ? 520 : spec.aspect === "1:1" ? 340 : 300}px, 100cqw, calc(100cqh * ${width / height}))`, aspectRatio: `${width} / ${height}` }}>
@@ -281,6 +283,7 @@ export function QuranStudio({ costPer30, balance }: { costPer30: number; balance
       </aside>
     </div>
     <div className="flex shrink-0 flex-col gap-2">
+      <TimelineHead />
       <QuranTimeline spec={spec} player={player} total={seconds} />
     </div>
     </div>

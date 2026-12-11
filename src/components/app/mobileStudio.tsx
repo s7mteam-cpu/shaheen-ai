@@ -15,7 +15,7 @@ export const M_NAV = "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 
 /** keeps the last line of the studio clear of the fixed tool strip on a phone */
 export const MSpacer = () => <div aria-hidden className="h-[72px] shrink-0 lg:hidden" />;
 export const mSheet = (open: boolean) =>
-  `${open ? "" : "max-lg:hidden"} max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[72px] max-lg:z-40 max-lg:max-h-[58dvh] max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:rounded-t-3xl max-lg:border-t max-lg:!pt-1 max-lg:shadow-[0_-14px_40px_rgba(0,0,0,.45)]`;
+  `${open ? "" : "max-lg:hidden"} max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[72px] max-lg:z-40 max-lg:max-h-[46dvh] max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:rounded-t-3xl max-lg:border-t max-lg:!pt-1 max-lg:shadow-[0_-14px_40px_rgba(0,0,0,.45)]`;
 export const mTimeline = (open: boolean) => `${open ? "" : "max-lg:hidden"} max-lg:max-h-[36dvh] max-lg:overflow-y-auto`;
 
 /** the sheet's top on a phone: a handle to show it can close, its name, and ✕ */

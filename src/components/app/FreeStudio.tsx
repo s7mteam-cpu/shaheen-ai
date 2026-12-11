@@ -1,5 +1,6 @@
 "use client";
 import { StudioIcon } from "@/components/app/StudioIcon";
+import { GROUPS, StageHint, TimelineHead } from "@/components/app/studioLayout";
 import { L } from "@/lib/i18n/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -34,7 +35,8 @@ const social = Object.keys(BRANDS) as BrandId[];
 const card = "card flex flex-col gap-3 p-4";
 
 type Rail = "texts" | "design" | "audio" | "more";
-const RAIL: [Rail, string, string][] = [["texts", "✍️", "النصوص"], ["design", "🎨", "التصميم"], ["audio", "🎵", "الصوت"], ["more", "✨", "المزيد"]];
+// (327) the groups every video studio shares
+const RAIL: [Rail, string, string][] = [["texts", ...GROUPS.scenes], ["design", ...GROUPS.brand], ["audio", ...GROUPS.audio], ["more", ...GROUPS.ai]];
 const G = ({ on, children }: { on: boolean; children: React.ReactNode }) => <div className={on ? "flex flex-col gap-4" : "hidden"}>{children}</div>;
 
 /** «تصميم مبتكر»: the finished design plays LIVE inside a sandboxed frame; every edit shows at once. The mp4 is drawn only on export. */
@@ -211,6 +213,7 @@ export function FreeStudio({ jobId, data, busy, kitLogo, editCost, balance, onRe
         {RAIL.map(([id, ic, lb]) => <button key={id} type="button" aria-pressed={rail === id} onClick={() => setRail(id)} className={`flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold ${rail === id ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-transparent text-[var(--st-muted)] hover:bg-white/5"}`}><StudioIcon e={ic} />{L(lb)}</button>)}
       </nav>
       <div className="order-1 flex min-h-0 min-w-0 flex-col items-center gap-2.5 overflow-hidden [background:var(--st-stage)] p-3.5 lg:order-3 [&>*]:shrink-0">
+        <StageHint />
         <div className="flex min-h-0 w-full items-center justify-center" style={{ flex: "1 1 0", containerType: "size" }}>
           <div className="relative shrink-0 overflow-hidden rounded-3xl border-2 border-[#C9A45C] bg-black shadow-[0_18px_45px_rgba(0,0,0,.65)]" style={{ width: `min(${ah > aw ? 330 : 520}px, 100cqw, calc(100cqh * ${aw / ah}))`, aspectRatio: `${aw} / ${ah}` }}>
             {html && !loadErr ? <iframe key={reloads} ref={iframe} allow="autoplay" title={L("معاينة مباشرة")} sandbox="allow-scripts" srcDoc={html} className="absolute inset-0 h-full w-full border-0" /> : <div className="grid h-full place-items-center p-6 text-center text-[14px] text-white/80">{loadErr ? L("تعذّر تحميل المعاينة. حدّث الصفحة.") : L("جاري تجهيز المعاينة…")}</div>}
@@ -327,6 +330,7 @@ export function FreeStudio({ jobId, data, busy, kitLogo, editCost, balance, onRe
       </aside>
     </div>
     <div className="flex shrink-0 flex-col gap-2">
+      <TimelineHead />
       <FreeTimeline compact beats={data.beats} total={data.cseconds} playhead={frame / 30} trim={trim} onTrim={setTrim} disabled={!!busy}
         voice={data.voiceUrl ? { at: OFFSET, dur: Math.max(1, data.cseconds - OFFSET - 1.2) } : null} music={!!data.musicUrl && musicOn}
         own={own ? { at: own.at ?? 0, len: (own.end ?? own.dur ?? 3) - (own.start ?? 0), name: own.name } : null}

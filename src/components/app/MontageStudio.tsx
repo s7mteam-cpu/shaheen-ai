@@ -1,5 +1,6 @@
 "use client";
 import { IgPublish } from "@/components/app/Instagram";
+import { GROUPS, StageHint, TimelineHead } from "@/components/app/studioLayout";
 import { VoicePick } from "@/components/app/VoicePick";
 import { typeOfVoice } from "@/lib/voiceMatch";
 import { ExportPanel } from "@/components/app/ExportPanel";
@@ -47,7 +48,8 @@ const G = ({ on, children }: { on: boolean; children: React.ReactNode }) => <div
 /** the preview box of the design (width × height in px) — the video is fitted inside it */
 const PREVIEW_BOX: Record<string, [number, number]> = { "9:16": [225, 365], "1:1": [310, 310], "16:9": [440, 250], "4:5": [290, 365] };
 type Tab = "texts" | "colors" | "audio" | "images" | "fx" | "ai";
-const RAIL: [Tab, string, string][] = [["texts", "✍️", "النصوص"], ["colors", "🎨", "الألوان"], ["audio", "🎵", "الصوت"], ["images", "🖼️", "الصور"], ["fx", "🎬", "لمسات"], ["ai", "🪄", "بالوصف"]];
+// (327) the five groups every video studio shares (pictures are with the effects)
+const RAIL: [Tab, string, string][] = [["texts", ...GROUPS.scenes], ["colors", ...GROUPS.brand], ["audio", ...GROUPS.audio], ["fx", ...GROUPS.fx], ["ai", ...GROUPS.ai]];
 const Sub = ({ children }: { children: React.ReactNode }) => <h3 className="text-[13px] font-semibold text-subtle">{children}</h3>;
 const styles: [CaptionStyle, string][] = CAPTION_STYLES;
 const positions: [CaptionPos, string][] = [["top", "فوق"], ["middle", "بالوسط"], ["lower", "تحت الوسط"], ["bottom", "تحت"]];
@@ -319,6 +321,7 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
       <button type="button" onClick={() => setSheet("sel")} className="flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border border-transparent px-1 py-2 text-[10px] font-bold text-[var(--st-muted)] lg:hidden"><span className="text-[18px]" aria-hidden>⚙️</span>{L("خصائص")}</button>
       </nav>
       <div className="order-1 flex min-h-0 flex-col items-center gap-2 overflow-hidden [background:var(--st-stage)] p-2.5 max-lg:h-[43svh] max-lg:shrink-0 lg:order-3 lg:p-3.5 [&>*]:shrink-0">
+        <StageHint />
         <div className="flex flex-wrap items-center justify-center gap-1.5">
           {([["9:16", "9:16 ريلز"], ["1:1", "1:1 مربع"], ["16:9", "16:9 يوتيوب"]] as const).map(([a, l]) => <button key={a} type="button" aria-pressed={spec.aspect === a} onClick={() => setSpec((sp) => ({ ...sp, aspect: a }))} className="chip !px-3 !py-1 !text-[12px]">{L(l)}</button>)}
           <span className="px-2 text-[12px] text-subtle" dir="ltr">{seconds}s</span>
@@ -688,7 +691,7 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
           )}
         </Card></G>
 
-        <G on={tab === "images"}><Card more open title={L("صور إضافية فوق الكلام")} icon="🖼️">
+        <G on={tab === "fx"}><Card more open title={L("صور إضافية فوق الكلام")} icon="🖼️">
           {(spec.broll ?? []).length > 0 ? (
             <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {(spec.broll ?? []).map((b, i) => (
@@ -770,6 +773,7 @@ export function MontageStudio({ jobId, initial, editCost, tracks, kit = null, vo
       </aside>
     </div>
     <div className="order-2 flex shrink-0 flex-col gap-2 lg:order-none">
+      <TimelineHead />
       <MontageTimeline spec={spec} setSpec={setSpec} player={player} tracks={tracks} sel={tsel} setSel={setTsel} />
     </div>
     </div></EditorFrame>

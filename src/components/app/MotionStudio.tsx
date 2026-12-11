@@ -1,5 +1,6 @@
 "use client";
 import { IgPublish } from "@/components/app/Instagram";
+import { GROUPS, StageHint, TimelineHead } from "@/components/app/studioLayout";
 import { VoicePick } from "@/components/app/VoicePick";
 import { ExportPanel } from "@/components/app/ExportPanel";
 import { StudioIcon } from "@/components/app/StudioIcon";
@@ -32,7 +33,8 @@ import { COLOR_LABELS, FPS, dimensions, narration, sceneWeight, setText, textFie
 type Track = { name: string; mood?: string; url: string };
 type Voice = { id: string; name: string; note?: string };
 type Rail = "brand" | "texts" | "audio" | "ai";
-const RAIL: [Rail, string, string][] = [["brand", "🏷️", "الهوية"], ["texts", "✍️", "النصوص"], ["audio", "🎵", "الصوت"], ["ai", "🪄", "بالوصف"]];
+// (327) the groups every video studio shares
+const RAIL: [Rail, string, string][] = [["texts", ...GROUPS.scenes], ["brand", ...GROUPS.brand], ["audio", ...GROUPS.audio], ["ai", ...GROUPS.ai]];
 const PREVIEW_BOX: Record<string, [number, number]> = { "9:16": [225, 365], "1:1": [310, 310], "16:9": [440, 250], "4:5": [290, 365] };
 const G = ({ on, children }: { on: boolean; children: React.ReactNode }) => <div className={on ? "flex flex-col gap-4" : "hidden"}>{children}</div>;
 
@@ -149,6 +151,7 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
         {RAIL.map(([id, ic, lb]) => <button key={id} type="button" aria-pressed={rail === id} onClick={() => setRail(id)} className={`flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold ${rail === id ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-transparent text-[var(--st-muted)] hover:bg-white/5"}`}><StudioIcon e={ic} />{L(lb)}</button>)}
       </nav>
       <div className="order-1 flex min-h-0 flex-col items-center gap-2.5 overflow-hidden [background:var(--st-stage)] p-3.5 lg:order-3 [&>*]:shrink-0">
+        <StageHint />
         <div className="flex w-full max-w-md items-center gap-3 rounded-xl border border-[var(--st-line)] bg-[var(--st-card)] px-3 py-1.5 text-[12px] text-[var(--st-muted)]">{L("مدة الفيديو")}
           <input type="range" min={10} max={90} step={1} value={spec.seconds} onChange={(e) => setSpec({ ...spec, seconds: Number(e.target.value) })} className="flex-1 accent-[#C9A45C]" aria-label={L("مدة الفيديو")} />
           <span className="w-12 text-end tabular-nums text-[var(--st-text)]" dir="ltr">{spec.seconds}s</span></div>
@@ -307,6 +310,7 @@ export function MotionStudio({ jobId, initial, editCost, tracks, voices, demo = 
       </aside>
     </div>
     <div className="flex shrink-0 flex-col gap-2">
+      <TimelineHead />
       <SceneTimeline spec={spec} setSpec={setSpec} player={player} sel={sel} setSel={setSel} />
     </div>
     </div>

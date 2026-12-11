@@ -37,6 +37,7 @@ import { VoicePick } from "@/components/app/VoicePick";
 import type { Music } from "@/remotion/montage";
 import { FontPicker } from "./FontPicker";
 import { ClipOverlay, type LiveClip } from "@/components/app/ClipOverlay";
+import { GROUPS, StageHint, TimelineHead, type Group } from "@/components/app/studioLayout";
 
 type SavedMix = { voiceVol?: number; musicVol?: number; trim?: Trim; own?: (Music & { url: string }) | null };
 export type GemData = {
@@ -68,8 +69,8 @@ function fontCssFor(family: string): Promise<string> {
   })().catch(() => "");
   fontCache.set(family, job); return job;
 }
-type Rail = "texts" | "add" | "design" | "audio" | "ai";
-const RAIL: [Rail, string, string][] = [["texts", "✍️", "النصوص"], ["add", "➕", "أضف نص"], ["design", "🎨", "التصميم"], ["audio", "🎚️", "الصوت"], ["ai", "✨", "بالوصف"]];
+type Rail = Group; // (327) the five groups of every video studio
+const RAIL: [Rail, string, string][] = (Object.keys(GROUPS) as Group[]).map((g) => [g, GROUPS[g][0], GROUPS[g][1]]);
 /** one clicked element's edits (274: its own colours and the seconds it shows) */
 type El = { hide?: boolean; s: number; x: number; y: number; fg?: string; bg?: string; bd?: string; sh?: string; a?: number; b?: number };
 const G = ({ on, children }: { on: boolean; children: React.ReactNode }) => <div className={on ? "flex flex-col gap-4" : "hidden"}>{children}</div>;
@@ -115,14 +116,14 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
   const [error, setError] = useState("");
   const [doc, setDoc] = useState<string | null>(null);
   const [rev, setRev] = useState(0);
-  const [rail, setRail] = useState<Rail>("texts");
+  const [rail, setRail] = useState<Rail>("scenes");
   // click-to-edit: pick an element in the video, then drag / resize / hide it
   const [pick, setPick] = useState(false);
   const [els, setEls] = useState<Record<string, El>>({});
   const [adds, setAdds] = useState<AddCard[]>([]); // «أضف نص» (274)
   const [tlPicked, setTlPicked] = useState<TlPick>(null);
   const [ms, setMS] = useState<null | "panel" | "props">(null); // the phone's bottom sheet (279)
-  const [mTl, setMTl] = useState(false);
+  const [mTl, setMTl] = useState(true); // (327) on a phone the timeline shows under the video from the start
   const [selEl, setSelEl] = useState<{ sel: string; text: string; keys?: string[] } | null>(null);
   useEffect(() => { if ((tlPicked || selEl) && typeof window !== "undefined" && window.innerWidth < 1024) setMS("props"); }, [tlPicked, selEl]); // eslint-disable-line react-hooks/exhaustive-deps
   // «أصوات الموشن» (each kept sound: remove, move, add from the library; heard live while the preview plays), «مقاطعك» (remove), «المشاهد» (as the page reports them)
@@ -368,9 +369,10 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
       <div className="flex min-h-0 flex-1 flex-col">
       <div className={`grid grid-cols-1 lg:min-h-0 lg:flex-1 lg:grid-cols-[74px_250px_minmax(0,1fr)_260px] ${M_GRID}`}>
         <nav aria-label={L("الأدوات")} className={`${M_NAV} order-2 flex items-center gap-1.5 overflow-x-auto border-[var(--st-line)] bg-[var(--st-rail)] px-1 py-2.5 [scrollbar-width:none] max-lg:border-t lg:order-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-l`}>
-          {RAIL.map(([id, ic, lb]) => <button key={id} type="button" aria-pressed={rail === id} onClick={() => { setRail(id); setMS(ms === "panel" && rail === id ? null : "panel"); }} className={`flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold ${rail === id ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-transparent text-[var(--st-muted)] hover:bg-white/5"}`}><StudioIcon e={ic} />{L(lb)}</button>)}
+          {RAIL.filter(([id]) => id !== "fx" || !!trans || (data.stockShots?.length ?? 0) > 0 || (data.mine ?? []).length > 0).map(([id, ic, lb]) => <button key={id} type="button" aria-pressed={rail === id} onClick={() => { setRail(id); setMS(ms === "panel" && rail === id ? null : "panel"); }} className={`flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold ${rail === id ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-transparent text-[var(--st-muted)] hover:bg-white/5"}`}><StudioIcon e={ic} />{L(lb)}</button>)}
         </nav>
         <div className={`order-1 flex min-h-0 min-w-0 flex-col items-center gap-2.5 overflow-hidden [background:var(--st-stage)] p-3.5 lg:order-3 [&>*]:shrink-0 ${M_PREVIEW}`}>
+          <StageHint text={L("اسحب الشعار، أو اضغط أي عنصر لتعديله")} tag={`${fmt(t)} / ${fmt(seconds)}`} />
           <div className="flex min-h-0 w-full items-center justify-center" style={{ flex: "1 1 0", containerType: "size" }}>
             <div ref={box} dir="ltr" className="relative shrink-0 overflow-hidden rounded-3xl border-2 border-[#C9A45C] bg-black shadow-[0_18px_45px_rgba(0,0,0,.65)]" style={{ width: `min(${h > w ? 330 : 520}px, 100cqw, calc(100cqh * ${w / h}))`, aspectRatio: `${w} / ${h}` }}>
               {srcDoc && !loadErr ? <>
@@ -380,8 +382,10 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
               </> : <div className="grid h-full place-items-center p-6 text-center text-[14px] text-white/80">{loadErr ? L("تعذّر تحميل المعاينة. حدّث الصفحة.") : L("جاري تجهيز المعاينة…")}</div>}
             </div>
           </div>
-          <div dir="ltr" className="flex w-full max-w-md items-center gap-3">
-            <button type="button" onClick={toggle} className="h-10 w-10 shrink-0 rounded-full bg-[var(--st-gold)] p-0 text-lg font-bold text-[var(--st-bg)]" aria-label={playing ? L("إيقاف") : L("تشغيل")}>{playing ? "⏸" : "▶"}</button>
+          <div dir="ltr" className="flex w-full max-w-md items-center gap-2.5 rounded-full border border-[var(--st-gold)]/40 bg-[var(--st-panel)] px-3 py-1.5 shadow-lg">
+            <button type="button" onClick={() => seek(Math.max(0, t - 5))} className="shrink-0 px-1 text-[13px] font-black text-[var(--st-text)]" title={L("رجوع 5 ثواني")} aria-label={L("رجوع 5 ثواني")}>⏮</button>
+            <button type="button" onClick={toggle} className="h-9 w-9 shrink-0 rounded-full bg-[var(--st-gold)] p-0 text-base font-bold text-[var(--st-bg)]" aria-label={playing ? L("إيقاف") : L("تشغيل")}>{playing ? "⏸" : "▶"}</button>
+            <button type="button" onClick={() => seek(Math.min(seconds, t + 5))} className="shrink-0 px-1 text-[13px] font-black text-[var(--st-text)]" title={L("قدّام 5 ثواني")} aria-label={L("قدّام 5 ثواني")}>⏭</button>
             <input type="range" min={0} max={seconds} step={0.1} value={Math.min(t, seconds)} onChange={(e) => setT(Number(e.target.value))} onPointerUp={(e) => seek(Number((e.target as HTMLInputElement).value))} onKeyUp={(e) => seek(Number((e.target as HTMLInputElement).value))} className="flex-1 accent-[#C9A45C]" aria-label={L("الوقت")} />
             <span className="whitespace-nowrap text-end text-[12px] tabular-nums text-[var(--st-muted)]">{fmt(t)} / {fmt(seconds)}</span>
           </div>
@@ -391,7 +395,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
         <div className={`order-3 flex min-w-0 flex-col gap-2.5 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 lg:order-2 lg:min-h-0 lg:overflow-y-auto lg:border-l ${mSheet(ms === "panel")}`}>
           <SheetHead title={L(RAIL.find((x) => x[0] === rail)?.[2] ?? "")} onClose={() => setMS(null)} />
           <h3 className="mb-1 text-[14px] font-black text-[var(--st-gold)]">{L(RAIL.find((r) => r[0] === rail)?.[2] ?? "")}</h3>
-          <G on={rail === "texts"}>
+          <G on={rail === "scenes"}>
           <Card more open title={L("تعديل النصوص")} icon="✍️">
             <div className="flex flex-col gap-2.5">
               {fields.map((f) => (
@@ -406,7 +410,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
           </Card>
 
           </G>
-          <G on={rail === "design"}>
+          <G on={rail === "fx"}>
           {trans && <Card more open title={L("انتقالات احترافية")} icon="✨">
             <div className="flex flex-wrap gap-2">
               <button type="button" aria-pressed={trans.on} onClick={() => setTrans({ ...trans, on: true })} className="chip">✅ {L("شغّالة")}</button>
@@ -415,6 +419,8 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
             </div>
             <p className="text-[12px] text-subtle">{L("شاهين يختار الانتقالات اللي تناسب جو الفيديو، وتبان بالفيديو بعد ما تحفظ.")}{transChanged ? ` ${L("(تغيّرت، احفظ عشان تطبق)")}` : ""}</p>
           </Card>}
+          </G>
+          <G on={rail === "brand"}>
           <Card more open title={L("تعديل الألوان")} icon="🎨">
             {colors.length === 0 ? <p className="text-[13px] text-subtle">{L("ما لقينا ألوان قابلة للتعديل بهذا التصميم.")}</p> : (<>
               <LookRow pageColors={colors} onApply={(m) => setHex({ ...hex, ...m })} />
@@ -432,6 +438,8 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
             </>)}
           </Card>
 
+          </G>
+          <G on={rail === "fx"}>
           {(data.stockShots?.length ?? 0) > 0 && (
           <Card more open title={L("الصور")} icon="🖼️">
             <p className="text-[13px] text-subtle">{L("ما عجبتك صورة؟ اضغط «غيّر» وتجيك صورة ثانية عن نفس الموضوع (مجاناً). الصورة الجديدة تثبت بالفيديو بعد «احفظ التعديل كفيديو جديد».")}</p>
@@ -448,6 +456,8 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
             {swapErr && <p role="alert" className="text-[13px] font-semibold text-red-700">{swapErr}</p>}
           </Card>
           )}
+          </G>
+          <G on={rail === "brand"}>
 
           <Card more open title={L("تغيير الخط")} icon="🔤">
             <FontPicker value={font} onChange={setFont} />
@@ -484,6 +494,8 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
               <div className="flex max-h-[180px] flex-col gap-1 overflow-y-auto">{cat.kit.filter((x) => !q.trim() || `${x.n} ${x.c} ${x.f}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 80).map((x) => <div key={x.f} className="flex items-center gap-2 rounded border border-line bg-white px-2 py-1 text-[12px] text-[#111]" dir="ltr"><span className="min-w-0 flex-1 truncate">{x.n}</span><button type="button" onClick={() => { try { void new Audio(`/sfx/${x.f}`).play(); } catch {} }} className="px-1">▶</button><button type="button" onClick={() => setSfxL((p) => [...p, { t: Math.round(t * 100) / 100, rel: x.f, vol: 0.3 }].slice(0, 60))} className="rounded bg-navy-800 px-2 text-white">+ {t.toFixed(1)}s</button></div>)}</div>
             </div>}
           </Card>
+          </G>
+          <G on={rail === "fx"}>
           {(data.mine ?? []).length > 0 && <Card more open title={L("مقاطعك")} icon="🎞️">
             {(data.mine ?? []).map((m0) => { const m = { ...m0, ...(mineAt[m0.id] ?? {}) }; const set = (patch: Record<string, string | number | boolean>) => setMineAt((q) => ({ ...q, [m0.id]: { ...(q[m0.id] ?? {}), s: q[m0.id]?.s ?? m0.s, e: q[m0.id]?.e ?? m0.e, ...patch, ...(["pos", "size", "mode", "motion"].some((k) => k in patch) ? { box: null } : {}) } })); const B = (on: boolean) => `rounded border px-1.5 py-0.5 text-[11px] ${on ? "border-gold-500 bg-gold-500/10 font-bold" : "border-line"}`; const off = mineOff.includes(m0.id); return (
               <div key={m0.id} className="flex flex-col gap-1.5 rounded-lg border border-line p-2 text-[13px]">
@@ -506,6 +518,8 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
               </div>); })}
             <p className="text-[11px] text-subtle">{L("التغيير يطلع بالتصدير.")}</p>
           </Card>}
+          </G>
+          <G on={rail === "audio"}>
           <Card more open title={L("الصوت وإضافة صوت من جوالك")} icon="🎚️">
             {data.hasVoice && (
               <label className="flex flex-col gap-1 text-[13px]"><span className="flex justify-between font-semibold text-subtle"><span>{L("🎙️ علو التعليق الصوتي")}</span><span dir="ltr">{Math.round(voiceVol * 100)}%</span></span>
@@ -550,7 +564,7 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
           )}
 
           </G>
-          <G on={rail === "add"}>
+          <G on={rail === "scenes"}>
           <Card more open title={L("أضف نص أو بطاقة")} icon="➕">
             <p className="text-[12px] text-subtle">{L("يطلع بالثانية اللي واقف عليها، وتقدر تغيّر وقته من الخط الزمني تحت.")}</p>
             <button type="button" onClick={newAdd} disabled={adds.length >= 12} className="btn btn-gold self-start px-3 py-1.5 text-[13px] disabled:opacity-50">{L("➕ أضف نص هون")} ({fmt(t)})</button>
@@ -643,7 +657,8 @@ export function GemStudio({ jobId, data, balance, onSent, voices = [], newHref =
           </div></details>
         </aside>
       </div>
-      <div className={`flex shrink-0 flex-col gap-2 ${mTimeline(mTl)}`}>
+      <div className={`flex shrink-0 flex-col ${mTimeline(mTl)}`}>
+        <TimelineHead />
         <FxTimeline total={seconds} t={t} playing={playing} onToggle={toggle} onSeek={seek} rows={tlRows} picked={tlPicked} onPick={tlPick} onMove={tlMove} onDelete={tlDelete} onPlayItem={(row, id) => { if (row !== "sfx") return; const x = sfxL[Number(id)]; if (x) { try { void new Audio(`/sfx/${x.rel}`).play(); } catch {} } }} />
       </div>
       <MSpacer />

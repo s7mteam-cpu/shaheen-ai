@@ -18,6 +18,7 @@ import { DEFAULT_LOGO_BOX, LogoDrag, LogoSize, type LogoBox } from "@/components
 import { uploadImage } from "@/components/app/DesignStart";
 import { EditorFrame } from "@/components/app/EditorFrame";
 import { FxTimeline, type TlRow, type TlPick } from "@/components/app/FxTimeline";
+import { GROUPS, StageHint, SubTabs, TimelineHead, type Group } from "@/components/app/studioLayout";
 import { captionLayer, withCaps, injectPhotos, injectLibs, onlyLayer, FX_BEHIND, FX_EMPTY, FX_FILLER, type FxWord } from "@/lib/fxCaps";
 
 type Page = { a: number; b: number; html: string; els: ElEdit[] };
@@ -35,6 +36,9 @@ const sfxUrl = (x: Sfx) => (x.f ? `/sfx/${x.f}` : x.k ? `/sfx/${x.k}.mp3` : "");
 const CAP_SKINS: [string, string][] = [["bold", "عريض"], ["punch", "ضربة"], ["clean", "نظيف"], ["highlight", "تظليل الكلمة"], ["pill", "كبسولة"], ["gradient", "تدرّج"], ["neon", "نيون"], ["editorial", "صحفي"], ["wipe", "مسح"], ["weight", "وزن متغيّر"], ["blend", "دمج"], ["glitch", "تشويش"], ["sparks", "شرارات"], ["squeeze", "عصر"], ["texture", "ملمس"], ["camera", "كاميرا"], ["depth", "عمق"], ["slam", "سقوط قوي"], ["tiktok", "تيك توك"], ["box", "صندوق الكلمة"], ["karaoke", "كاريوكي"], ["outline", "مفرّغ"], ["bounce", "نطّة"], ["reveal", "ظهور ناعم"], ["shadow3d", "ظل بارز"], ["duo", "لونين"], ["marker", "قلم تمييز"], ["zoom", "تكبير الكلمة"]];
 const ADD_COLORS: [string, string, string][] = [["#ffffff", "#111111", "أبيض"], ["#111111", "#ffffff", "أسود"], ["#C9A45C", "#111111", "ذهبي"], ["#e53935", "#ffffff", "أحمر"], ["#1e88e5", "#ffffff", "أزرق"], ["#43a047", "#ffffff", "أخضر"]];
 type Snap = { texts: Record<number, Record<string, string>>; hex: Record<string, string>; els: Record<number, ElMap>; wordEdits: Record<number, string>; captions: boolean; sfx: Sfx[] | null; adds: Record<number, AddCard[]>; capSkin: string; capFont: string; gSfx: number; gMusic: number; logo: Logo | null; mineOff: string[]; mineAt: Record<string, MineAt> };
+/** (327) the tools in the five groups every video studio shares */
+type TabId = (typeof TABS)[number][0];
+const TAB_GROUP: Record<TabId, Group> = { texts: "scenes", add: "scenes", caps: "scenes", colors: "brand", logo: "brand", sound: "audio", els: "fx", ask: "ai" };
 const TABS = [["els", "🖐️", "العناصر"], ["add", "➕", "أضف نص"], ["logo", "🏷️", "الشعار"], ["texts", "✏️", "النصوص"], ["colors", "🎨", "الألوان"], ["caps", "💬", "الترجمة"], ["sound", "🔊", "الصوت"], ["ask", "✨", "عدّل بالوصف"]] as const;
 
 /** «استوديو المونتاج المبتكر»: the customer's own video plays under the saved graphics pages; he moves, resizes or removes any element, rewrites texts, changes colours, corrects the caption words, or asks for a change in words. Exporting makes a new video (a new job); the original montage stays. */
@@ -85,7 +89,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const [cues, setCues] = useState<Record<number, Cue[]>>({}); // the cards of each piece, as the page itself reports them
   const [picked, setPicked] = useState<TlPick>(null);
   const [ms, setMS] = useState<null | "panel" | "props">(null); // the phone's bottom sheet (279)
-  const [mTl, setMTl] = useState(false);
+  const [mTl, setMTl] = useState(true); // (327) the timeline shows on a phone from the start
   useEffect(() => { if (picked && typeof window !== "undefined" && window.innerWidth < 1024) setMS("props"); }, [picked]);
   const keysFor = (shown: string[]) => keysRef.current(shown);
   const pendSel = useRef<{ k: number; sel: string } | null>(null); // a card chosen on the timeline in another piece: chosen once that piece is open
@@ -327,6 +331,9 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
   const canExport = (dirty || hasAsk) && !busy && (!hasAsk || balance >= data.editCost);
 
   const RAILTABS = TABS;
+  const group = TAB_GROUP[tab];
+  const groupTabs = TABS.filter((x) => TAB_GROUP[x[0]] === group);
+  const pickGroup = (g: Group) => { const first = TABS.find((x) => TAB_GROUP[x[0]] === g)![0]; const next = TAB_GROUP[tab] === g ? tab : first; setTab(next); if (next !== "els") setPick(false); setMS(ms === "panel" && TAB_GROUP[tab] === g ? null : "panel"); };
   return (
     <EditorFrame fill dark bare title={L("استوديو المونتاج المبتكر — شاهين")} actions={
       <div className="flex items-center gap-2">
@@ -341,9 +348,10 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
     <div className="flex min-h-0 flex-1 flex-col">
     <div className={`grid grid-cols-1 lg:min-h-0 lg:flex-1 lg:grid-cols-[74px_250px_minmax(0,1fr)_260px] ${M_GRID}`}>
       <nav aria-label={L("الأدوات")} className={`${M_NAV} order-2 flex items-center gap-1.5 overflow-x-auto border-[var(--st-line)] bg-[var(--st-rail)] px-1 py-2.5 [scrollbar-width:none] max-lg:border-t lg:order-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-l`}>
-        {RAILTABS.map(([id, ic, lb]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => { setTab(id); if (id !== "els") setPick(false); setMS(ms === "panel" && tab === id ? null : "panel"); }} className={`flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold ${tab === id ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-transparent text-[var(--st-muted)] hover:bg-white/5"}`}><StudioIcon e={ic} />{L(lb)}</button>)}
+        {(Object.keys(GROUPS) as Group[]).map((g) => [g, GROUPS[g][0], GROUPS[g][1]] as const).map(([id, ic, lb]) => <button key={id} type="button" aria-pressed={group === id} onClick={() => pickGroup(id)} className={`flex w-[62px] shrink-0 flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold ${group === id ? "border-[var(--st-on-b)] bg-[var(--st-on-bg)] text-[var(--st-gold)]" : "border-transparent text-[var(--st-muted)] hover:bg-white/5"}`}><StudioIcon e={ic} />{L(lb)}</button>)}
       </nav>
       <div className={`order-1 flex min-h-0 min-w-0 flex-col items-center gap-2.5 overflow-hidden [background:var(--st-stage)] p-3.5 lg:order-3 [&>*]:shrink-0 ${M_PREVIEW}`}>
+        <StageHint text={L("اضغط أي عنصر بالفيديو لتعديله")} tag={`${mmss(t)} / ${mmss(seconds)}`} />
         <div className="flex min-h-0 w-full items-center justify-center" style={{ flex: "1 1 0", containerType: "size" }}>
           <div ref={box} dir="ltr" className="relative shrink-0 overflow-hidden rounded-3xl border-2 border-[#C9A45C] bg-black shadow-[0_18px_45px_rgba(0,0,0,.65)]" style={{ width: `min(${tall ? 330 : 520}px, 100cqw, calc(100cqh * ${w / h}))`, aspectRatio: `${w} / ${h}` }}>
             {data.voiceUrl && <audio ref={voiceA} src={data.voiceUrl} preload="auto" />}
@@ -369,8 +377,9 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
 
       <MobileBar tlOpen={mTl} onTl={() => setMTl((x) => !x)} propsOn={ms === "props"} onProps={() => setMS(ms === "props" ? null : "props")} />
       <div className={`order-3 flex min-w-0 flex-col gap-2.5 border-[var(--st-line)] bg-[var(--st-panel)] p-3.5 text-[var(--st-text)] lg:order-2 lg:min-h-0 lg:overflow-y-auto lg:border-l ${mSheet(ms === "panel")}`}>
-        <SheetHead title={L(RAILTABS.find((x) => x[0] === tab)?.[2] ?? "")} onClose={() => setMS(null)} />
-        <h3 className="mb-1 text-[14px] font-black text-[var(--st-gold)]">{L(RAILTABS.find((r) => r[0] === tab)?.[2] ?? "")}</h3>
+        <SheetHead title={L(GROUPS[group][1])} onClose={() => setMS(null)} />
+        <h3 className="mb-1 text-[14px] font-black text-[var(--st-gold)]">{L(GROUPS[group][1])}</h3>
+        <SubTabs items={groupTabs} value={tab} onChange={(v) => { setTab(v); if (v !== "els") setPick(false); }} />
 
         {tab === "els" && <div className="flex flex-col gap-3">
           <button type="button" onClick={() => { video.current?.pause(); setPick((x) => !x); if (pick) setSelEl(null); }} className={`btn px-4 py-2.5 text-[15px] ${pick ? "btn-gold" : "btn-outline"}`}>{pick ? `✅ ${L("خلصت التحريك")}` : `🖐️ ${L("اختر وحرّك عنصر")}`}</button>
@@ -530,7 +539,7 @@ export function FxStudio({ jobId, balance }: { jobId: string; balance: number })
         <details className="mt-auto rounded-xl border border-[var(--st-line)] p-2"><summary className="cursor-pointer text-[12.5px] font-bold">📐 {L("صدّر بمقاس أو جودة ثانية (ببلاش)")}</summary><div className="mt-2"><ExportPanel jobId={jobId} seconds={data.seconds ?? 0} /></div></details><div className="mt-2"><IgPublish jobId={jobId} /></div>
       </aside>
     </div>
-    <div className={`shrink-0 ${mTimeline(mTl)}`}><FxTimeline total={seconds} t={t} playing={playing} onToggle={toggle} onSeek={seek} rows={tlRows} picked={picked} onPick={tlPick} onMove={tlMove} onDelete={tlDelete} onPlayItem={(_, id) => { const x = sfx?.[Number(id)]; if (x) play1(sfxUrl(x)); }} /></div>
+    <div className={`shrink-0 ${mTimeline(mTl)}`}><TimelineHead /><FxTimeline total={seconds} t={t} playing={playing} onToggle={toggle} onSeek={seek} rows={tlRows} picked={picked} onPick={tlPick} onMove={tlMove} onDelete={tlDelete} onPlayItem={(_, id) => { const x = sfx?.[Number(id)]; if (x) play1(sfxUrl(x)); }} /></div>
     <MSpacer /></div></EditorFrame>
   );
 }
