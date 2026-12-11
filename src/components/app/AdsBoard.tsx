@@ -10,7 +10,8 @@ import { L } from "@/lib/i18n/ui";
 type Post = { id: string; title: string; caption: string; permalink: string | null; at: string };
 type Acc = { id: string; name: string; currency: string; ok: boolean };
 type Pg = { id: string; name: string };
-type Ad = { id: string; ig_post_id: string; goal: string; daily_budget: number; currency: string; days: number; status: string; error: string | null; created_at: string; stats: { impressions?: string; reach?: string; clicks?: string; spend?: string } | null; meta: string | null };
+type Media = { id: string; caption: string; reel: boolean; at: string; permalink: string | null; igPostId: string | null };
+type Ad = { id: string; ig_post_id: string | null; media_id: string | null; goal: string; daily_budget: number; currency: string; days: number; status: string; error: string | null; created_at: string; stats: { impressions?: string; reach?: string; clicks?: string; spend?: string } | null; meta: string | null };
 
 const COUNTRIES: [string, string][] = [["KW", "الكويت"], ["SA", "السعودية"], ["AE", "الإمارات"], ["QA", "قطر"], ["BH", "البحرين"], ["OM", "عُمان"], ["JO", "الأردن"], ["EG", "مصر"], ["IQ", "العراق"]];
 const META_STATE: Record<string, string> = { ACTIVE: "شغّال", PAUSED: "موقّف", PENDING_REVIEW: "قيد مراجعة ميتا", IN_PROCESS: "قيد التجهيز", DISAPPROVED: "رفضته ميتا", WITH_ISSUES: "فيه مشكلة", CAMPAIGN_PAUSED: "موقّف", ADSET_PAUSED: "موقّف" };
@@ -19,7 +20,8 @@ export function AdsBoard({ ready, posts }: { ready: boolean; posts: Post[] }) {
   const [ch, setCh] = useState<{ accounts: Acc[]; pages: Pg[]; chosen: { account: string | null; page: string | null }; why?: string } | null | undefined>(undefined);
   const [ads, setAds] = useState<Ad[]>([]);
   const [acc, setAcc] = useState(""); const [page, setPage] = useState("");
-  const [post, setPost] = useState(posts[0]?.id ?? "");
+  const [media, setMedia] = useState<Media[] | null>(null); const [mediaWhy, setMediaWhy] = useState("");
+  const [post, setPost] = useState("");
   const [goal, setGoal] = useState<"reach" | "engage">("reach");
   const [countries, setCountries] = useState<string[]>(["KW"]);
   const [ageMin, setAgeMin] = useState(18); const [ageMax, setAgeMax] = useState(55);
@@ -28,6 +30,9 @@ export function AdsBoard({ ready, posts }: { ready: boolean; posts: Post[] }) {
 
   const load = useCallback(async () => {
     const c = await fetch("/api/ads?what=choices").then((r) => r.json()).catch(() => ({}));
+    const md = await fetch("/api/ads?what=media").then((r) => r.json()).catch(() => ({}));
+    const items: Media[] = Array.isArray(md?.items) ? md.items : [];
+    setMedia(items); setMediaWhy(String(md?.why ?? "")); setPost((x) => x || items[0]?.id || "");
     setCh(c?.choices ?? null);
     if (c?.choices) { setAcc(c.choices.chosen.account ?? c.choices.accounts[0]?.id ?? ""); setPage(c.choices.chosen.page ?? c.choices.pages[0]?.id ?? ""); }
     const a = await fetch("/api/ads").then((r) => r.json()).catch(() => ({}));
@@ -73,9 +78,10 @@ export function AdsBoard({ ready, posts }: { ready: boolean; posts: Post[] }) {
       {/* 2) a new ad */}
       {chosenOk && <section className="card flex flex-col gap-3 p-5">
         <h2 className="text-[16px] font-bold text-navy-900">2. {L("إعلان جديد")}</h2>
-        {!posts.length ? <p className="text-[13px] text-subtle">{L("انشر منشور على إنستغرام من شاهين أول (منشور، مش ستوري)، وبعدين بتقدر تعمله إعلان.")}</p> : <>
-          <label className="flex flex-col gap-1 text-[13px]">{L("المنشور")}
-            <select className="field" value={post} onChange={(e) => setPost(e.target.value)}>{posts.map((p) => <option key={p.id} value={p.id}>{p.title} · {new Date(p.at).toLocaleDateString("ar-KW")}</option>)}</select></label>
+        {media === null ? <p className="text-[13px] text-subtle">{L("جاري جلب منشوراتك…")}</p> : !media.length ? <p className="text-[13px] text-subtle">{L("ما لقينا منشورات على حساب إنستغرام المربوط.")}{mediaWhy ? <span dir="ltr" className="mt-1 block text-[11px]">{mediaWhy}</span> : null}</p> : <>
+          <label className="flex flex-col gap-1 text-[13px]">{L("المنشور")} <span className="text-[12px] text-subtle">{L("🦅 = نشرته من شاهين")}</span>
+            <select className="field" value={post} onChange={(e) => setPost(e.target.value)}>{media.map((m) => { const t = posts.find((x) => x.id === m.igPostId)?.title; return <option key={m.id} value={m.id}>{m.igPostId ? "🦅 " : ""}{m.reel ? "🎬 " : "🖼 "}{(t || m.caption || L("بدون وصف")).slice(0, 70)} · {m.at ? new Date(m.at).toLocaleDateString("ar-KW") : ""}</option>; })}</select></label>
+          {(() => { const m = media.find((x) => x.id === post); return m?.permalink ? <a href={m.permalink} target="_blank" rel="noreferrer" className="w-fit text-[12.5px] text-gold-700 underline">{L("افتح المنشور على إنستغرام ↗")}</a> : null; })()}
           <div className="flex flex-wrap items-center gap-2 text-[13px]"><b>{L("الهدف")}:</b>
             {([["reach", "وصول ومشاهدات"], ["engage", "تفاعل (لايكات وتعليقات)"]] as const).map(([v, l]) => <button key={v} type="button" aria-pressed={goal === v} onClick={() => setGoal(v)} className="chip">{L(l)}</button>)}</div>
           <div className="flex flex-wrap items-center gap-2 text-[13px]"><b>{L("البلد")}:</b>
@@ -87,7 +93,7 @@ export function AdsBoard({ ready, posts }: { ready: boolean; posts: Post[] }) {
             <label className="flex flex-col gap-1">{L("عدد الأيام")}<input type="number" min={1} max={30} value={days} onChange={(e) => setDays(+e.target.value)} className="field w-24" /></label>
           </div>
           <p className="rounded-xl bg-tint p-3 text-[13.5px]">{L("المجموع لحد")} <b>{(daily * days).toFixed(2)} {cur}</b> {L("على")} {days} {L("أيام")}. {L("بينعمل موقّف، وما بيصرف إلا لما تضغط «شغّل».")}</p>
-          <button type="button" disabled={!!busy || !post || !countries.length} onClick={() => void call({ igPostId: post, goal, countries, ageMin, ageMax, daily, days }, "make")} className="btn btn-gold w-fit px-5 py-2.5 disabled:opacity-60">{busy === "make" ? L("جاري التجهيز…") : L("📣 جهّز الإعلان (موقّف)")}</button>
+          <button type="button" disabled={!!busy || !post || !countries.length} onClick={() => void call({ mediaId: post, goal, countries, ageMin, ageMax, daily, days }, "make")} className="btn btn-gold w-fit px-5 py-2.5 disabled:opacity-60">{busy === "make" ? L("جاري التجهيز…") : L("📣 جهّز الإعلان (موقّف)")}</button>
         </>}
       </section>}
 
@@ -97,7 +103,7 @@ export function AdsBoard({ ready, posts }: { ready: boolean; posts: Post[] }) {
       {!!ads.length && <section className="flex flex-col gap-2.5">
         <h2 className="text-[16px] font-bold text-navy-900">3. {L("إعلاناتي")}</h2>
         {ads.map((a) => {
-          const p = posts.find((x) => x.id === a.ig_post_id);
+          const m = media?.find((x) => x.id === a.media_id); const p = { title: posts.find((x) => x.id === a.ig_post_id)?.title ?? m?.caption };
           return (
             <div key={a.id} className="card flex flex-col gap-2 p-4 text-[13.5px]">
               <div className="flex flex-wrap items-center gap-2">

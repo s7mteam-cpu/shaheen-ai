@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { REDIRECT, seal, unseal } from "@/lib/server/instagram";
+import { REDIRECT, seal, tokenFor, unseal } from "@/lib/server/instagram";
 
 /**
  * (329) «📣 اعمله إعلان»: the customer turns a post he published from Shaheen into an Instagram ad, in HIS OWN ad account
@@ -97,6 +97,24 @@ export async function choose(userId: string, account: { id: string; name: string
   if (error) throw new Error(error.message);
 }
 
+/** (334) every post and reel on his Instagram (not stories), the ones he published from Shaheen first and marked */
+export async function igMedia(userId: string) {
+  const acc = await tokenFor(userId);
+  if (!acc?.igId) return { items: [] as Media[], why: "اربط حساب إنستغرام أولاً." };
+  let raw: Record<string, unknown>[] = [];
+  try { const d = await get(`${acc.igId}/media`, acc.token, { fields: "id,caption,media_product_type,timestamp,permalink", limit: "50" }); raw = Array.isArray(d?.data) ? d.data : []; }
+  catch (e) { return { items: [] as Media[], why: (e as Error).message }; }
+  const { data: mine } = await createAdminClient().from("ig_posts").select("id,media_id").eq("user_id", userId).eq("status", "done").not("media_id", "is", null);
+  const ours = new Map((mine ?? []).map((m) => [String(m.media_id), String(m.id)]));
+  const items: Media[] = raw.filter((m) => m.media_product_type !== "STORY" && /^\d{5,30}$/.test(String(m.id))).map((m) => ({
+    id: String(m.id), caption: String(m.caption ?? "").replace(/\s+/g, " ").slice(0, 80), reel: m.media_product_type === "REELS",
+    at: String(m.timestamp ?? ""), permalink: (m.permalink as string | undefined) ?? null, igPostId: ours.get(String(m.id)) ?? null,
+  }));
+  items.sort((a, b) => Number(!!b.igPostId) - Number(!!a.igPostId) || b.at.localeCompare(a.at));
+  return { items, why: "" };
+}
+export type Media = { id: string; caption: string; reel: boolean; at: string; permalink: string | null; igPostId: string | null };
+
 /** currencies Meta counts without cents */
 const NO_CENTS = new Set(["CLP", "COP", "CRC", "HUF", "ISK", "IDR", "JPY", "KRW", "PYG", "TWD", "VND"]);
 export const GOALS = { reach: "وصول ومشاهدات", engage: "تفاعل (لايكات وتعليقات)" } as const;
@@ -106,14 +124,15 @@ export type Goal = keyof typeof GOALS;
  * a post he published from Shaheen → campaign → ad set (countries, ages, daily budget, days, Instagram only) → creative (the
  * post itself) → ad. All PAUSED. Any step failing stops there and the reason is kept.
  */
-export async function createBoost(userId: string, o: { igPostId: string; goal: Goal; countries: string[]; ageMin: number; ageMax: number; daily: number; days: number }) {
+export async function createBoost(userId: string, o: { mediaId: string; goal: Goal; countries: string[]; ageMin: number; ageMax: number; daily: number; days: number }) {
   const admin = createAdminClient();
   const l = await link(userId);
   if (!l?.ad_account_id || !l.page_id) throw new Error("اختار حسابك الإعلاني وصفحتك أولاً.");
-  const { data: p } = await admin.from("ig_posts").select("id,media_id,status,caption").eq("id", o.igPostId).eq("user_id", userId).maybeSingle();
-  if (!p?.media_id || p.status !== "done") throw new Error("اختار منشور انتشر على إنستغرام من شاهين.");
-  const { data: ig } = await admin.from("ig_accounts").select("ig_user_id").eq("user_id", userId).maybeSingle();
-  if (!ig?.ig_user_id) throw new Error("اربط حساب إنستغرام أولاً.");
+  const acc = await tokenFor(userId);
+  if (!acc?.igId) throw new Error("اربط حساب إنستغرام أولاً.");
+  const m = (await igMedia(userId)).items.find((x) => x.id === o.mediaId);
+  if (!m) throw new Error("اختار منشور من حسابك على إنستغرام.");
+  const p = { id: m.igPostId, media_id: m.id }, ig = { ig_user_id: acc.igId };
   const minor = Math.round(o.daily * (NO_CENTS.has(String(l.currency)) ? 1 : 100));
   const { data: row, error } = await admin.from("ads").insert({ user_id: userId, ig_post_id: p.id, media_id: p.media_id, goal: o.goal, daily_budget: o.daily, currency: l.currency, days: o.days, targeting: { countries: o.countries, ageMin: o.ageMin, ageMax: o.ageMax }, status: "paused" }).select("id").single();
   if (error || !row) throw new Error("تعذّر الحفظ. (ملف SQL الخاص بالتحديث 329)");

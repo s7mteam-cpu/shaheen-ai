@@ -23,7 +23,7 @@ export default async function AdsPage({ searchParams }: { searchParams: Promise<
   return (
     <div className="flex flex-col gap-5">
       <h1 className="text-[24px] font-bold text-navy-900 sm:text-[28px]">📣 {L("الإعلانات")} <span className="rounded-full bg-amber-50 px-2.5 py-0.5 align-middle text-[12px] font-bold text-amber-900">{L("تجريبي، للإدارة بس")}</span></h1>
-      <p className="text-[14px] text-muted">{L("حوّل أي منشور نشرته من شاهين لإعلان على إنستغرام. الفلوس بتندفع من حسابك الإعلاني لميتا مباشرة. كل إعلان بينعمل موقّف، وما بيصرف شي لحد ما تضغط «شغّل».")}</p>
+      <p className="text-[14px] text-muted">{L("حوّل أي منشور على حسابك بإنستغرام لإعلان (اللي نشرتها من شاهين عليها 🦅). الفلوس بتندفع من حسابك الإعلاني لميتا مباشرة. كل إعلان بينعمل موقّف، وما بيصرف شي لحد ما تضغط «شغّل».")}</p>
       {note && <div role="status" className="card p-3 text-[14px]">{note}</div>}
       <AdsBoard ready={adsReady()} posts={(posts ?? []).map((p) => ({ id: p.id as string, title: title.get(p.job_id) ?? L("منشور"), caption: String(p.caption ?? "").slice(0, 90), permalink: (p.permalink as string | null) ?? null, at: p.created_at as string }))} />
     </div>
