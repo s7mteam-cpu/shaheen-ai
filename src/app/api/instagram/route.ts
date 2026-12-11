@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/server/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { igReady, pickAccount, sharedAccounts, takenBy, unseal } from "@/lib/server/instagram";
-import { metaUser } from "@/lib/server/flags";
+import { igShown, metaUser } from "@/lib/server/flags";
 import { fbPage } from "@/lib/server/metaAds";
 
 /** is his Instagram linked (and to which account). When his login shared several accounts (one business portfolio holds many customers),
@@ -10,7 +10,7 @@ import { fbPage } from "@/lib/server/metaAds";
 export async function GET() {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: "سجّل دخولك أولاً." }, { status: 401 });
-  if (!igReady()) return NextResponse.json({ ready: false, linked: false });
+  if (!igReady() || !(await igShown())) return NextResponse.json({ ready: false, linked: false }); // (339) hidden from «ربط وسائل التواصل»
   const { data } = await createAdminClient().from("ig_accounts").select("ig_user_id,username,token_enc,token_exp").eq("user_id", user.id).maybeSingle();
   const live = !!data && (!data.token_exp || new Date(data.token_exp).getTime() > Date.now());
   if (!live || !data) return NextResponse.json({ ready: true, linked: false });

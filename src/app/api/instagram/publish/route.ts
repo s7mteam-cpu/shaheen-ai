@@ -7,7 +7,7 @@ import { MAX_TAGS, tagsIn } from "@/lib/hashtags";
 import { scheduleIg } from "@/lib/server/igSchedule";
 import { requestTz } from "@/lib/server/userTz";
 import { zonedToUtc } from "@/lib/tz";
-import { metaUser } from "@/lib/server/flags";
+import { igShown, metaUser } from "@/lib/server/flags";
 import { fbPage } from "@/lib/server/metaAds";
 
 export const maxDuration = 60;
@@ -20,6 +20,7 @@ export async function POST(req: Request) {
   const b = await req.json().catch(() => ({}));
   const jobId = uuid(b.jobId);
   if (!jobId) return NextResponse.json({ error: "طلب غير صالح." }, { status: 400 });
+  if (!(await igShown())) return NextResponse.json({ error: "النشر على إنستغرام موقّف حالياً." }, { status: 400 });
   const admin = createAdminClient();
   const { data: job } = await admin.from("jobs").select("id,status,output").eq("id", jobId).eq("user_id", user.id).maybeSingle();
   // (322) «جدولة»: a time to publish at. (326) «atLocal» = the time he typed, on the clock of where he really is (his

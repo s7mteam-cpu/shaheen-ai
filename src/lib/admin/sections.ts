@@ -25,14 +25,16 @@ export const TEAM = { key: "team", path: "/admin/team", label: "فريق الإ�
 export const PASSWORDS = { key: "passwords", path: "/admin/passwords", label: "كلمات السر" } as const;
 /** «ربط Google Sheets»: sends all the data to the owner's Google file, so full admins only. */
 export const SHEETS = { key: "sheets", path: "/admin/sheets", label: "ربط Google Sheets" } as const;
-export type SectionKey = (typeof SECTIONS)[number]["key"] | "team" | "passwords" | "sheets";
+/** (339) «ربط وسائل التواصل»: show or hide each platform (Instagram, Facebook, later TikTok, Snapchat…) for customers. Full admins only. */
+export const SOCIAL = { key: "social", path: "/admin/social", label: "ربط وسائل التواصل" } as const;
+export type SectionKey = (typeof SECTIONS)[number]["key"] | "team" | "passwords" | "sheets" | "social";
 /** Once an admin password exists, «كلمات السر» itself always needs it (everything else is the owner's choice). */
 export const ALWAYS_LOCKED: SectionKey[] = ["passwords"];
 
 /** Which section a URL belongs to (longest matching path wins). */
 export function sectionOf(path: string): SectionKey | null {
   if (!path.startsWith("/admin")) return null;
-  const all = [...SECTIONS, TEAM, PASSWORDS, SHEETS].sort((a, b) => b.path.length - a.path.length);
+  const all = [...SECTIONS, TEAM, PASSWORDS, SHEETS, SOCIAL].sort((a, b) => b.path.length - a.path.length);
   for (const s of all) if (s.path === "/admin" ? path === "/admin" || path === "/admin/" : path === s.path || path.startsWith(s.path + "/")) return s.key;
   return "overview";
 }

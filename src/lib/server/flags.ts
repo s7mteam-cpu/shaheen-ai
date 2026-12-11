@@ -14,12 +14,6 @@ export const PLATFORMS = [
   { key: "meta_open", name: "فيسبوك", icon: "📘", what: "النشر على صفحة فيسبوك والإعلانات الممولة", dflt: false, soon: false },
   { key: "social_tiktok", name: "تيك توك", icon: "🎵", what: "قريباً", dflt: false, soon: true },
   { key: "social_snapchat", name: "سناب شات", icon: "👻", what: "قريباً", dflt: false, soon: true },
-  { key: "social_youtube", name: "يوتيوب", icon: "▶️", what: "قريباً", dflt: false, soon: true },
-  { key: "social_x", name: "إكس (تويتر)", icon: "✖️", what: "قريباً", dflt: false, soon: true },
-  { key: "social_threads", name: "ثريدز", icon: "🧵", what: "قريباً", dflt: false, soon: true },
-  { key: "social_linkedin", name: "لينكدإن", icon: "💼", what: "قريباً", dflt: false, soon: true },
-  { key: "social_pinterest", name: "بنترست", icon: "📌", what: "قريباً", dflt: false, soon: true },
-  { key: "social_whatsapp", name: "واتساب للأعمال", icon: "💬", what: "قريباً", dflt: false, soon: true },
 ] as const;
 
 /** Instagram for this person: full admins always; customers unless it is hidden */
