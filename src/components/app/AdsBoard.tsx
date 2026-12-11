@@ -16,7 +16,8 @@ type Ad = { id: string; ig_post_id: string | null; media_id: string | null; goal
 const COUNTRIES: [string, string][] = [["KW", "الكويت"], ["SA", "السعودية"], ["AE", "الإمارات"], ["QA", "قطر"], ["BH", "البحرين"], ["OM", "عُمان"], ["JO", "الأردن"], ["EG", "مصر"], ["IQ", "العراق"]];
 const META_STATE: Record<string, string> = { ACTIVE: "شغّال", PAUSED: "موقّف", PENDING_REVIEW: "قيد مراجعة ميتا", IN_PROCESS: "قيد التجهيز", DISAPPROVED: "رفضته ميتا", WITH_ISSUES: "فيه مشكلة", CAMPAIGN_PAUSED: "موقّف", ADSET_PAUSED: "موقّف" };
 
-export function AdsBoard({ ready, posts }: { ready: boolean; posts: Post[] }) {
+export function AdsBoard({ ready, posts, admin = false, open = false }: { ready: boolean; posts: Post[]; admin?: boolean; open?: boolean }) {
+  const [isOpen, setIsOpen] = useState(open);
   const [ch, setCh] = useState<{ accounts: Acc[]; pages: Pg[]; chosen: { account: string | null; page: string | null }; why?: string } | null | undefined>(undefined);
   const [ads, setAds] = useState<Ad[]>([]);
   const [acc, setAcc] = useState(""); const [page, setPage] = useState("");
@@ -54,11 +55,23 @@ export function AdsBoard({ ready, posts }: { ready: boolean; posts: Post[] }) {
   if (!ready) return <div className="card p-5 text-[14px]">{L("الإعلانات مش مفعّلة لسا. لازم إعداد بميتا (Configuration للإعلانات) ومتغير IG_ADS_CONFIG_ID على Vercel.")}</div>;
   return (
     <div className="flex flex-col gap-4">
+      {/* (338) the one switch that opens Facebook (page publishing + ads) to every customer, after Meta approves the app */}
+      {admin && <section className={`card flex flex-wrap items-center justify-between gap-3 p-4 ${isOpen ? "border-emerald-600/40" : ""}`}>
+        <div className="flex flex-col gap-0.5 text-[13.5px]">
+          <b className="text-navy-900">{isOpen ? L("🔓 فيسبوك والإعلانات مفتوحة لكل العملاء") : L("🔒 فيسبوك والإعلانات للإدارة بس")}</b>
+          <span className="text-[12.5px] text-subtle">{L("افتحها بس بعد موافقة ميتا (التحقق من النشاط ومراجعة التطبيق) وإعداد الإعلانات الجديد على Vercel.")}</span>
+        </div>
+        <button type="button" disabled={!!busy} onClick={async () => {
+          if (!confirm(isOpen ? L("تقفل فيسبوك والإعلانات عن العملاء؟") : L("تفتح فيسبوك والإعلانات لكل العملاء؟ تأكد إن ميتا وافقت أول."))) return;
+          setBusy("flag"); const r = await fetch("/api/ads", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "flag", on: !isOpen }) }).catch(() => null);
+          const d = r ? await r.json().catch(() => ({})) : {}; setBusy(""); if (r?.ok) setIsOpen(!!d.open); else setMsg(L(d.error || "ما زبط."));
+        }} className={`btn px-4 py-2 text-[13px] disabled:opacity-60 ${isOpen ? "btn-outline" : "btn-gold"}`}>{isOpen ? L("🔒 اقفلها") : L("🔓 افتحها للعملاء")}</button>
+      </section>}
       {/* 1) the ad account */}
       <section className="card flex flex-col gap-3 p-5">
         <h2 className="text-[16px] font-bold text-navy-900">1. {L("حسابك الإعلاني")}</h2>
         {ch === undefined ? <p className="text-[13px] text-subtle">{L("جاري التحميل…")}</p>
-          : ch === null ? <a href="/api/ads/connect" className="btn btn-gold w-fit px-5 py-2.5">{L("اربط حسابك الإعلاني (ميتا)")}</a>
+          : ch === null ? <a href="/api/ads/connect" className="btn btn-gold w-fit px-5 py-2.5">{L("اربط فيسبوك (الصفحة والإعلانات)")}</a>
           : <>
             <div className="flex flex-wrap gap-3">
               <label className="flex flex-col gap-1 text-[13px]">{L("الحساب الإعلاني")}

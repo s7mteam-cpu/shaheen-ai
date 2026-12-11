@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { adminAccess } from "@/lib/server/auth";
+import { metaUser, setFlag, flagOn } from "@/lib/server/flags";
 import { choices, choose, createBoost, igMedia, myAds, removeAd, setRunning, GOALS, type Goal } from "@/lib/server/metaAds";
 
 /** (329) «📣 الإعلانات» (تجريبي): full admins only until Meta approves the app */
-const gate = async () => { const a = await adminAccess(); return a?.full ? a.user : null; };
+const gate = async () => (await metaUser())?.user ?? null;
 const uuid = (v: unknown) => (typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v) ? v : null);
 const COUNTRIES = new Set(["KW", "SA", "AE", "QA", "BH", "OM", "JO", "EG", "IQ", "LB", "SY", "PS", "YE", "MA", "TN", "DZ", "LY", "SD", "TR"]);
 
@@ -27,6 +27,12 @@ export async function POST(req: Request) {
       const acc = b.account ?? {}, pg = b.page ?? {};
       await choose(user.id, { id: String(acc.id ?? ""), name: String(acc.name ?? ""), currency: String(acc.currency ?? "") }, { id: String(pg.id ?? ""), name: String(pg.name ?? "") });
       return NextResponse.json({ ok: true });
+    }
+    if (b.action === "flag") {
+      // (338) «🔓 افتح فيسبوك والإعلانات للعملاء»: full admins only
+      if (!(await metaUser())?.full) return NextResponse.json({ error: "غير مسموح." }, { status: 403 });
+      await setFlag("meta_open", b.on === true);
+      return NextResponse.json({ ok: true, open: await flagOn("meta_open") });
     }
     if (b.action === "delete") {
       const id = uuid(b.id); if (!id) throw new Error("طلب غير صالح.");

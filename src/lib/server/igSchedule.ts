@@ -6,14 +6,15 @@ import { planAtISO, type PlanItem, type PlanPrefs } from "@/lib/plan";
  * himself; else it goes by itself. The work may still be in the making: at its time the worker waits for it (up to 6 hours).
  * Returns the ids, or an error in Arabic.
  */
-export async function scheduleIg(userId: string, jobId: string, o: { caption: string; kind: "feed" | "story" | "both"; ai?: boolean; at: string; needsOk: boolean }): Promise<{ ids?: string[]; error?: string }> {
+export async function scheduleIg(userId: string, jobId: string, o: { caption: string; kind: "feed" | "story" | "both"; ai?: boolean; at: string; needsOk: boolean; fb?: boolean }): Promise<{ ids?: string[]; error?: string }> {
   const t = new Date(o.at).getTime();
   if (!Number.isFinite(t) || t < Date.now() + 60_000) return { error: "اختار وقت بالمستقبل." };
   if (t > Date.now() + 62 * 86400_000) return { error: "الجدولة لحد شهرين قدّام بس." };
   const admin = createAdminClient();
   const { data: same } = await admin.from("ig_posts").select("id").eq("user_id", userId).eq("job_id", jobId).in("status", ["scheduled", "waiting"]);
   if (same?.length) return { ids: same.map((x) => x.id as string) };
-  const rowsIn = (o.kind === "both" ? ["feed", "story"] : [o.kind]).map((k) => ({ user_id: userId, job_id: jobId, caption: k === "story" ? "" : o.caption, ai: !!o.ai, kind: k, status: "scheduled", scheduled_at: new Date(t).toISOString(), needs_ok: o.needsOk }));
+  // (338) «فيسبوك كمان»: one more send to his Facebook page, same caption and time (not for a story)
+  const rowsIn = [...(o.kind === "both" ? ["feed", "story"] : [o.kind]), ...(o.fb && o.kind !== "story" ? ["fb"] : [])].map((k) => ({ user_id: userId, job_id: jobId, caption: k === "story" ? "" : o.caption, ai: !!o.ai, kind: k, status: "scheduled", scheduled_at: new Date(t).toISOString(), needs_ok: o.needsOk }));
   const { data, error } = await admin.from("ig_posts").insert(rowsIn).select("id");
   if (error || !data?.length) return { error: "تعذّرت الجدولة. (ملف SQL الخاص بالتحديث 322)" };
   return { ids: data.map((x) => x.id as string) };

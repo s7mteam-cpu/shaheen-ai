@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { randomBytes } from "crypto";
-import { adminAccess } from "@/lib/server/auth";
+import { metaUser } from "@/lib/server/flags";
 import { SITE } from "@/lib/server/instagram";
 import { adsLoginUrl, adsReady } from "@/lib/server/metaAds";
 
@@ -9,8 +9,7 @@ import { adsLoginUrl, adsReady } from "@/lib/server/metaAds";
 export async function GET(req: Request) {
   const url = new URL(req.url);
   if (url.origin !== SITE && !url.hostname.includes("localhost")) return NextResponse.redirect(`${SITE}${url.pathname}${url.search}`);
-  const a = await adminAccess();
-  if (!a?.full) return NextResponse.redirect(new URL("/app", url.origin));
+  if (!(await metaUser())) return NextResponse.redirect(new URL("/app", url.origin));
   if (!adsReady()) return NextResponse.redirect(new URL("/app/ads?ads=off", url.origin));
   const state = randomBytes(18).toString("base64url");
   const res = NextResponse.redirect(adsLoginUrl(state));

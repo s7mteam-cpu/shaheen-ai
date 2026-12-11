@@ -1,4 +1,4 @@
-// «انشر على إنستغرام» (298): the sending runs here, in the video worker (a reel can take minutes; the website's server stops after its answer).
+// «انشر على إنستغرام» (298) and its Facebook page copy (338): the sending runs here, in the video worker (a reel can take minutes; the website's server stops after its answer).
 // Same encryption as src/lib/server/instagram.ts (key from IG_TOKEN_KEY, else IG_APP_SECRET): this service needs IG_APP_SECRET too.
 import { createDecipheriv, createHash, randomUUID } from "node:crypto";
 import { readFile, writeFile, rm } from "node:fs/promises";
@@ -29,13 +29,6 @@ export async function igPublishJob(db, ff, row) {
   const temp = [];
   const beat = setInterval(() => { done({}).then(() => {}, () => {}); }, 60_000); // a long video send keeps its row fresh
   try {
-    const { data: acc } = await db.from("ig_accounts").select("ig_user_id,token_enc,token_exp").eq("user_id", row.user_id).maybeSingle();
-    if (!acc || (acc.token_exp && new Date(acc.token_exp).getTime() < Date.now())) throw new Error("NOT_LINKED");
-    // (301) never to an account that is not picked yet, or that is also on another customer: it might not be his
-    if (!acc.ig_user_id) throw new Error("NOT_LINKED");
-    const { data: twin } = await db.from("ig_accounts").select("user_id").eq("ig_user_id", acc.ig_user_id).neq("user_id", row.user_id).limit(1);
-    if (twin?.length) throw new Error("NOT_LINKED");
-    const token = unseal(acc.token_enc), igId = acc.ig_user_id;
     const { data: job } = await db.from("jobs").select("id,output,status").eq("id", row.job_id).eq("user_id", row.user_id).maybeSingle();
     if (!job || job.status !== "done") throw new Error("NO_DESIGN");
     const own = (p) => typeof p === "string" && p.startsWith(`${row.user_id}/`) && !p.includes("..");
@@ -52,6 +45,39 @@ export async function igPublishJob(db, ff, row) {
       if ((await db.storage.from("results").upload(dest, buf, { contentType: "image/jpeg" })).error) throw new Error("save");
       temp.push(dest); return sign(dest);
     };
+    // (338) «📘 صفحة فيسبوك كمان»: the same design on his Facebook page, with the page's own key (from his «اربط فيسبوك» login)
+    if (row.kind === "fb") {
+      const { data: lk } = await db.from("ad_links").select("token_enc,token_exp,page_id").eq("user_id", row.user_id).maybeSingle();
+      if (!lk?.page_id || (lk.token_exp && new Date(lk.token_exp).getTime() < Date.now())) throw new Error("FB_NOT_LINKED");
+      const page = String(lk.page_id);
+      if (!/^\d{3,30}$/.test(page)) throw new Error("FB_NOT_LINKED");
+      const pg = await igJson(await fetch(`${GRAPH}/${page}?${new URLSearchParams({ fields: "access_token", access_token: unseal(lk.token_enc) })}`));
+      const ptok = pg?.access_token;
+      if (!ptok) throw new Error("FB_NO_PAGE");
+      const message = String(row.caption ?? "").slice(0, 5000);
+      const fbPost = async (path, fields) => igJson(await fetch(`${GRAPH}/${page}/${path}`, { method: "POST", body: new URLSearchParams({ ...fields, access_token: ptok }) }));
+      let postId;
+      if (vids.length) postId = String((await fbPost("videos", { file_url: await sign(vids[0].path), description: message })).id);
+      else if (pics.length === 1) { const r = await fbPost("photos", { url: await jpeg(pics[0].path), message }); postId = String(r.post_id ?? r.id); }
+      else if (pics.length > 1) {
+        const ids = [];
+        for (const p of pics) ids.push(String((await fbPost("photos", { url: await jpeg(p.path), published: "false" })).id));
+        const f = { message }; ids.forEach((id, i) => { f[`attached_media[${i}]`] = JSON.stringify({ media_fbid: id }); });
+        postId = String((await fbPost("feed", f)).id);
+      } else throw new Error("NO_FILES");
+      let permalink = null;
+      try { const u = (await igJson(await fetch(`${GRAPH}/${postId}?${new URLSearchParams({ fields: "permalink_url", access_token: ptok })}`))).permalink_url; permalink = u ? (String(u).startsWith("http") ? u : `https://www.facebook.com${u}`) : null; } catch {}
+      await done({ status: "done", media_id: postId, permalink, error: null });
+      console.log("fb published", row.id, postId);
+      return;
+    }
+    const { data: acc } = await db.from("ig_accounts").select("ig_user_id,token_enc,token_exp").eq("user_id", row.user_id).maybeSingle();
+    if (!acc || (acc.token_exp && new Date(acc.token_exp).getTime() < Date.now())) throw new Error("NOT_LINKED");
+    // (301) never to an account that is not picked yet, or that is also on another customer: it might not be his
+    if (!acc.ig_user_id) throw new Error("NOT_LINKED");
+    const { data: twin } = await db.from("ig_accounts").select("user_id").eq("ig_user_id", acc.ig_user_id).neq("user_id", row.user_id).limit(1);
+    if (twin?.length) throw new Error("NOT_LINKED");
+    const token = unseal(acc.token_enc), igId = acc.ig_user_id;
     const container = async (fields) => String((await igJson(await fetch(`${GRAPH}/${igId}/media`, { method: "POST", body: new URLSearchParams({ ...fields, access_token: token }) }))).id);
     const ready = async (id, maxMs) => {
       const t0 = Date.now();

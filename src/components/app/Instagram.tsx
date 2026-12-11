@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { MAX_TAGS, tagsIn } from "@/lib/hashtags";
 import { DEFAULT_TZ, localInTz, tzName } from "@/lib/tz";
 
-type Link = { ready: boolean; linked: boolean; username?: string | null; pick?: boolean; accounts?: { id: string; username: string | null; taken: boolean }[] };
+type Link = { ready: boolean; linked: boolean; username?: string | null; pick?: boolean; fb?: string | null; accounts?: { id: string; username: string | null; taken: boolean }[] };
 // one request for the whole page (many work cards ask the same thing)
 let cache: Promise<Link> | null = null;
 const fetchLink = (fresh = false) => {
-  if (!cache || fresh) cache = fetch("/api/instagram").then((r) => r.json()).then((d) => ({ ready: !!d.ready, linked: !!d.linked, username: d.username ?? null, pick: !!d.pick, accounts: Array.isArray(d.accounts) ? d.accounts : [] })).catch(() => ({ ready: false, linked: false }));
+  if (!cache || fresh) cache = fetch("/api/instagram").then((r) => r.json()).then((d) => ({ ready: !!d.ready, linked: !!d.linked, username: d.username ?? null, fb: typeof d.fb === "string" ? d.fb : null, pick: !!d.pick, accounts: Array.isArray(d.accounts) ? d.accounts : [] })).catch(() => ({ ready: false, linked: false }));
   return cache;
 };
 function useIgLink() {
@@ -74,6 +74,7 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
   const [open, setOpen] = useState(startOpen);
   const [caption, setCaption] = useState("");
   const [ai, setAi] = useState(false);
+  const [toFb, setToFb] = useState(true); // (338) «📘 صفحة فيسبوك كمان», when his page is linked
   // where: «منشور» (a video goes as a reel) / «ستوري» / both
   const [where, setWhere] = useState<"feed" | "story" | "both">(story ? "story" : "feed");
   const asStory = where === "story";
@@ -115,7 +116,7 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
   const send = async () => {
     setState({ st: "sending" });
     const later = when === "later" && at;
-    const r = await fetch("/api/instagram/publish", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobId, caption, ai, kind: where, ...(later ? { atLocal: at, ok: okMode } : {}) }) }).catch(() => null);
+    const r = await fetch("/api/instagram/publish", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobId, caption, ai, kind: where, fb: !!s?.fb && toFb && !asStory, ...(later ? { atLocal: at, ok: okMode } : {}) }) }).catch(() => null);
     const d = r ? await r.json().catch(() => ({})) : {};
     if (!r?.ok || !d.id) { setState({ st: "failed", msg: L(d.error || "تعذّر النشر.") }); return; }
     if (d.scheduled) {
@@ -150,6 +151,7 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
         <span className="font-semibold text-navy-900">{L("وين ينتشر؟")}</span>
         {([["feed", "منشور"], ["story", "ستوري"], ["both", "الاثنين"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={where === k} onClick={() => setWhere(k)} className="chip">{L(l)}</button>)}
       </div>
+      {s.fb && !asStory && <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" className="size-4" checked={toFb} onChange={(e) => setToFb(e.target.checked)} />📘 {L("انشره كمان على صفحة فيسبوك")} <b dir="auto">{s.fb}</b></label>}
       <p className="text-[12px] text-subtle">{L("الفيديو ينزل ريلز. الستوري لحسابات الأعمال، وفي الكاروسيل تنزل أول صورة بس.")}</p>
       <div className="flex flex-wrap items-center gap-2 text-[13.5px]">
         <span className="font-semibold text-navy-900">{L("متى ينشر؟")}</span>
@@ -174,6 +176,7 @@ export function IgPublish({ jobId, story = false, startOpen = false, onSent, onS
 }
 function friendly(e: string) {
   if (e === "NOT_LINKED") return L("انتهى ربط إنستغرام. اربطه مرة ثانية من صفحة الحساب.");
+  if (e === "FB_NOT_LINKED" || e === "FB_NO_PAGE") return L("فيسبوك: ربط الصفحة انتهى أو ما في صلاحية نشر. اربطه من جديد من صفحة الإعلانات.");
   if (/aspect ratio|ratio/i.test(e)) return L("مقاس التصميم ما يقبله إنستغرام بالمنشورات (المسموح من 4:5 إلى 1.91:1). جرّب «انشره ستوري» أو صدّر بمقاس 4:5.");
   if (/limit/i.test(e)) return L("وصلت حد النشر من إنستغرام لهذا اليوم. جرّب بكرة.");
   return `${L("ما قدرنا ننشر")}: ${e}`;

@@ -7,6 +7,8 @@ import { MAX_TAGS, tagsIn } from "@/lib/hashtags";
 import { scheduleIg } from "@/lib/server/igSchedule";
 import { requestTz } from "@/lib/server/userTz";
 import { zonedToUtc } from "@/lib/tz";
+import { metaUser } from "@/lib/server/flags";
+import { fbPage } from "@/lib/server/metaAds";
 
 export const maxDuration = 60;
 const uuid = (x: unknown) => (typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x) ? x : "");
@@ -33,8 +35,10 @@ export async function POST(req: Request) {
   const caption = kind === "story" ? "" : String(b.caption ?? "").replace(/\u0000/g, "").trim().slice(0, 2200); // a story has no caption and no hashtags
   if (tagsIn(caption).length > MAX_TAGS) return NextResponse.json({ error: `إنستغرام يسمح بـ${MAX_TAGS} هاشتاقات بس. احذف ${tagsIn(caption).length - MAX_TAGS} منها.` }, { status: 400 });
   if (caption) { const bad = await guardContent(user.id, { text: caption }, "ig-caption"); if (bad) return bad; }
+  // (338) «📘 فيسبوك كمان»: only when Facebook is open to him and his page is linked
+  const fb = b.fb === true && kind !== "story" && !!(await metaUser()) && !!(await fbPage(user.id).catch(() => null));
   if (at) {
-    const r = await scheduleIg(user.id, jobId, { caption, kind, ai: b.ai === true, at, needsOk: b.ok === "ask" });
+    const r = await scheduleIg(user.id, jobId, { caption, kind, ai: b.ai === true, at, needsOk: b.ok === "ask", fb });
     if (r.error) return NextResponse.json({ error: r.error }, { status: 400 });
     return NextResponse.json({ id: r.ids![0], ids: r.ids, scheduled: true });
   }
@@ -44,7 +48,7 @@ export async function POST(req: Request) {
   if ((count ?? 0) >= 25) return NextResponse.json({ error: "وصلت حد النشر لهذا اليوم. جرّب بكرة." }, { status: 429 });
   const { data: busy } = await admin.from("ig_posts").select("id").eq("user_id", user.id).eq("job_id", jobId).in("status", ["queued", "running"]);
   if (busy?.length) return NextResponse.json({ id: busy[0].id, ids: busy.map((x) => x.id) });
-  const rowsIn = (kind === "both" ? ["feed", "story"] : [kind]).map((k) => ({ user_id: user.id, job_id: jobId, caption: k === "story" ? "" : caption, ai: b.ai === true, kind: k }));
+  const rowsIn = [...(kind === "both" ? ["feed", "story"] : [kind]), ...(fb ? ["fb"] : [])].map((k) => ({ user_id: user.id, job_id: jobId, caption: k === "story" ? "" : caption, ai: b.ai === true, kind: k }));
   const { data: rows, error } = await admin.from("ig_posts").insert(rowsIn).select("id");
   if (error || !rows?.length) return NextResponse.json({ error: "تعذّر إرسال الطلب. (ملف SQL الخاص بالتحديث 290)" }, { status: 500 });
   const row = rows[0];
@@ -82,5 +86,8 @@ export async function PATCH(req: Request) {
   const ch = b.action === "approve" ? { status: "queued", needs_ok: false, scheduled_at: new Date().toISOString() } : { status: "cancelled" };
   const { data, error } = await admin.from("ig_posts").update({ ...ch, updated_at: new Date().toISOString() }).eq("id", id).eq("user_id", user.id).in("status", ["scheduled", "waiting"]).select("id");
   if (error || !data?.length) return NextResponse.json({ error: "ما قدرنا نغيّره. يمكن انتشر أو انلغى." }, { status: 400 });
+  // (338) its Facebook copy (same work, same moment) follows the same answer
+  const { data: me } = await admin.from("ig_posts").select("job_id,kind,scheduled_at").eq("id", id).maybeSingle();
+  if (me && me.kind !== "fb") await admin.from("ig_posts").update({ ...ch, updated_at: new Date().toISOString() }).eq("user_id", user.id).eq("job_id", me.job_id).eq("kind", "fb").in("status", ["scheduled", "waiting"]);
   return NextResponse.json({ ok: true });
 }

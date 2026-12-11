@@ -57,6 +57,13 @@ async function link(userId: string) {
   try { return { ...data, token: unseal(data.token_enc as string) } as Record<string, string | null> & { token: string }; } catch { return null; }
 }
 
+/** (338) his chosen Facebook page (from «اربط فيسبوك»), for publishing on it too; null when none or the login ran out */
+export async function fbPage(userId: string) {
+  const { data } = await createAdminClient().from("ad_links").select("page_id,page_name,token_exp").eq("user_id", userId).maybeSingle();
+  if (!data?.page_id || (data.token_exp && new Date(data.token_exp).getTime() < Date.now())) return null;
+  return { id: String(data.page_id), name: String(data.page_name ?? "") };
+}
+
 /** what his login shares: ad accounts and Facebook pages (a page is needed: Meta's ad identity) */
 export async function choices(userId: string) {
   const l = await link(userId);

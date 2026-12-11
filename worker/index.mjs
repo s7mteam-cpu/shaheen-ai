@@ -1017,7 +1017,7 @@ let igDueAt = 0;
 async function igDue() {
   if (Date.now() - igDueAt < 60_000) return;
   igDueAt = Date.now();
-  const { data: due, error } = await db.from("ig_posts").select("id,user_id,job_id,needs_ok,scheduled_at").eq("status", "scheduled").lte("scheduled_at", now()).order("scheduled_at").limit(20);
+  const { data: due, error } = await db.from("ig_posts").select("id,user_id,job_id,kind,needs_ok,scheduled_at").eq("status", "scheduled").lte("scheduled_at", now()).order("scheduled_at").limit(20);
   if (error || !due?.length) return;
   for (const p of due) {
     const { data: job } = await db.from("jobs").select("status,title").eq("id", p.job_id).maybeSingle();
@@ -1029,7 +1029,7 @@ async function igDue() {
     if (job.status !== "done") continue; // still being made: next minute
     if (p.needs_ok) {
       const { data: won } = await db.from("ig_posts").update({ status: "waiting", updated_at: now() }).eq("id", p.id).eq("status", "scheduled").select("id");
-      if (won?.length) await db.from("notifications").insert({ user_id: p.user_id, kind: "info", title: "📸 منشورك جاهز ينزل على إنستغرام", body: `«${String(job.title ?? "تصميم").slice(0, 60)}» وصل موعده. وافق عليه عشان ينتشر.`, link: "/app/published" }).then(() => null, () => null);
+      if (won?.length && p.kind !== "fb") await db.from("notifications").insert({ user_id: p.user_id, kind: "info", title: "📸 منشورك جاهز ينزل على إنستغرام", body: `«${String(job.title ?? "تصميم").slice(0, 60)}» وصل موعده. وافق عليه عشان ينتشر.`, link: "/app/published" }).then(() => null, () => null);
     } else {
       await db.from("ig_posts").update({ status: "queued", updated_at: now() }).eq("id", p.id).eq("status", "scheduled");
     }
