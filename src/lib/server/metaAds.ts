@@ -64,6 +64,7 @@ export async function choices(userId: string) {
     const ids = new Set<string>();
     try {
       const dbg = await get("debug_token", `${process.env.IG_APP_ID}|${process.env.IG_APP_SECRET}`, { input_token: l.token });
+      errs.push(`granted: ${((dbg?.data?.scopes ?? []) as string[]).join(",") || "none"} · type: ${dbg?.data?.type ?? "?"}`);
       for (const g of (dbg?.data?.granular_scopes ?? []) as { scope: string; target_ids?: string[] }[])
         if (g.scope === "ads_management" || g.scope === "ads_read") for (const t of g.target_ids ?? []) ids.add(String(t).replace(/^act_/, ""));
     } catch (e) { errs.push(`debug_token: ${(e as Error).message}`); }
