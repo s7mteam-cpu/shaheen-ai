@@ -403,3 +403,93 @@ If you use the platform from outside Kuwait, your content must also comply with 
 
 ## 8. Changes
 We may update this policy and will publish the new version here with the date of the last update. Continuing to use the platform after an update means you accept it.`;
+
+/**
+ * (349) Connected social accounts + data deletion — always added to the privacy page (Meta, TikTok and Google/YouTube
+ * reviewers check that the policy names what is taken from each platform, why, how it is kept, and how to remove it).
+ * Kept here (not in the editable text) so an older saved copy of the policy cannot drop it.
+ */
+export const SOCIAL_PRIVACY_AR = `## حساباتك على وسائل التواصل (إنستغرام، فيسبوك، تيك توك، وغيرها)
+ربط حساباتك اختياري، ويتم دائماً عبر صفحة المنصة الرسمية نفسها (Meta أو TikTok أو Google)، فلا نرى كلمة المرور أبداً. تحدد أنت الأذونات التي تمنحها، وتقدر تلغيها بأي وقت.
+
+- **ما نستلمه:** معرّف حسابك، واسم المستخدم أو الاسم الظاهر، وصورة الحساب، ومفاتيح الوصول (Access Tokens) التي تمنحها لنا. وعند ربط فيسبوك أيضاً: الصفحة وحساب الإعلانات اللذين تختارهما. ومن تيك توك: إعدادات النشر المتاحة لحسابك (مثل خيارات «مين يشوفه» وأطول مدة فيديو).
+- **كيف نستخدمه:** فقط لتنفيذ ما تطلبه أنت: نشر تصاميمك وفيديوهاتك على حسابك أو جدولتها بالموعد الذي تحدده، وعرض الحساب المربوط داخل المنصة، وعرض حالة النشر ورابط المنشور، وإنشاء الإعلانات التي تطلبها وعرض نتائجها. لا ننشر أي شيء بدون طلبك. ولا نقرأ رسائلك، ولا نتابع أو نعلّق أو نتفاعل نيابةً عنك، ولا نبيع هذه البيانات، ولا نستخدمها للإعلانات، ولا نشاركها مع أي طرف غير المنصة نفسها عند النشر.
+- **قبل النشر على تيك توك:** نعرض لك اسم حسابك، وتختار بنفسك «مين يشوفه»، والسماح بالتعليقات والـ Duet والـ Stitch، وتحدد إذا كان المحتوى ترويجياً، وتوافق على [تأكيد استخدام الموسيقى](https://www.tiktok.com/legal/page/global/music-usage-confirmation/en) و[سياسة المحتوى الممول](https://www.tiktok.com/legal/page/global/bc-policy/en) لدى تيك توك.
+- **التخزين والحماية:** مفاتيح الوصول محفوظة مشفّرة (AES-256) في قاعدة بياناتنا، ولا يقرأها إلا خادم المنصة. ونحفظ سجل منشوراتك (النص والموعد ورقم المنشور ورابطه وحالته) لتراه في «حالة النشر».
+- **الإلغاء والحذف:** زر «فك الربط» في «هويتي» يحذف فوراً مفاتيح الوصول وبيانات ذلك الحساب من عندنا (وفي تيك توك نلغي الإذن لدى تيك توك أيضاً). وتقدر تسحب الإذن من المنصة نفسها: فيسبوك وإنستغرام من الإعدادات ← التطبيقات والمواقع الإلكترونية، وتيك توك من الإعدادات والخصوصية ← الأمان ← الأذونات، وGoogle ويوتيوب من [صفحة أذونات حساب Google](https://myaccount.google.com/permissions). عند سحب الإذن أو طلب الحذف نحذف كل ما استلمناه من تلك المنصة خلال 7 أيام كحد أقصى، وحذف حسابك في شاهين يحذفها كلها. المنشورات التي نُشرت على حسابك تبقى عندك، وتحذفها من التطبيق نفسه.
+- **شروط المنصات:** نلتزم بشروط كل منصة: [شروط منصة Meta](https://developers.facebook.com/terms) و[شروط مطوّري تيك توك](https://www.tiktok.com/legal/page/global/tik-tok-developer-terms-of-service/en). وعند ربط يوتيوب (حين يتوفّر) يستخدم شاهين خدمات YouTube API، وباستخدامها توافق على [شروط خدمة يوتيوب](https://www.youtube.com/t/terms)، وتنطبق [سياسة خصوصية Google](https://www.google.com/policies/privacy).
+
+## طلب حذف بياناتك
+تقدر تحذف بياناتك بنفسك أو تطلب ذلك منا. الطريقة كاملة في صفحة [حذف البيانات](/data-deletion). ولأي سؤال أو شكوى بخصوص بيانات حساباتك المربوطة: {email}`;
+
+export const SOCIAL_PRIVACY_EN = `## Your social media accounts (Instagram, Facebook, TikTok and others)
+Connecting your accounts is optional and always happens on the platform's own official page (Meta, TikTok or Google), so we never see your password. You choose which permissions to grant, and you can withdraw them at any time.
+
+- **What we receive:** your account ID, username or display name, profile picture, and the access tokens you grant us. When you connect Facebook, also the Page and ad account you choose. From TikTok, also the posting settings available to your account (such as the privacy options and the longest video allowed).
+- **How we use it:** only to do what you ask: publish your designs and videos to your account or schedule them for the time you choose, show the connected account inside the platform, show the publishing status and the post link, and create the ads you request and show their results. We never post anything without your request. We do not read your messages, follow, comment or interact on your behalf, sell this data, use it for advertising, or share it with anyone other than the platform itself when publishing.
+- **Before posting to TikTok:** we show your account name, and you choose who can view the post, whether to allow comments, Duet and Stitch, and whether the content is promotional, and you agree to TikTok's [Music Usage Confirmation](https://www.tiktok.com/legal/page/global/music-usage-confirmation/en) and [Branded Content Policy](https://www.tiktok.com/legal/page/global/bc-policy/en).
+- **Storage and security:** access tokens are stored encrypted (AES-256) in our database and can be read only by the platform's server. We keep a record of your posts (caption, time, post ID, link and status) so you can see it under “Publishing status”.
+- **Revoking and deleting:** the “Disconnect” button under “My identity” immediately deletes that account's access tokens and data from our systems (for TikTok we also revoke the permission at TikTok). You can also revoke access on the platform itself: Facebook and Instagram under Settings → Apps and websites, TikTok under Settings and privacy → Security → Permissions, and Google/YouTube on your [Google Account permissions page](https://myaccount.google.com/permissions). When you revoke access or ask for deletion, we delete everything we received from that platform within 7 days at the latest, and deleting your Shaheen account deletes all of it. Posts already published to your account stay there; you delete them in the platform's own app.
+- **Platform terms:** we follow each platform's terms: [Meta Platform Terms](https://developers.facebook.com/terms) and the [TikTok Developer Terms of Service](https://www.tiktok.com/legal/page/global/tik-tok-developer-terms-of-service/en). When you connect YouTube (once available), Shaheen uses YouTube API Services; by using them you agree to the [YouTube Terms of Service](https://www.youtube.com/t/terms), and the [Google Privacy Policy](https://www.google.com/policies/privacy) applies.
+
+## Requesting deletion of your data
+You can delete your data yourself or ask us to do it. The full steps are on the [Data deletion](/data-deletion) page. For any question or complaint about your connected accounts' data: {email}`;
+
+export const DELETION_AR = `> **باختصار:** تقدر تحذف بياناتك بنفسك خلال ثوانٍ، أو تطلب منا ذلك وننفّذه خلال 7 أيام للبيانات المستلمة من منصات التواصل، وخلال 30 يوماً لباقي بيانات الحساب.
+
+## 1. فك ربط حساب تواصل (إنستغرام، فيسبوك، تيك توك…)
+- ادخل شاهين ← «هويتي» ← «حساباتي على وسائل التواصل».
+- اضغط «فك الربط» على بطاقة المنصة.
+- نحذف فوراً مفاتيح الوصول وبيانات ذلك الحساب من عندنا (وفي تيك توك نلغي الإذن لدى تيك توك أيضاً).
+
+## 2. سحب الإذن من المنصة نفسها
+- **فيسبوك وإنستغرام:** الإعدادات ← التطبيقات والمواقع الإلكترونية ← Shaheen ← إزالة.
+- **تيك توك:** الإعدادات والخصوصية ← الأمان ← الأذونات ← Shaheen ← إزالة الإذن.
+- **Google ويوتيوب:** [صفحة أذونات حساب Google](https://myaccount.google.com/permissions) ← Shaheen ← إزالة الوصول.
+
+عند سحب الإذن نحذف كل ما استلمناه من تلك المنصة خلال 7 أيام كحد أقصى.
+
+## 3. حذف حسابك في شاهين بالكامل
+- ادخل «الإعدادات» ← «حذف الحساب».
+- يُحذف نهائياً كل ما يخص حساباتك المربوطة، وأعمالك وملفاتك وهويتك التجارية. وما نحتفظ به بعد الإغلاق مذكور في [سياسة الخصوصية](/privacy).
+
+## 4. طلب الحذف بالبريد
+أرسل من بريد حسابك إلى {email} بعنوان «طلب حذف بيانات»، واذكر المنصة أو «كل بياناتي». نرد بتأكيد الاستلام، وننفّذ الطلب خلال 7 أيام لبيانات منصات التواصل، وخلال 30 يوماً لباقي البيانات، ونرسل لك تأكيداً عند الانتهاء.
+
+ملاحظة: المنشورات التي نُشرت على حسابك في المنصة تبقى عندك، وتحذفها من التطبيق نفسه.`;
+
+export const DELETION_EN = `> **In short:** you can delete your data yourself in seconds, or ask us and we will do it within 7 days for data received from social platforms, and within 30 days for the rest of your account data.
+
+## 1. Disconnect a social account (Instagram, Facebook, TikTok…)
+- Sign in to Shaheen → “My identity” → “My social media accounts”.
+- Press “Disconnect” on the platform's card.
+- We immediately delete that account's access tokens and data from our systems (for TikTok we also revoke the permission at TikTok).
+
+## 2. Revoke access on the platform itself
+- **Facebook and Instagram:** Settings → Apps and websites → Shaheen → Remove.
+- **TikTok:** Settings and privacy → Security → Permissions → Shaheen → Remove access.
+- **Google and YouTube:** [Google Account permissions page](https://myaccount.google.com/permissions) → Shaheen → Remove access.
+
+When you revoke access, we delete everything we received from that platform within 7 days at the latest.
+
+## 3. Delete your whole Shaheen account
+- Go to “Settings” → “Delete account”.
+- Everything about your connected accounts, your work, files and brand kit is deleted permanently. What we keep after closing is described in the [Privacy Policy](/privacy).
+
+## 4. Request deletion by email
+Email {email} from your account's email address with the subject “Data deletion request”, naming the platform or “all my data”. We confirm receipt, complete the request within 7 days for social platform data and within 30 days for everything else, and confirm when it is done.
+
+Note: posts already published to your account on a platform stay there; you delete them in that platform's own app.`;
+
+/** (349) Publishing and ads on the customer's own accounts — always added to the terms page */
+export const SOCIAL_TERMS_AR = `## النشر والإعلانات على حساباتك
+- **الربط والإذن:** عند ربط حساب (إنستغرام، فيسبوك، تيك توك وغيرها) تأذن لشاهين بالنشر والجدولة وإنشاء الإعلانات على هذا الحساب **فقط عندما تطلب ذلك**، وبالإعدادات التي تختارها. تقدر تلغي الإذن بأي وقت من «هويتي» أو من المنصة نفسها، كما هو موضح في [سياسة الخصوصية](/privacy) وصفحة [حذف البيانات](/data-deletion).
+- **مسؤوليتك عن المحتوى:** أنت المسؤول عن كل ما تنشره أو تعلن عنه عبر شاهين، وعن مراجعته قبل النشر، وعن التزامه بالقانون وبشروط وإرشادات المجتمع في كل منصة (مثل [شروط تيك توك](https://www.tiktok.com/legal/page/global/terms-of-service/en) و[إرشادات مجتمع تيك توك](https://www.tiktok.com/community-guidelines) و[شروط إنستغرام](https://help.instagram.com/581066165581870) و[شروط فيسبوك](https://www.facebook.com/terms.php))، بما في ذلك الإفصاح عن المحتوى الترويجي أو الممول.
+- **الإعلانات:** ميزانية الإعلان تُدفع لـ Meta مباشرة من حساب الإعلانات الخاص بك، وتخضع لـ[سياسات الإعلانات لدى Meta](https://transparency.meta.com/policies/ad-standards). وقبول الإعلان أو رفضه ونتائجه قرار المنصة.
+- **المنصات مستقلة عنا:** شاهين غير تابع لـ Meta أو TikTok أو Google ولا يمثّلها. وقد تغيّر المنصات خدماتها أو تقيّد حساباً أو ترفض منشوراً لأسبابها الخاصة، ولا نتحمل مسؤولية ذلك، لكننا نعرض لك سبب أي فشل كما يصلنا منها.`;
+
+export const SOCIAL_TERMS_EN = `## Publishing and ads on your accounts
+- **Connection and permission:** when you connect an account (Instagram, Facebook, TikTok and others), you allow Shaheen to publish, schedule and create ads on that account **only when you ask it to**, with the settings you choose. You can withdraw this permission at any time under “My identity” or on the platform itself, as described in the [Privacy Policy](/privacy) and on the [Data deletion](/data-deletion) page.
+- **Your responsibility for content:** you are responsible for everything you publish or advertise through Shaheen, for reviewing it before it goes out, and for making sure it complies with the law and with each platform's terms and community guidelines (such as the [TikTok Terms of Service](https://www.tiktok.com/legal/page/global/terms-of-service/en), [TikTok Community Guidelines](https://www.tiktok.com/community-guidelines), [Instagram Terms of Use](https://help.instagram.com/581066165581870) and [Facebook Terms](https://www.facebook.com/terms.php)), including disclosing promotional or branded content.
+- **Ads:** ad budgets are paid to Meta directly from your own ad account and are subject to [Meta's advertising standards](https://transparency.meta.com/policies/ad-standards). Approving or rejecting an ad, and its results, are the platform's decision.
+- **The platforms are independent:** Shaheen is not affiliated with, endorsed by or acting for Meta, TikTok or Google. Platforms may change their services, restrict an account or refuse a post for their own reasons, and we are not responsible for that, but we show you the reason for any failure as we receive it.`;

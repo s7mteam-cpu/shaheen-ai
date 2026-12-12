@@ -22,6 +22,12 @@ export function SoonScreen({ lang = "ar" }: { phone?: string; lang?: string }) {
           {st.error && <p role="alert" className="text-[13px] text-red-300">{st.error}</p>}
         </form>
       )}
+      {/* (349) the legal pages stay reachable while «قريباً» is shown (TikTok and Meta reviewers check them from the home page) */}
+      <nav className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-[13px] text-white/60">
+        <a href="/terms" className="underline hover:text-gold-500">{en ? "Terms of Service" : "شروط الاستخدام"}</a>
+        <a href="/privacy" className="underline hover:text-gold-500">{en ? "Privacy Policy" : "سياسة الخصوصية"}</a>
+        <a href="/data-deletion" className="underline hover:text-gold-500">{en ? "Data deletion" : "حذف البيانات"}</a>
+      </nav>
     </main>
   );
 }
