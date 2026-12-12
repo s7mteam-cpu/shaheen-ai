@@ -97,6 +97,10 @@ export async function ttPublish(db, unseal, row, { vids, pics, read, jpegPath, s
     } else if (pics.length) {
       const urls = [];
       for (const p of pics.slice(0, 35)) urls.push(mediaLink(await jpegPath(p.path)));
+      // (347) open our own link first, as TikTok will: if our site refuses it, say why (instead of TikTok's bare «photo_pull_failed»)
+      const probe = await fetch(urls[0], { redirect: "manual" }).catch((e) => ({ ok: false, status: String(e?.message ?? e).slice(0, 60), headers: new Headers() }));
+      if (!probe.ok) throw new Error(`TT_PULL_${probe.status}`);
+      if (!String(probe.headers.get("content-type") ?? "").startsWith("image/")) throw new Error(`TT_PULL_TYPE_${probe.headers.get("content-type")}`);
       const d = (await tj(await fetch(`${API}/post/publish/content/init/`, { method: "POST", headers: H, body: JSON.stringify({
         media_type: "PHOTO", post_mode: "DIRECT_POST",
         post_info: { title: title.split("\n")[0].slice(0, 90), description: title.slice(0, 4000), privacy_level: o.privacy, disable_comment: !o.comment || !!ci.comment_disabled, auto_add_music: false, ...brand, is_aigc: !!row.ai },

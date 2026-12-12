@@ -40,11 +40,11 @@ export async function igPublishJob(db, ff, row) {
     const allPics = files.filter((f) => !vids.includes(f) && /\.(png|jpe?g|webp)$/i.test(f.path));
     const pics = row.kind === "tt" ? allPics.slice(0, 35) : allPics.slice(0, 10);
     const sign = async (p) => { const s = (await db.storage.from("results").createSignedUrl(p, 60 * 60)).data?.signedUrl; if (!s) throw new Error("sign"); return s; };
-    const jpeg = async (p) => {
+    const jpeg = async (p, fit = false) => {
       const d = await db.storage.from("results").download(p); if (d.error || !d.data) throw new Error("read");
       const inF = join(tmpdir(), `ig-${randomUUID()}.in`), outF = join(tmpdir(), `ig-${randomUUID()}.jpg`);
       await writeFile(inF, Buffer.from(await d.data.arrayBuffer()));
-      try { await ff(["-i", inF, "-frames:v", "1", "-q:v", "2", outF]); var buf = await readFile(outF); } finally { await rm(inF, { force: true }); await rm(outF, { force: true }); }
+      try { await ff(["-i", inF, "-frames:v", "1", ...(fit ? ["-vf", "scale=w='min(1080,iw)':h='min(1920,ih)':force_original_aspect_ratio=decrease"] : []), "-q:v", "2", outF]); var buf = await readFile(outF); } finally { await rm(inF, { force: true }); await rm(outF, { force: true }); }
       const dest = `${row.user_id}/${row.job_id}/ig-${randomUUID()}.jpg`;
       if ((await db.storage.from("results").upload(dest, buf, { contentType: "image/jpeg" })).error) throw new Error("save");
       temp.push(dest); return sign(dest);
@@ -56,7 +56,7 @@ export async function igPublishJob(db, ff, row) {
         const f = join(tmpdir(), `tt-${randomUUID()}.mp4`); await writeFile(f, buf);
         try { const { stdout } = await promisify(execFile)("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], { timeout: 30000 }); return parseFloat(stdout) || 0; } finally { await rm(f, { force: true }); }
       };
-      const jpegPath = async (p) => { await jpeg(p); return temp[temp.length - 1]; };
+      const jpegPath = async (p) => { await jpeg(p, true); return temp[temp.length - 1]; }; // (347) TikTok photos: at most 1080 wide
       const r = await ttPublish(db, unseal, row, { vids, pics: pics.slice(0, 35), read, jpegPath, seconds });
       await done({ status: "done", media_id: r.media_id, permalink: r.permalink, error: null });
       console.log("tt published", row.id, r.media_id);
