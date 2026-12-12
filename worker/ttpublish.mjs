@@ -74,7 +74,7 @@ export async function ttPublish(db, unseal, row, { vids, pics, read, jpegPath, s
     if (!o.privacy || !opts.includes(o.privacy)) throw new Error(o.privacy ? "privacy_level_option_mismatch" : "TT_NO_PRIVACY");
     const title = String(row.caption ?? "");
     const brand = { brand_content_toggle: !!o.brandPaid, brand_organic_toggle: !!o.brandOwn };
-    let publishId;
+    let publishId, pull = "";
     if (vids.length) {
       const buf = await read(vids[0].path);
       const sec = await seconds(buf).catch(() => 0);
@@ -98,9 +98,10 @@ export async function ttPublish(db, unseal, row, { vids, pics, read, jpegPath, s
       const urls = [];
       for (const p of pics.slice(0, 35)) urls.push(mediaLink(await jpegPath(p.path)));
       // (347) open our own link first, as TikTok will: if our site refuses it, say why (instead of TikTok's bare «photo_pull_failed»)
-      const probe = await fetch(urls[0], { redirect: "manual" }).catch((e) => ({ ok: false, status: String(e?.message ?? e).slice(0, 60), headers: new Headers() }));
-      if (!probe.ok) throw new Error(`TT_PULL_${probe.status}`);
-      if (!String(probe.headers.get("content-type") ?? "").startsWith("image/")) throw new Error(`TT_PULL_TYPE_${probe.headers.get("content-type")}`);
+      // (348) the check no longer stops the send: what it found is added to TikTok's own error, if TikTok fails too
+      const probe = await fetch(urls[0], { redirect: "manual", signal: AbortSignal.timeout(20000) }).catch((e) => ({ ok: false, status: `${e?.cause?.code || e?.cause?.message || e?.message || e}`.slice(0, 80), headers: new Headers() }));
+      pull = probe.ok ? `ok ${probe.headers.get("content-type")}` : `${probe.status} ${probe.headers.get("location") ?? ""}`.trim();
+      console.log("tt pull check", row.id, pull, urls[0].slice(0, 60));
       const d = (await tj(await fetch(`${API}/post/publish/content/init/`, { method: "POST", headers: H, body: JSON.stringify({
         media_type: "PHOTO", post_mode: "DIRECT_POST",
         post_info: { title: title.split("\n")[0].slice(0, 90), description: title.slice(0, 4000), privacy_level: o.privacy, disable_comment: !o.comment || !!ci.comment_disabled, auto_add_music: false, ...brand, is_aigc: !!row.ai },
@@ -119,7 +120,7 @@ export async function ttPublish(db, unseal, row, { vids, pics, read, jpegPath, s
         const { data: acc } = await db.from("tt_accounts").select("name").eq("user_id", row.user_id).maybeSingle();
         return { media_id: String(pid ?? publishId), permalink: pid ? `https://www.tiktok.com/@${encodeURIComponent(String(ci.creator_username || acc?.name || "_"))}/${pics.length && !vids.length ? "photo" : "video"}/${pid}` : null };
       }
-      if (s.status === "FAILED") throw new Error(String(s.fail_reason || "failed"));
+      if (s.status === "FAILED") throw new Error(`${s.fail_reason || "failed"}${pull ? ` [${pull}]` : ""}`);
       // a private post never gets a public id: once TikTok has it, it is done
       if (Date.now() - t0 > 15 * 60_000) { if (s.status === "SEND_TO_USER_INBOX" || s.status === "PROCESSING_DOWNLOAD" || s.status === "PROCESSING_UPLOAD") throw new Error("TT:took too long"); return { media_id: String(publishId), permalink: null }; }
     }
