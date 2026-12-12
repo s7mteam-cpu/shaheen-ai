@@ -120,5 +120,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|brand|icon.png|apple-icon.png|api/stripe/webhook|api/tap/webhook|api/cron|api/webhooks).*)"],
+  matcher: ["/((?!_next/static|_next/image|brand|icon.png|apple-icon.png|api/stripe/webhook|api/tap/webhook|api/cron|api/webhooks|api/tiktok/media).*)"],
 };
